@@ -192,7 +192,7 @@ static int restart_for(session *s, const uint8_t *data, size_t size, const char 
     if (oracles_state_game(data, size, game, sizeof game, rom_sha1, sizeof rom_sha1) != 0 || strcmp(game, s->state_info.game)
         || strcmp(rom_sha1, s->state_info.rom_sha1)) return 0;
     OraclesStatePlay taken = { 0 };
-    taken.core = !strncmp(taken_on, "mgba-", 5) ? ORACLES_CORE_MGBA : ORACLES_CORE_SAMEBOY;
+    taken.core = !strncmp(taken_on, "mgba-", 5) ? ORACLES_CORE_MGBA : !strncmp(taken_on, "gambatte-", 9) ? ORACLES_CORE_GAMBATTE : ORACLES_CORE_SAMEBOY;
     taken.transitions = has_transitions(saved_mods);
     oracles_state_text_taken(saved_mods, &taken.compact, &taken.wide);
     const uint8_t *host = NULL;

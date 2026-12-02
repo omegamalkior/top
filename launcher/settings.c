@@ -19,7 +19,10 @@ static const char *const pad_setting_names[4] = { "a", "b", "select", "start" };
 static const char *const game_names[ORACLES_SETTINGS_GAMES] = { "ages", "seasons" };
 static const char *const profile_names[ORACLES_PROFILES] = { "faithful", "enhanced" };
 static const char *const view_names[3] = { "near", "medium", "far" };   /* OraclesEnhancedLevel's order */
-const char *const oracles_settings_core_names[2] = { "sameboy", "mgba" };   /* OraclesCoreKind's order */
+const char *const oracles_settings_core_names[3] = { "sameboy", "mgba", "gambatte" };   /* OraclesCoreKind's order */
+static const char *const gambatte_colour_names[3] = { "launcher", "accurate", "fast" };            /* ORACLES_GAMBATTE_COLOUR_* */
+static const char *const gambatte_frontlight_names[3] = { "central", "above", "below" };          /* ORACLES_GAMBATTE_FRONTLIGHT_* */
+static const char *const gambatte_blend_names[4] = { "off", "mix", "ghosting", "ghosting_fast" }; /* ORACLES_GAMBATTE_BLEND_* */
 const char *const oracles_settings_quality_names[5] = { "low", "medium", "high", "max", "custom" };   /* OraclesQuality's order */
 const char *const oracles_settings_language_names[ORACLES_SETTINGS_LANGUAGES] = { "en", "en-eu", "fr", "de", "it", "es", "ja", "pl" };
 
@@ -121,8 +124,19 @@ void oracles_settings_quality_changed(oracles_settings *s, int view, int core, i
 
 int oracles_settings_core(const oracles_settings *s)
 {
-    if (s->core == ORACLES_CORE_SAMEBOY || s->core == ORACLES_CORE_MGBA) return s->core;
+    if (s->core == ORACLES_CORE_SAMEBOY || s->core == ORACLES_CORE_MGBA || s->core == ORACLES_CORE_GAMBATTE) return s->core;
     return default_core();
+}
+
+void oracles_settings_gambatte(const oracles_settings *s, OraclesGambatteOptions *out)
+{
+    memset(out, 0, sizeof *out);
+    out->colour_mode = s->gambatte_colour;
+    out->frontlight = s->gambatte_frontlight;
+    out->dark_filter = s->gambatte_dark_filter;
+    out->allow_opposing = s->gambatte_opposing;
+    out->gba = s->gambatte_hardware;
+    out->blend = s->gambatte_blend;
 }
 
 int oracles_settings_default_subpixel_camera(int fullscreen_only, unsigned scale)
@@ -403,6 +417,13 @@ void oracles_settings_defaults(oracles_settings *s)
     /* No core chosen: the build's default plays, and is not written, so that a build with another default (an update
      * of the application, a build on the other core) plays its own. */
     s->core = -1;
+    /* RetroArch's Gambatte's defaults, but for the colours: the launcher's, as on the other cores. */
+    s->gambatte_colour = ORACLES_GAMBATTE_COLOUR_LAUNCHER;
+    s->gambatte_frontlight = ORACLES_GAMBATTE_FRONTLIGHT_CENTRAL;
+    s->gambatte_dark_filter = 0;
+    s->gambatte_opposing = 0;
+    s->gambatte_hardware = 0;
+    s->gambatte_blend = ORACLES_GAMBATTE_BLEND_OFF;
     s->achievements_sound = 1;
     s->subpixel_camera = -1;   /* not chosen: the platform's default, not written, so that another default can come */
     for (unsigned g = 0; g < ORACLES_HOTKEY_GAMES; g++) s->item_hotkeys[g] = ORACLES_HOTKEYS_OFF;
@@ -478,7 +499,33 @@ static int load_launcher(oracles_settings *s, const char *name, const char *valu
         return 1;
     }
     if (!strcmp(name, "core")) {
-        for (int c = 0; c < 2; c++) if (!strcmp(word, oracles_settings_core_names[c])) s->core = c;
+        for (int c = 0; c < 3; c++) if (!strcmp(word, oracles_settings_core_names[c])) s->core = c;
+        return 1;
+    }
+    if (!strcmp(name, "gambatte_colour")) {
+        for (int c = 0; c < 3; c++) if (!strcmp(word, gambatte_colour_names[c])) s->gambatte_colour = c;
+        return 1;
+    }
+    if (!strcmp(name, "gambatte_frontlight")) {
+        for (int c = 0; c < 3; c++) if (!strcmp(word, gambatte_frontlight_names[c])) s->gambatte_frontlight = c;
+        return 1;
+    }
+    if (!strcmp(name, "gambatte_dark_filter")) {
+        char *end = NULL;
+        const long level = strtol(word, &end, 10);
+        if (end != word && !*end && level >= 0 && level <= 50) s->gambatte_dark_filter = (int)level;
+        return 1;
+    }
+    if (!strcmp(name, "gambatte_opposing")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->gambatte_opposing = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "gambatte_hardware")) {
+        if (!strcmp(word, "gbc") || !strcmp(word, "gba")) s->gambatte_hardware = !strcmp(word, "gba");
+        return 1;
+    }
+    if (!strcmp(name, "gambatte_blend")) {
+        for (int c = 0; c < 4; c++) if (!strcmp(word, gambatte_blend_names[c])) s->gambatte_blend = c;
         return 1;
     }
     if (!strcmp(name, "menus")) {
@@ -839,10 +886,24 @@ int oracles_settings_store(const oracles_settings *s)
                "# the first opening.\n");
     put(&w, "profile=%s\n", profile_names[s->profile]);
     put(&w, "view=%s\n", view_names[s->view >= 0 && s->view < 3 ? s->view : 2]);
-    put(&w, "# The core the games run on: sameboy (Accurate, the reference) or mgba (Fast, lighter, for small devices);\n"
-               "# a savestate loads only on the core it was taken on.  Without a core= line, the application's default (%s).\n",
+    put(&w, "# The core the games run on: sameboy (Accurate, the reference), mgba (Fast, lighter, for small devices) or\n"
+               "# gambatte (gambatte-core, accurate and light, with RetroArch's Gambatte options below); a savestate loads only\n"
+               "# on the core it was taken on.  Without a core= line, the application's default (%s).\n",
             oracles_settings_core_names[oracles_settings_core(s)]);
-    if (s->core == ORACLES_CORE_SAMEBOY || s->core == ORACLES_CORE_MGBA) put(&w, "core=%s\n", oracles_settings_core_names[s->core]);
+    if (s->core == ORACLES_CORE_SAMEBOY || s->core == ORACLES_CORE_MGBA || s->core == ORACLES_CORE_GAMBATTE)
+        put(&w, "core=%s\n", oracles_settings_core_names[s->core]);
+    put(&w, "# The Gambatte core's options, RetroArch's Gambatte's.  gambatte_colour, with colour correction on: launcher (the\n"
+               "# launcher's, as on the other cores), accurate (Pokefan531's GBC colours) or fast (Gambatte's own);\n"
+               "# gambatte_frontlight, for accurate: central, above or below; gambatte_dark_filter: 0 to 50 (percent, lighter\n"
+               "# colours darkened more); gambatte_opposing: on lets up with down and left with right reach the game;\n"
+               "# gambatte_hardware: gbc or gba (a Game Boy Advance, from the next power on); gambatte_blend, interframe\n"
+               "# blending: off, mix, ghosting or ghosting_fast.\n");
+    put(&w, "gambatte_colour=%s\n", gambatte_colour_names[s->gambatte_colour >= 0 && s->gambatte_colour < 3 ? s->gambatte_colour : 0]);
+    put(&w, "gambatte_frontlight=%s\n", gambatte_frontlight_names[s->gambatte_frontlight >= 0 && s->gambatte_frontlight < 3 ? s->gambatte_frontlight : 0]);
+    put(&w, "gambatte_dark_filter=%d\n", s->gambatte_dark_filter >= 0 && s->gambatte_dark_filter <= 50 ? s->gambatte_dark_filter : 0);
+    put(&w, "gambatte_opposing=%s\n", s->gambatte_opposing ? "on" : "off");
+    put(&w, "gambatte_hardware=%s\n", s->gambatte_hardware ? "gba" : "gbc");
+    put(&w, "gambatte_blend=%s\n", gambatte_blend_names[s->gambatte_blend >= 0 && s->gambatte_blend < 4 ? s->gambatte_blend : 0]);
     put(&w, "# The game's menus, its map and its cutscenes in Enhanced: large (at their own largest whole scale, as Faithful\n"
                "# shows them) or view (framed at the view's scale).\n");
     put(&w, "menus=%s\n", s->menus_large ? "large" : "view");

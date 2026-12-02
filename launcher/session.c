@@ -529,17 +529,24 @@ static int load_game(session *s, const OraclesSessionOptions *o, OraclesSessionR
     }
     /* The command line's --core, else the core a replayed route was recorded on, else the settings' core= (Display's Core). */
     OraclesCoreKind kind = o->core ? (OraclesCoreKind)(o->core - 1) : (OraclesCoreKind)oracles_settings_core(s->settings);
+    int route_gba = -1;   /* a replayed route's hardware, -1 for the settings' */
     if (o->play_path && !o->core) {
         OraclesRoute recorded;
         char ignored[128];
         if (oracles_route_read(o->play_path, &recorded, ignored, sizeof ignored) == 0) {
-            const OraclesCoreKind on = oracles_route_core_mgba(&recorded.header) ? ORACLES_CORE_MGBA : ORACLES_CORE_SAMEBOY;
-            if (on != kind) fprintf(stderr, "oracles: the route was recorded on %s: it replays on it\n", on == ORACLES_CORE_MGBA ? "mGBA" : "SameBoy");
+            const OraclesCoreKind on = (OraclesCoreKind)oracles_route_core_kind(&recorded.header);
+            if (on != kind)
+                fprintf(stderr, "oracles: the route was recorded on %s: it replays on it\n",
+                        on == ORACLES_CORE_MGBA ? "mGBA" : on == ORACLES_CORE_GAMBATTE ? "Gambatte" : "SameBoy");
             kind = on;
+            route_gba = oracles_route_core_gba(&recorded.header);
             oracles_route_free(&recorded);
         }
     }
-    OraclesCoreOptions core_options = { o->mute || o->no_window ? 0u : SAMPLE_RATE_HZ, s->colour_applied, kind, 0 };
+    OraclesCoreOptions core_options = { o->mute || o->no_window ? 0u : SAMPLE_RATE_HZ, s->colour_applied, kind, 0, { 0 } };
+    oracles_settings_gambatte(s->settings, &core_options.gambatte);
+    if (route_gba >= 0) core_options.gambatte.gba = route_gba;   /* a replay runs on the hardware it was recorded on */
+    s->gambatte_gba = kind == ORACLES_CORE_GAMBATTE && core_options.gambatte.gba;
     s->core = oracles_core_create(s->rom, s->rom_size, &core_options);
     if (!s->core) return failed(result, "the core could not start");
     fprintf(stderr, "oracles: core %s\n", oracles_core_version(s->core));

@@ -111,6 +111,7 @@ typedef struct session {
     uint8_t host_state[1024];
     OraclesPause *pause;     /* a game the home screen started */
     int colour_applied;      /* the colour correction the core has: the option's, or the settings' */
+    int gambatte_gba;        /* the Gambatte core runs as a Game Boy Advance (from power on): routes say so */
     int colour_setting;      /* the settings' as the session last saw it: a change in the pause's Display applies */
     const char *vsync;       /* the vsync asked for: the option's, or the settings' */
     int vsync_setting;       /* the settings' vsync= as the session last saw it (0 auto, 1 on, 2 off): a change in the pause's Display applies */

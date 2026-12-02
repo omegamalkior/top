@@ -209,6 +209,9 @@ int oracles_session_record_route(session *s, const OraclesSessionOptions *o, cha
      * joypad bouncing, says so: its routes replay on mGBA. */
     if (oracles_core_kind(s->core) == ORACLES_CORE_MGBA)
         snprintf(header.core, sizeof header.core, "%s,%s", ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF, ORACLES_ROUTE_CORE_MGBA);
+    else if (oracles_core_kind(s->core) == ORACLES_CORE_GAMBATTE)
+        snprintf(header.core, sizeof header.core, "%s,%s%s", ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF, ORACLES_ROUTE_CORE_GAMBATTE,
+                 s->gambatte_gba ? "," ORACLES_ROUTE_CORE_GBA : "");
     else
         snprintf(header.core, sizeof header.core, "%s", o->play_path && oracles_route_joypad_bouncing(&s->play.header) ? "" : ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF);
     /* A session whose pause may change a setting, or that extends a route that changes some, may write `cheat` and `set`

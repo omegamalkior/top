@@ -44,8 +44,8 @@ extern const char *const oracles_settings_filter_names[8];   /* filter=, by the 
 int oracles_settings_filter_index(const char *name);          /* its index, 0 (off) for a name it does not have */
 #define ORACLES_SETTINGS_HUDS 4
 extern const char *const oracles_settings_hud_names[ORACLES_SETTINGS_HUDS];   /* hud=, by the value of oracles_settings.hud */
-/* The cores' names in settings.txt and on the command line, by OraclesCoreKind: "sameboy", "mgba". */
-extern const char *const oracles_settings_core_names[2];
+/* The cores' names in settings.txt and on the command line, by OraclesCoreKind: "sameboy", "mgba", "gambatte". */
+extern const char *const oracles_settings_core_names[3];
 
 /* Display's Quality: a profile sets at once what weighs on the device, the view's level, the core and the neighbour
  * workers; Custom when the three match none.  Low: near, Fast, auto; Medium: medium, Fast, auto; High: far, Fast,
@@ -143,8 +143,12 @@ typedef struct oracles_settings {
     int text_box_wide;            /* text_box=standard|wide: the game's box, or the host's wide box (192 pixels of text, the texts laid out
                                    * again for it, classic or compact), in Enhanced alone; standard by default, Ages and Seasons */
     int view;                     /* view=near|medium|far, Display's View in Enhanced: an OraclesEnhancedLevel, far by default */
-    int core;                     /* an OraclesCoreKind: core=sameboy|mgba, Display's Core; -1 until the player chooses one, the build's default
+    int core;                     /* an OraclesCoreKind: core=sameboy|mgba|gambatte, Display's Core; -1 until the player chooses one, the build's default
                                    * (ORACLES_DEFAULT_CORE) then playing, and the file holding no core= line */
+    /* The Gambatte core's options, RetroArch's Gambatte's (oracles_settings_gambatte): gambatte_colour=launcher|accurate|fast
+     * (ORACLES_GAMBATTE_COLOUR_*), gambatte_frontlight=central|above|below, gambatte_dark_filter=0..50 (percent),
+     * gambatte_opposing=off|on (up with down, left with right), gambatte_hardware=gbc|gba, gambatte_blend=off|mix|ghosting|ghosting_fast. */
+    int gambatte_colour, gambatte_frontlight, gambatte_dark_filter, gambatte_opposing, gambatte_hardware, gambatte_blend;
     int menus_large;              /* menus=large|view: the game's menus, its map and its cutscenes, which the Enhanced view shows
                                    * framed, at their own largest whole scale (large) or the view's (view); large on Android */
     int hud;                      /* hud=original|full|wide|floating, 0 to 3 as OraclesEnhancedHud: the status bar in Enhanced as the
@@ -224,6 +228,9 @@ void oracles_settings_load(oracles_settings *settings);
 int oracles_settings_store(const oracles_settings *settings);
 /* The core the games run on: the one chosen, else the build's default. */
 int oracles_settings_core(const oracles_settings *settings);
+/* The Gambatte core's options the settings hold. */
+struct OraclesGambatteOptions;
+void oracles_settings_gambatte(const oracles_settings *settings, struct OraclesGambatteOptions *out);
 /* The sub-pixel camera on (1) or off (0) for a game whose view the screen shows at the whole scale `scale` (Display ›
  * Advanced's Camera, Smooth or Pixel): the player's choice, else the platform's default. */
 int oracles_settings_subpixel_camera(const oracles_settings *settings, unsigned scale);

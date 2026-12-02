@@ -130,6 +130,8 @@ if(ORACLES_BUILD_LAUNCHER)
     endif()
     if(ORACLES_DEFAULT_CORE STREQUAL "mgba")
         target_compile_definitions(oracles PRIVATE ORACLES_DEFAULT_CORE_KIND=ORACLES_CORE_MGBA)
+    elseif(ORACLES_DEFAULT_CORE STREQUAL "gambatte")
+        target_compile_definitions(oracles PRIVATE ORACLES_DEFAULT_CORE_KIND=ORACLES_CORE_GAMBATTE)
     else()
         target_compile_definitions(oracles PRIVATE ORACLES_DEFAULT_CORE_KIND=ORACLES_CORE_SAMEBOY)
     endif()
@@ -172,7 +174,9 @@ if(ORACLES_BUILD_LAUNCHER)
         ${ORACLES_THIRD_PARTY_DIR}/mgba/NOTICE.txt mGBA-NOTICE.txt
         ${ORACLES_THIRD_PARTY_DIR}/mgba/boot-rom.patch mGBA-boot-rom.patch
         ${ORACLES_THIRD_PARTY_DIR}/mgba/core/src/third-party/inih/LICENSE.txt inih-LICENSE.txt
-        ${ORACLES_THIRD_PARTY_DIR}/lua/LICENSE Lua-LICENSE.txt)
+        ${ORACLES_THIRD_PARTY_DIR}/lua/LICENSE Lua-LICENSE.txt
+        ${ORACLES_THIRD_PARTY_DIR}/gambatte/COPYING Gambatte-COPYING.txt
+        ${ORACLES_THIRD_PARTY_DIR}/gambatte/NOTICE.txt Gambatte-NOTICE.txt)
     if(ORACLES_SDL3_BUILT)
         list(APPEND ORACLES_LICENCES ${sdl3_SOURCE_DIR}/LICENSE.txt SDL3-LICENSE.txt)   # the library built here goes with it
     endif()
