@@ -105,7 +105,7 @@ if(ORACLES_BUILD_LAUNCHER)
     target_compile_definitions(oracles_update PUBLIC "ORACLES_PRODUCT_VERSION=\"${ORACLES_PRODUCT_VERSION}\""
                                PRIVATE "ORACLES_UPDATE_REPOSITORY=\"${ORACLES_UPDATE_REPOSITORY}\"")
     oracles_set_warnings(oracles_update)
-    set(ORACLES_LAUNCHER_SOURCES main.c session.c session_options.c session_route.c file_folder.c session_live.c session_pause.c session_report.c home.c home_input.c pause.c home_games.c home_files.c home_save.c save_transfer.c home_choices.c home_screenshot.c session_achievements.c file_dialog.c portable.c sdl_backend.c sdl_window.c sdl_input.c sdl_present.c sdl_audio.c audio_fade.c sdl_filter.c filter_preview.c safe_area.c ${ORACLES_HOST_DIR}/null_backend.c ${ORACLES_SESSION_DIR}/route.c diagnostics.c settings.c ${ORACLES_SESSION_DIR}/hotkey_lines.c hotkeys_session.c ${ORACLES_SESSION_DIR}/route_effects.c ${ORACLES_SESSION_DIR}/hotbar_model.c ${ORACLES_SESSION_DIR}/state_refusal.c session_state.c state_display.c ${ORACLES_SESSION_DIR}/mod_session.c ${ORACLES_SESSION_DIR}/mod_folder.c ${ORACLES_SESSION_DIR}/language_session.c touch_controls.c touch_sdl.c)
+    set(ORACLES_LAUNCHER_SOURCES main.c session.c session_options.c session_route.c file_folder.c session_live.c session_pause.c session_report.c home.c home_input.c pause.c home_games.c home_files.c home_save.c save_transfer.c home_choices.c home_screenshot.c session_achievements.c file_dialog.c portable.c sdl_backend.c sdl_window.c sdl_input.c sdl_present.c sdl_audio.c audio_fade.c sdl_filter.c filter_preview.c safe_area.c ${ORACLES_HOST_DIR}/null_backend.c ${ORACLES_SESSION_DIR}/route.c diagnostics.c settings.c ${ORACLES_SESSION_DIR}/hotkey_lines.c hotkeys_session.c ${ORACLES_SESSION_DIR}/route_effects.c ${ORACLES_SESSION_DIR}/hotbar_model.c ${ORACLES_SESSION_DIR}/state_refusal.c session_state.c state_display.c ${ORACLES_SESSION_DIR}/mod_session.c ${ORACLES_SESSION_DIR}/mod_folder.c ${ORACLES_SESSION_DIR}/language_session.c touch_controls.c touch_sdl.c cursor_idle.c auto_display.c)
     if(ANDROID)
         # Android runs no executable: SDL's activity (android) loads libmain.so and calls its main, SDL_main.
         add_library(oracles SHARED ${ORACLES_LAUNCHER_SOURCES})
@@ -115,8 +115,19 @@ if(ORACLES_BUILD_LAUNCHER)
     else()
         add_executable(oracles ${ORACLES_LAUNCHER_SOURCES})
         set_target_properties(oracles PROPERTIES OUTPUT_NAME the-oracles-project)
+        # A windowed application on Windows: no console opens behind the launcher or the game.  Started from a terminal,
+        # it still writes there (main.c).
+        set_target_properties(oracles PROPERTIES WIN32_EXECUTABLE TRUE)
     endif()
     target_include_directories(oracles PRIVATE ${ORACLES_SESSION_DIR})
+    # The game the home screen opens on: seasons (the default) or ages.
+    set(ORACLES_FIRST_GAME seasons CACHE STRING "The game the home screen opens on: seasons or ages")
+    set_property(CACHE ORACLES_FIRST_GAME PROPERTY STRINGS seasons ages)
+    if(ORACLES_FIRST_GAME STREQUAL "ages")
+        target_compile_definitions(oracles PRIVATE ORACLES_HOME_FIRST_ENTRY=ORACLES_HOME_AGES)
+    elseif(NOT ORACLES_FIRST_GAME STREQUAL "seasons")
+        message(FATAL_ERROR "ORACLES_FIRST_GAME is seasons or ages, not ${ORACLES_FIRST_GAME}")
+    endif()
     if(ORACLES_DEFAULT_CORE STREQUAL "mgba")
         target_compile_definitions(oracles PRIVATE ORACLES_DEFAULT_CORE_KIND=ORACLES_CORE_MGBA)
     else()

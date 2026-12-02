@@ -99,6 +99,8 @@ void oracles_core_audio_cleared(OraclesCore *core)
     core->fade_in_frames = ORACLES_CORE_FADE_IN_FRAMES;
 }
 
+void oracles_core_audio_unfaded(OraclesCore *core) { core->fade_in_frames = 0; }
+
 size_t oracles_core_take_audio(OraclesCore *core, int16_t *out, size_t max_samples)
 {
     size_t frames = max_samples / 2;

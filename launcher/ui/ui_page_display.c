@@ -318,16 +318,43 @@ OraclesProfile oracles_display_played_profile(const OraclesHomeNav *nav)
     return nav->display.profile;
 }
 
-void oracles_display_surface(const OraclesHomeNav *nav, int *width, int *height)
+int oracles_display_ultrawide(const OraclesHomeNav *nav)
+{
+    /* The choice shown; from a game in a window none of them is, the game's own. */
+    return nav->display.window == 4 || (nav->display.window < 0 && nav->in_game && nav->display.ultrawide_game);
+}
+
+int oracles_display_window_refused(const OraclesHomeNav *nav, int window)
+{
+    return window >= 0 && window < 32 && (nav->display.windows_refused >> window & 1u);
+}
+
+/* A view's surface in UltraWide: its 21:9 size, whatever the screen. */
+static OraclesEnhancedSize wide_surface(int view)
+{
+    return oracles_enhanced_view_size_21_9((OraclesEnhancedLevel)(view >= 0 && view < ORACLES_ENHANCED_LEVELS ? view : ORACLES_ENHANCED_FAR));
+}
+
+/* The surface a game plays on: with `wide`, UltraWide's. */
+static void surface_as(const OraclesHomeNav *nav, int wide, int *width, int *height)
 {
     if (oracles_display_played_profile(nav) == ORACLES_PROFILE_ENHANCED) {
-        const OraclesEnhancedSize s = view_surface(nav, nav->display.view);
+        const OraclesEnhancedSize s = wide ? wide_surface(nav->display.view) : view_surface(nav, nav->display.view);
         *width = (int)s.width;
         *height = (int)s.height;
     } else {
         *width = 160;
         *height = 144;
     }
+}
+
+void oracles_display_surface(const OraclesHomeNav *nav, int *width, int *height) { surface_as(nav, oracles_display_ultrawide(nav), width, height); }
+
+/* The surface Window's choice `window` shows: UltraWide's 21:9 for it, the view's 16:9 (or the screen's shape) for the
+ * others, from a game too: chosen there, the game goes on on it (session_pause.c). */
+static void window_surface(const OraclesHomeNav *nav, int window, int *width, int *height)
+{
+    surface_as(nav, window == 4, width, height);
 }
 
 /* The largest whole scale of the surface w x h in room_w x room_h, at least 1. */
@@ -342,7 +369,7 @@ int oracles_display_scale(const OraclesHomeNav *nav, int window)
 {
     if (window < 3) return window + 2;
     int w, h;
-    oracles_display_surface(nav, &w, &h);
+    window_surface(nav, window, &w, &h);
     return whole_scale(nav->display.screen_w, nav->display.screen_h, w, h);
 }
 
@@ -368,7 +395,7 @@ int oracles_display_one_size(const OraclesHomeNav *nav)
 
 int oracles_display_fullscreen(const OraclesHomeNav *nav)
 {
-    return nav->display.window == 3 || nav->display.fullscreen_only || (nav->display.scaling && oracles_display_one_size(nav));
+    return nav->display.window >= 3 || nav->display.fullscreen_only || (nav->display.scaling && oracles_display_one_size(nav));
 }
 
 const char oracles_display_one_size_note[] = "One size only here; Scaling in Picture can fill the screen.";
@@ -388,13 +415,13 @@ void oracles_display_reduced(const OraclesHomeNav *nav, char *out, size_t capaci
 void oracles_display_window_texts(const OraclesHomeNav *nav, int window, char *name, char *size, size_t capacity)
 {
     int w, h;
-    oracles_display_surface(nav, &w, &h);
+    window_surface(nav, window, &w, &h);
     const int k = oracles_display_scale(nav, window);
     if (window < 3) {
         snprintf(name, capacity, "%d\xc3\x97", k);
         snprintf(size, capacity, "%d\xc3\x97%d", k * w, k * h);
     } else {
-        snprintf(name, capacity, "Fullscreen");
+        snprintf(name, capacity, window == 4 ? "UltraWide" : "Fullscreen");
         snprintf(size, capacity, "%d\xc3\x97 \xc2\xb7 %d\xc3\x97%d", k, k * w, k * h);
     }
 }
@@ -421,7 +448,7 @@ int oracles_display_window_size_length(const OraclesHomeNav *nav, int window)
 {
     int longest = window_size_length(nav, window, 160, 144);
     for (int v = 0; v < ORACLES_ENHANCED_LEVELS; v++) {
-        const OraclesEnhancedSize s = view_surface(nav, v);
+        const OraclesEnhancedSize s = window == 4 ? wide_surface(v) : view_surface(nav, v);
         const int length = window_size_length(nav, window, (int)s.width, (int)s.height);
         if (length > longest) longest = length;
     }
@@ -636,7 +663,7 @@ const char *oracles_display_hud_explanation(const OraclesHomeNav *nav, int four_
  * links, have no value, nor Quality, which the view, the core and the workers make (quality_set). */
 static OraclesHomeCommand display_set(OraclesHomeNav *nav, unsigned row, int value)
 {
-    static const int counts[ORACLES_DISPLAY_ROWS] = { ORACLES_PROFILES, 0, 4, 3, ORACLES_DISPLAY_HUDS, 0, 2, 0, 2, 2, 3, 3, 2, 2, ORACLES_DISPLAY_MARGINS,
+    static const int counts[ORACLES_DISPLAY_ROWS] = { ORACLES_PROFILES, 0, ORACLES_DISPLAY_WINDOWS, 3, ORACLES_DISPLAY_HUDS, 0, 2, 0, 2, 2, 3, 3, 2, 2, ORACLES_DISPLAY_MARGINS,
                                                       2, 2, ORACLES_DISPLAY_TEXT_SIZES, 2, 0, 2, 2, 3, ORACLES_DISPLAY_FILTERS, 2 };
     int profile = (int)nav->display.profile;
     int *fields[ORACLES_DISPLAY_ROWS] = { &profile, NULL, &nav->display.window, &nav->display.view, &nav->display.hud, NULL,
@@ -670,7 +697,7 @@ static OraclesHomeCommand display_set(OraclesHomeNav *nav, unsigned row, int val
         return ORACLES_HOME_STAY;
     value = (value % counts[row] + counts[row]) % counts[row];
     if (row == ORACLES_DISPLAY_UNVISITED) value = oracles_display_unvisited_value(value);
-    if (*fields[row] == value || (row == ORACLES_DISPLAY_WINDOW && (nav->display.windows_refused >> value & 1u))) return ORACLES_HOME_STAY;
+    if (*fields[row] == value || (row == ORACLES_DISPLAY_WINDOW && oracles_display_window_refused(nav, value))) return ORACLES_HOME_STAY;
     *fields[row] = value;
     if (row == ORACLES_DISPLAY_WINDOW) nav->display.window_chosen = 1;
     nav->display.profile = (OraclesProfile)profile;
@@ -692,7 +719,9 @@ static int display_value(const OraclesHomeNav *nav, unsigned row)
 static int display_step(const OraclesHomeNav *nav, unsigned row, int step)
 {
     int value = display_value(nav, row) + step;
-    for (int i = 0; row == ORACLES_DISPLAY_WINDOW && i < 3 && (nav->display.windows_refused >> ((value % 4 + 4) % 4) & 1u); i++) value += step;
+    for (int i = 0; row == ORACLES_DISPLAY_WINDOW && i < ORACLES_DISPLAY_WINDOWS - 1
+                    && oracles_display_window_refused(nav, (value % ORACLES_DISPLAY_WINDOWS + ORACLES_DISPLAY_WINDOWS) % ORACLES_DISPLAY_WINDOWS); i++)
+        value += step;
     return value;
 }
 

@@ -57,6 +57,7 @@ typedef struct OraclesFloatingInput {
     int near_view;                     /* the near view: the narrower margin, B and A alone */
     int known;                         /* the bar's map signs one of the game's layouts */
     unsigned buttons;                  /* B and A's width in the bar, 80 or 72 tightened */
+    unsigned hearts_scale;             /* the layout's pixels a pixel of the hearts takes: 2 for hearts twice the other panels' size, else 1 (0: 1) */
     unsigned hearts, per_row;          /* Link's hearts (0: the bar's two rows whole) and the cells a row, 7 or 8 tightened */
     int pad;                           /* the item hotkeys shown: the pad's six tiles */
     int keyboard;                      /* in the keyboard's block (oracles_floating_keys_cell) */
@@ -69,6 +70,7 @@ typedef struct OraclesFloatingLayout {
     OraclesFloatingPanel panels[ORACLES_FLOATING_PANELS];
     unsigned radius, pad;              /* the corners' radius, the pixels between a panel's edge and its content */
     unsigned hearts_cols, hearts_rows; /* the hearts' cells shown */
+    unsigned hearts_scale;             /* the pixels each of theirs takes */
 } OraclesFloatingLayout;
 
 void oracles_floating_layout(const OraclesFloatingInput *in, OraclesFloatingLayout *out);

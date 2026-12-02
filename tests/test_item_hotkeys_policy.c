@@ -109,7 +109,7 @@ static void test_use_tap_and_return(void)
     turns(&m, 3, 0);
     CHECK(m.presses[0] == 1 && m.pressed_item[0] == FEATHER && m.presses[1] == 0);
     CHECK(m.held_frames == 1);                                                     /* a tap gives the game a tap */
-    turns(&m, ORACLES_HOTKEY_PATIENCE - 3u, 0);
+    turns(&m, ORACLES_HOTKEY_RETURN_QUIET - 3u, 0);
     CHECK(m.s.slots[0] == FEATHER);                                                /* the quiet spell is not over */
     OraclesItemHotkeysLiveStats stats;
     oracles_item_hotkeys_live_stats(m.h, &stats);
@@ -123,6 +123,60 @@ static void test_use_tap_and_return(void)
     oracles_item_hotkeys_stop(m.h);
 }
 
+/* B pressed by the player while the slot's item still sits on it (the shield's key let go, then the sword at once):
+ * the sword comes back first, and the game sees the press on the sword, not on the slot's item. */
+static void test_player_press_hurries_the_return(void)
+{
+    sim m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
+    tap(&m, 0);
+    turns(&m, 3, 0);
+    CHECK(m.presses[0] == 1 && m.pressed_item[0] == FEATHER && m.s.slots[0] == FEATHER);
+    turns(&m, 2, ORACLES_KEY_B);                                                   /* well within the quiet spell */
+    CHECK(m.s.slots[0] == SWORD && m.s.slots[5] == FEATHER);                       /* back at once */
+    CHECK(m.presses[0] == 2 && m.pressed_item[0] == SWORD);                        /* the press reached the game on the sword */
+    turns(&m, ORACLES_HOTKEY_PATIENCE + 8u, 0);
+    CHECK(m.exchanges == 2 && oracles_item_hotkeys_idle(m.h));
+    oracles_item_hotkeys_stop(m.h);
+    /* an item still in use on B holds the return back: the press is kept a while, then let through */
+    m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
+    tap(&m, 0);
+    turns(&m, 3, 0);
+    m.s.parents[1].enabled = 1; m.s.parents[1].id = FEATHER; m.s.parents[1].button = ORACLES_BUTTON_B;
+    turns(&m, ORACLES_HOTKEY_PATIENCE + 4u, ORACLES_KEY_B);
+    CHECK(m.s.slots[0] == FEATHER && m.presses[0] == 2);
+    m.s.parents[1].enabled = 0;
+    turns(&m, 3, 0);
+    CHECK(m.s.slots[0] == SWORD);
+    oracles_item_hotkeys_stop(m.h);
+}
+
+/* A tried first: the slot's item goes on A, B keeps the sword, and B pressed at once is the sword's at once. */
+static void test_carrier_a_first(void)
+{
+    sim m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
+    oracles_item_hotkeys_prefer_carrier(m.h, ORACLES_INVENTORY_SLOT_A);
+    tap(&m, 0);
+    turns(&m, 3, 0);
+    CHECK(m.s.slots[1] == FEATHER && m.s.slots[0] == SWORD && m.presses[1] == 1 && m.pressed_item[1] == FEATHER);
+    turn(&m, ORACLES_KEY_B);
+    CHECK(m.presses[0] == 1 && m.pressed_item[0] == SWORD);                       /* no frame held back */
+    turns(&m, ORACLES_HOTKEY_PATIENCE, 0);
+    CHECK(m.s.slots[1] == SHIELD && m.s.slots[0] == SWORD && oracles_item_hotkeys_idle(m.h));
+    oracles_item_hotkeys_stop(m.h);
+    /* A empty, as when nothing is equipped there: the item is lent to A and A is left empty again */
+    m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
+    oracles_item_hotkeys_prefer_carrier(m.h, ORACLES_INVENTORY_SLOT_A);
+    for (unsigned i = 2; i < 18u; i++) if (!m.s.slots[i]) { m.s.slots[i] = SHIELD; break; }
+    m.s.slots[1] = 0;
+    CHECK(oracles_guest_inventory_consistent(m.s.slots));
+    tap(&m, 0);
+    turns(&m, 3, 0);
+    CHECK(m.s.slots[1] == FEATHER && m.s.slots[0] == SWORD && m.pressed_item[1] == FEATHER);
+    turns(&m, ORACLES_HOTKEY_PATIENCE, 0);
+    CHECK(m.s.slots[1] == 0 && m.s.slots[0] == SWORD && oracles_guest_inventory_consistent(m.s.slots) && oracles_item_hotkeys_idle(m.h));
+    oracles_item_hotkeys_stop(m.h);
+}
+
 static void test_use_held_and_taps(void)
 {
     sim m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
@@ -131,9 +185,9 @@ static void test_use_held_and_taps(void)
     CHECK(m.held_frames == 49 && m.presses[0] == 1);                               /* a held key is a held button */
     CHECK(m.s.slots[0] == FEATHER);
     oracles_item_hotkeys_key(m.h, 0, 0, ORACLES_HOTKEY_PLAIN);
-    turns(&m, 10, 0);
+    turns(&m, 1, 0);
     /* taps during the quiet spell: the item is already there, one exchange for the whole series */
-    for (unsigned i = 0; i < 3u; i++) { tap(&m, 0); turns(&m, 6, 0); }
+    for (unsigned i = 0; i < 3u; i++) { tap(&m, 0); turns(&m, 2, 0); }
     CHECK(m.exchanges == 1 && m.presses[0] == 4 && m.pressed_item[0] == FEATHER);
     turns(&m, ORACLES_HOTKEY_PATIENCE + 8u, 0);
     CHECK(m.exchanges == 2 && m.s.slots[0] == SWORD);
@@ -373,10 +427,10 @@ static void test_use_keys_in_turn(void)
     m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
     m.s.satchel_seeds = 0;
     tap(&m, 1);
-    turns(&m, 6, 0);
+    turns(&m, 2, 0);
     CHECK(m.s.satchel_seeds == 1);
     tap(&m, 0);
-    turns(&m, 6, 0);
+    turns(&m, 2, 0);
     CHECK(m.s.slots[0] == FEATHER && m.s.satchel_seeds == 0);
     turns(&m, ORACLES_HOTKEY_PATIENCE + 8u, 0);
     CHECK(m.s.slots[0] == SWORD && oracles_guest_inventory_consistent(m.s.slots));
@@ -415,10 +469,10 @@ static void test_use_two_slots_of_one_item(void)
     m.s.obtained_seeds = 0x1fu;
     m.s.satchel_seeds = 3;
     tap(&m, 0);
-    turns(&m, 6, 0);
+    turns(&m, 2, 0);
     CHECK(m.s.slots[0] == SATCHEL && m.s.satchel_seeds == 0);
     tap(&m, 1);
-    turns(&m, 6, 0);
+    turns(&m, 2, 0);
     CHECK(m.s.slots[0] == SATCHEL && m.s.satchel_seeds == 1);
     turns(&m, ORACLES_HOTKEY_PATIENCE + 8u, 0);
     CHECK(m.s.slots[0] == SWORD && m.s.satchel_seeds == 3 && oracles_item_hotkeys_idle(m.h));
@@ -439,7 +493,7 @@ static void test_use_variant_and_returns_given_up(void)
     /* the inventory opened since the use: the player has the buttons in hand */
     m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
     tap(&m, 0);
-    turns(&m, 5, 0);
+    turns(&m, 1, 0);
     m.s.opened_menu_type = MENU_INVENTORY;                                        /* by Start: no event of openMenu comes, the state says it */
     turns(&m, 20, 0);
     m.s.opened_menu_type = 0;
@@ -449,7 +503,7 @@ static void test_use_variant_and_returns_given_up(void)
     /* the game took the item off the button: nothing to give back */
     m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
     tap(&m, 0);
-    turns(&m, 5, 0);
+    turns(&m, 1, 0);
     m.s.slots[0] = 0;
     turns(&m, ORACLES_HOTKEY_PATIENCE + 8u, 0);
     CHECK(m.exchanges == 1 && oracles_item_hotkeys_idle(m.h));
@@ -604,7 +658,7 @@ static void test_at_rest(void)
         turn(&m, 0);
         frames++;
     }
-    CHECK(oracles_item_hotkeys_at_rest(m.h) && frames > ORACLES_HOTKEY_PATIENCE);
+    CHECK(oracles_item_hotkeys_at_rest(m.h) && frames > ORACLES_HOTKEY_RETURN_QUIET);
     CHECK(m.s.slots[0] == SWORD && m.s.slots[5] == FEATHER && m.exchanges == 2 && m.presses[0] == 1);
     oracles_item_hotkeys_stop(m.h);
     m = start(ORACLES_GAME_AGES, ORACLES_HOTKEYS_EQUIP);
@@ -670,6 +724,8 @@ static void test_item_buttons(void)
 int main(void)
 {
     test_use_tap_and_return();
+    test_player_press_hurries_the_return();
+    test_carrier_a_first();
     test_use_held_and_taps();
     test_use_physical_button_down();
     test_use_carrier();

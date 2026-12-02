@@ -3,6 +3,8 @@
 #ifndef ORACLES_SESSION_INTERNAL_H
 #define ORACLES_SESSION_INTERNAL_H
 
+#include "rewind.h"
+#include "graphics_patch.h"
 #include "session.h"
 
 #include "pause.h"
@@ -32,6 +34,7 @@ typedef struct save_file {
 typedef struct session {
     OraclesCore *core;
     uint8_t *rom;            /* until the view and the policies have read what they keep */
+    OraclesGraphicsPatch look;   /* a graphics patch read against the ROM as read, until it is put into the composed image */
     size_t rom_size;
     OraclesRomInfo info;
     const OraclesCompatProfile *profile;   /* NULL for an image the loader accepted by its header alone */
@@ -84,6 +87,16 @@ typedef struct session {
     const char *record_path;
     OraclesStateInfo state_info;
     char state_path[PATH_MAX_LENGTH];
+    char switch_path[PATH_MAX_LENGTH + 16];   /* <save>.state.switch: the game carried to another surface (auto_display.h) */
+    OraclesRewind *rewind;      /* the last minute's states, a player's game (session_state.c's Rewind); NULL without */
+    int rewinding;              /* the player holds the rewind: the frames played are those gone back to, and are not kept */
+    int rewind_framed;          /* the rewind put Enhanced on the framed game, to put back */
+    unsigned rewound;           /* the frames gone back in this rewind */
+    int auto_load;              /* the savestate is to be loaded at once (the launcher skipped); auto_load_done once tried */
+    int auto_load_done;
+    int auto_want;              /* the Window the screen asks for (auto_display.h), until the game is carried to it; 0: none */
+    unsigned auto_w, auto_h;    /* that screen's size */
+    unsigned auto_tries;        /* the times its state could not be written yet (a mod's conversation running) */
     OraclesGuest *guest;
     OraclesGuest *bar_reader;   /* without a guest, the reminder over the game reads the status bar through it */
     unsigned bar_frames;        /* the frames presented in a row with the status bar in play, which the reminder waits for */
@@ -115,7 +128,8 @@ typedef struct session {
     int subpixel_said;          /* the camera's line written, once the first frame knew that scale */
     const OraclesSessionOptions *options;   /* the session's, for the settings a savestate's load asks for */
     int load_at_start;          /* the savestate is loaded before the first frame (options' load_state) */
-    int state_restart;          /* the pause's Load state asked for the game again with the savestate's Display */
+    int state_restart;          /* 1: the pause's Load state asked for the game again with the savestate's Display; 2: the game
+                                 * goes on at once on the surface Window changed to for the screen, from switch_path */
     char state_notice[192];     /* what that changed */
     OraclesStateDisplay state_previous;   /* the choices of Display it changed, as they were */
     struct OraclesSessionAchievements *achievements;   /* RetroAchievements watching the game (session_achievements.c), or NULL */
@@ -195,6 +209,18 @@ int oracles_session_achievements_suspended(const session *s);
 /* F5 and F7: 1 when done; otherwise 0, and *message says why, shortly (the pause menu shows it). */
 int oracles_session_save_state(session *s, char *message, size_t capacity);
 int oracles_session_load_state(session *s, char *message, size_t capacity);
+/* The game carried to another surface (auto_display.h): its state written apart from the player's savestate, and loaded
+ * by the game started again for it. */
+int oracles_session_save_switch_state(session *s, char *message, size_t capacity);
+/* The rewind (session_state.c): its history started for a player's game, each frame's state kept, the host's on_rewind. */
+void oracles_session_rewind_start(session *s);
+void oracles_session_rewind_stop(session *s);
+void oracles_session_rewind_capture(session *s);
+int oracles_session_rewind(void *opaque, int back);
+/* session.c: right after a savestate is loaded, Window for the screen the game is on (auto_display.h): Fullscreen on a
+ * 16:9 screen, UltraWide on a 21:9 one, the game carried to that surface when it plays on the other. */
+void oracles_session_fit_screen(session *s);
+int oracles_session_load_switch_state(session *s, char *message, size_t capacity);
 /* The pause's Load state: F7's, but a savestate taken with other Display settings that a game started again with them
  * loads changes the settings to them (stored) and asks for that (s->state_restart): 1 then too. */
 int oracles_session_load_state_or_restart(session *s, char *message, size_t capacity);

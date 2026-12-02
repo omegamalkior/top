@@ -313,9 +313,9 @@ static void display_16_9(const OraclesUiDisplayTexts *t, OraclesUiDisplayLayout 
     oracles_ui_wrap(&oracles_ui_row_label, oracles_display_labels[ORACLES_DISPLAY_WINDOW], DISPLAY_LABEL_W, left, y + LABEL_PAD_TOP,
                     &out->labels[ORACLES_DISPLAY_WINDOW]);
     inner_y = y + DISPLAY_ROW_PAD_Y;
-    const char *names[4], *sizes[4];
-    for (int i = 0; i < 4; i++) { names[i] = t->window_names[i]; sizes[i] = t->window_sizes[i]; }
-    options_h = pl_framed(names, sizes, t->window_size_length, 4, inner_x, inner_y, out->windows);
+    const char *names[ORACLES_DISPLAY_WINDOWS], *sizes[ORACLES_DISPLAY_WINDOWS];
+    for (int i = 0; i < ORACLES_DISPLAY_WINDOWS; i++) { names[i] = t->window_names[i]; sizes[i] = t->window_sizes[i]; }
+    options_h = pl_framed(names, sizes, t->window_size_length, ORACLES_DISPLAY_WINDOWS, inner_x, inner_y, out->windows);
     out->rows[ORACLES_DISPLAY_WINDOW] = pl_box(value_x, y, value_w, options_h + 2.0f * DISPLAY_ROW_PAD_Y);
     y += out->rows[ORACLES_DISPLAY_WINDOW].h + DISPLAY_ROW_GAP;
 
@@ -511,10 +511,10 @@ static void display_4_3(const OraclesUiDisplayTexts *t, OraclesUiDisplayLayout *
         y = oracles_ui_display_options_row_4_3(y, ORACLES_DISPLAY_WORKERS, workers, NULL, NULL, 3, out->workers, out) + DISPLAY_ROW_GAP_4_3;
         oracles_ui_display_options_row_4_3(y, ORACLES_DISPLAY_CAMERA, oracles_display_camera_choices, NULL, NULL, 2, out->camera, out);
     } else {
-        const char *profile_sizes[ORACLES_PROFILES], *quality_sets[ORACLES_DISPLAY_QUALITIES + 1], *names[4], *sizes[4], *view_sizes[3];
+        const char *profile_sizes[ORACLES_PROFILES], *quality_sets[ORACLES_DISPLAY_QUALITIES + 1], *names[ORACLES_DISPLAY_WINDOWS], *sizes[ORACLES_DISPLAY_WINDOWS], *view_sizes[3];
         for (int p = 0; p < ORACLES_PROFILES; p++) profile_sizes[p] = t->profile_sizes[p];
         for (int q = 0; q <= ORACLES_DISPLAY_QUALITIES; q++) quality_sets[q] = t->quality_sets[q];
-        for (int i = 0; i < 4; i++) { names[i] = t->window_names[i]; sizes[i] = t->window_sizes[i]; }
+        for (int i = 0; i < ORACLES_DISPLAY_WINDOWS; i++) { names[i] = t->window_names[i]; sizes[i] = t->window_sizes[i]; }
         for (int v = 0; v < 3; v++) view_sizes[v] = t->view_sizes[v];
         y = oracles_ui_display_options_row_4_3(y, ORACLES_DISPLAY_PROFILE, oracles_profile_names, profile_sizes, NULL, ORACLES_PROFILES, out->profiles, out)
             + DISPLAY_ROW_GAP_4_3;
@@ -566,7 +566,7 @@ void oracles_ui_display_texts(const OraclesHomeNav *nav, OraclesUiDisplayTexts *
     t->text_page = nav->text_page;
     t->over = oracles_home_over(hero);
     t->title = oracles_home_title(hero);
-    for (int w = 0; w < 4; w++) oracles_display_window_texts(nav, w, t->window_names[w], t->window_sizes[w], sizeof t->window_sizes[w]);
+    for (int w = 0; w < ORACLES_DISPLAY_WINDOWS; w++) oracles_display_window_texts(nav, w, t->window_names[w], t->window_sizes[w], sizeof t->window_sizes[w]);
     t->window_note = oracles_display_window_note;
     oracles_display_reduced(nav, t->window_reduced, sizeof t->window_reduced);
     t->window_one = oracles_display_one_size(nav);
@@ -577,7 +577,7 @@ void oracles_ui_display_texts(const OraclesHomeNav *nav, OraclesUiDisplayTexts *
     t->core_note = locked ? locked : oracles_ui_core_note;
     t->transitions_note = locked ? locked : oracles_ui_transitions_note;
     for (int q = 0; q <= ORACLES_DISPLAY_QUALITIES; q++) oracles_display_quality_sets(q, t->quality_sets[q], sizeof t->quality_sets[q]);
-    for (int w = 0; w < 4; w++) t->window_size_length[w] = oracles_display_window_size_length(nav, w);
+    for (int w = 0; w < ORACLES_DISPLAY_WINDOWS; w++) t->window_size_length[w] = oracles_display_window_size_length(nav, w);
     t->window_fit = t->window_reduced[0] ? t->window_reduced : oracles_ui_window_fit_note;
     oracles_display_quality_text(nav, 0, t->quality_text, sizeof t->quality_text);
     t->quality_note = locked ? locked : oracles_display_quality_note(nav, 0);

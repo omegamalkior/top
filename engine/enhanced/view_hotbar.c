@@ -496,7 +496,14 @@ int ev_hotbar_views(OraclesEnhancedView *v, OraclesHotbarLook look, OraclesHotba
     for (unsigned b = 0; buttons && b < 2u; b++) {
         static uint16_t button_pictures[2][HOTBAR_PICTURE_W * 16];
         static char button_labels[2][5];
-        const uint8_t item = s.slots[b], vi = (uint8_t)variant_index(oracles_guest_item_variant(&s, item));
+        /* Lending (the launcher says so), or about to: a slot's request waited for this very item, the exchange made at
+         * the game's write point before the launcher has heard of it.  The button's own item meanwhile. */
+        int starting = 0;
+        for (unsigned n = 0; n < ORACLES_ENHANCED_HOTBAR_SLOTS && !starting; n++)
+            starting = v->hotbar.slots[n].set && v->hotbar.slots[n].pending && v->hotbar.slots[n].item == s.slots[b] && s.slots[b] != v->hotbar_own_seen[b];
+        if (!v->hotbar.lent[b] && !starting) v->hotbar_own_seen[b] = s.slots[b];
+        const uint8_t item = v->hotbar.lent[b] ? v->hotbar.lent_own[b] : starting ? v->hotbar_own_seen[b] : s.slots[b];
+        const uint8_t vi = (uint8_t)variant_index(oracles_guest_item_variant(&s, item));
         OraclesHotbarSlotView *view = &buttons[b];
         memset(view, 0, sizeof *view);
         view->key = b ? "A" : "B";

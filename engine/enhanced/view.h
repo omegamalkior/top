@@ -241,6 +241,8 @@ typedef struct OraclesEnhancedHotbarSlot {
 typedef struct OraclesEnhancedHotbar {
     OraclesEnhancedHotbarSlot slots[ORACLES_ENHANCED_HOTBAR_SLOTS];
     int keyboard;                    /* the keys last taken from the keyboard: the floating tiles in its block, not a pad's */
+    uint8_t lent[2], lent_own[2];    /* B, A: the button holds a slot's item for a moment; its own item (0: none), shown on
+                                        its tile meanwhile, not the slot's again */
 } OraclesEnhancedHotbar;
 void oracles_enhanced_view_set_hotbar(OraclesEnhancedView *view, const OraclesEnhancedHotbar *hotbar);
 /* Another game's half under the same view (Oracles Combined): the icons kept are the last half's, found again from the
@@ -967,6 +969,13 @@ int oracles_enhanced_view_check_state(const OraclesEnhancedView *view, const uin
 #define ORACLES_ENHANCED_SCROLL_STATE_SIZE (4u + 4u * ORACLES_ENHANCED_SCROLL_STATE_FIELDS)
 int oracles_enhanced_view_save_scroll_state(const OraclesEnhancedView *view, uint8_t *out, size_t capacity, size_t *written);
 int oracles_enhanced_view_load_scroll_state(OraclesEnhancedView *view, const uint8_t *data, size_t size);
+/* 1 when a state refused so was taken on the same view at another width: Fullscreen's surface and UltraWide's, or
+ * UltraWide's on another screen (oracles_enhanced_sizes_same_view).  It loads here all the same: the game's state
+ * whole, and in place of its camera's record, which is that surface's, oracles_enhanced_view_load_state_other_width
+ * once the core has it: the camera starts afresh on this surface and frames Link at the next composition, and what
+ * the view kept of the moment before is forgotten, as at any load. */
+int oracles_enhanced_view_state_other_width(const OraclesEnhancedView *view, const uint8_t *data, size_t size);
+void oracles_enhanced_view_load_state_other_width(OraclesEnhancedView *view);
 /* The surface a host state was taken at: the normal one for a state that names none. */
 OraclesEnhancedSize oracles_enhanced_view_state_surface(const uint8_t *data, size_t size);
 /* What decided the far view's size when the game started, as the launcher chose it: far=fixed, a shape named (aspect=),

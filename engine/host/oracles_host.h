@@ -33,7 +33,11 @@ typedef enum oracles_host_event_type {
     /* The system suspended the application (Android's background), polled once it runs again: the host stores the
      * cartridge RAM if it changed (watch_suspend stored it at the suspension), then pauses as for PAUSE when there is an
      * on_pause, so that the player comes back to the pause's menu, else goes on. */
-    ORACLES_HOST_EVENT_SUSPEND = 5
+    ORACLES_HOST_EVENT_SUSPEND = 5,
+    /* The window lost the focus and the game is to wait for it: the host stores the cartridge RAM if it changed, then
+     * holds the loop in the backend's wait_focus until the focus is back, and takes the clock as it finds it.  No
+     * menu: the game goes on by itself. */
+    ORACLES_HOST_EVENT_UNFOCUSED = 6
 } oracles_host_event_type;
 
 /* What on_pause returns. */
@@ -139,6 +143,12 @@ typedef struct oracles_host_backend {
      * faded out where it plays, and the device starts again from silence with the next chunks, which the host fades in
      * (oracles_core_audio_cleared).  NULL: the device's sound goes on, and the core's with it. */
     void (*cut_audio)(void *opaque);
+    /* Blocks while the window is without the focus (ORACLES_HOST_EVENT_UNFOCUSED), taking the events meanwhile; a
+     * window closed there ends the wait, its quit polled next.  NULL: the backend never sends that event. */
+    void (*wait_focus)(void *opaque);
+    /* The speed the player holds, read once a frame where the run allows it (oracles_host_run_config's speeds): 0 the
+     * game's own, 1 turbo (twice as fast), -1 rewind.  NULL: always the game's own. */
+    int (*speed)(void *opaque);
     void (*stop)(void *opaque);
 } oracles_host_backend;
 
@@ -169,6 +179,14 @@ typedef struct oracles_host_run_config {
     /* Receives ORACLES_HOST_EVENT_COMMAND events between two frames; NULL ignores them. */
     void (*on_command)(void *opaque, int command);
     void *on_command_opaque;
+    /* The speeds a player holds (the backend's speed): 1 when this run takes them.
+     * Turbo: every other frame is played but neither shown nor heard nor waited for, so the game goes twice as fast.
+     * Rewind: before each frame on_rewind(opaque, 1) puts the game one state back (1 when it did; the frame then played
+     * from it is shown, not heard); once the player lets go, on_rewind(opaque, 0) says the game goes forward again.
+     * Without on_rewind the rewind does nothing. */
+    int speeds;
+    int (*on_rewind)(void *opaque, int back);
+    void *rewind_opaque;
     /* Input replay: when it returns 1, *mask replaces the player's keys for
      * this frame (frames count from 0 at the first frame run). */
     int (*input_source)(void *opaque, uint32_t frame, unsigned *mask);

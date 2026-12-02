@@ -43,6 +43,10 @@ static inline bool oracles_e11_viewport_valid(int32_t viewport_width, int32_t fr
     static const int32_t widths[] = { 213, ORACLES_E11_VIEWPORT, 320, 384, 412, 426, ORACLES_E11_ZOOM_VIEWPORT };
     bool known = false;
     for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) known = known || viewport_width == widths[i] * ORACLES_E11_F256;
+    /* UltraWide's bands (oracles_enhanced_view_size_21_9, and a view widened to a screen before it): any even number of pixels
+     * from the narrowest band to the drawn-back view's. */
+    const int32_t pixels = viewport_width / ORACLES_E11_F256;
+    known = known || (pixels * ORACLES_E11_F256 == viewport_width && pixels > 213 && pixels <= ORACLES_E11_ZOOM_VIEWPORT && pixels % 2 == 0);
     return known && framing * 2 == viewport_width;
 }
 

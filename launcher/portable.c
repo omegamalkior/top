@@ -459,7 +459,15 @@ OraclesUserDirKind oracles_user_dir(const char *forced, const char *exe_dir, cha
     const char *marker = marker_found(exe_dir);
     if (marker && !oracles_portable_available(exe_dir)) fprintf(stderr, "oracles: %s is ignored here: the settings are in the user's folder\n", marker);
     else if (marker) {
-        char dir[PORTABLE_PATH];
+        char dir[PORTABLE_PATH], above[PORTABLE_PATH];
+        /* A folder user-data beside the executable's folder (one level up) is shared by the launchers in the folders
+         * beside each other there, each game's own executable: one settings.txt for them all.  It is used when it is
+         * there; it is never made. */
+        if (join(exe_dir, "..", above, sizeof above) && join(above, ORACLES_PORTABLE_FOLDER, dir, sizeof dir) && is_type(dir, SDL_PATHTYPE_DIRECTORY) &&
+            writable(dir) && join(dir, "", out, capacity)) {
+            fprintf(stderr, "oracles: portable mode (%s beside the executable): the settings are shared, in %s\n", marker, out);
+            return chosen = ORACLES_USER_DIR_PORTABLE;
+        }
         if (!join(exe_dir, ORACLES_PORTABLE_FOLDER, dir, sizeof dir) || !join(dir, "", out, capacity)) { out[0] = 0; return chosen = ORACLES_USER_DIR_NONE; }
         if (SDL_CreateDirectory(dir) && writable(dir)) {
             fprintf(stderr, "oracles: portable mode (%s beside the executable): the settings are in %s\n", marker, out);

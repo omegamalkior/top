@@ -90,6 +90,9 @@ typedef struct sdl_backend {
     void (*on_suspend)(void *);   /* the host's store at a suspension (watch_suspend), and its argument */
     void *on_suspend_opaque;
     int suspended;   /* the watch saw a suspension, which the next poll hands to the host */
+    int turbo_held, rewind_held;   /* the right and the left trigger held (sb_sdl_speed): turbo, rewind */
+    int pause_unfocused;    /* the game is held while its window is without the focus (oracles_sdl_options) */
+    int unfocused_pushed;   /* a loss of the focus the host has not waited out yet */
     SDL_AudioStream *audio;          /* bound to the device, which pulls from it */
     OraclesAudioRecent recent;       /* the frames put in it last, from which what the device is about to play fades out */
     OraclesSdlPads pads;               /* every gamepad plugged in (oracles_sdl_pads_open) */
@@ -177,6 +180,9 @@ void sb_resolve_bindings(sdl_backend *backend, const oracles_sdl_options *option
 void sb_resolve_hotkeys(sdl_backend *backend, const oracles_sdl_options *options);
 void sb_resolve_menu(sdl_backend *backend, const oracles_sdl_options *options);
 int sb_sdl_poll_event(void *opaque, oracles_host_event *event, int *has_event);
+void sb_sdl_wait_focus(void *opaque);
+int sb_sdl_speed(void *opaque);
+void sb_sdl_speed_read(sdl_backend *backend);
 /* sdl_present.c: a texture's part drawn at a place of the frame; the band moved by the sub-pixel camera; the last
  * frame's text box shown again larger over the whole frame drawn at `to`, in the window's pixels; a frame presented. */
 int sb_draw_subpixel(sdl_backend *backend, const oracles_host_video_subpixel *sp, int layered, const SDL_FRect *to);

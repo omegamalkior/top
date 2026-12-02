@@ -1,0 +1,181 @@
+# The Oracles Project 1.5.0, modified build
+
+This tree is the upstream source at tag v1.5.0 (https://github.com/thibautbus/top, commit 9f7475c)
+with fifteen changes. `oracles-qol-changes.patch` at the top of this tree is the exact difference from upstream.
+
+1. The mouse pointer hides after 2.5 s without mouse activity and returns on movement
+   (new files `launcher/cursor_idle.c`, `launcher/cursor_idle.h`; hooks in `launcher/home.c`,
+   `launcher/pause.c`, `launcher/sdl_input.c`).
+2. The game is held, silent, while its window is without the focus (`engine/host/host.c`,
+   `engine/host/oracles_host.h`, `engine/host/backends.h`, `launcher/sdl_input.c`, `launcher/sdl_backend.c`,
+   `launcher/sdl_backend_internal.h`, `launcher/session.c`); `pause_on_focus_loss=on|off` in settings.txt
+   (`launcher/settings.c`, `launcher/settings.h`).
+3. No console on Windows: the launcher is a windowed application (`launcher/CMakeLists.txt`), and still
+   writes to a terminal it was started from (`launcher/main.c`).
+4. The home screen opens on Oracle of Seasons (`launcher/home.c`), or on Oracle of Ages for a build configured with
+   `-DORACLES_FIRST_GAME=ages` (`launcher/CMakeLists.txt`): the two builds differ in nothing else.
+5. Display's Window has a fifth choice, UltraWide: fullscreen, with the Enhanced view in a 21:9 picture whatever the
+   screen, where Fullscreen keeps the view's 16:9: near 344x144 (ten times a 3440x1440 screen exactly), medium and
+   far 480x200 (480 is the widest surface the engine has; eight times 3840x1600).  A screen of another shape shows
+   it at its largest whole scale with black around, never stretched.  `ultrawide=on|off` in settings.txt.
+   - the sizes: `oracles_enhanced_view_size_21_9` in `engine/enhanced/compositor.h`; the camera's reducer accepts
+     their widths (`engine/enhanced/smooth_camera.h`);
+   - a dungeon's large room (176 lines) in a wide band with fewer lines (near's, 128) keeps the normal 256x128
+     framing, centred (`oracles_enhanced_world_short_band` in `engine/enhanced/camera.c`, `camera.h`, `view.c`,
+     `view_state.c`);
+   - the launcher: `launcher/ui/ui_page_display.c`, `ui_page_display_layout.c`, `ui_page.c`, `ui_page_layout.h`,
+     `ui_page_nav.h`, `ui_home_nav.h`, `launcher/home_choices.c`, `pause.c`, `pause.h`, `session.h`,
+     `session_options.c`, `session_pause.c`, `settings.c`, `settings.h`;
+   - tests: `tests/test_zoom_out.c` (ultrawide_near_band), `tests/test_far_fitted.c` (ultrawide_view),
+     `tests/test_launcher_page.c`, `tests/test_launcher_nav.c`.
+   Chosen from the pause menu, Fullscreen and UltraWide change the running game: when the pause ends on a choice
+   that is not the surface the game plays on, the game is carried to it as in 6 (`carry_to_chosen_surface` in
+   `launcher/session_pause.c`).
+   A savestate taken in Fullscreen loads in UltraWide and the other way round: the game's state is loaded whole,
+   and the camera's record, which is the other surface's, is left out, the camera framing Link afresh on the
+   surface being played (`oracles_enhanced_sizes_same_view` in `engine/enhanced/compositor.h`;
+   `oracles_enhanced_view_state_other_width` and `oracles_enhanced_view_load_state_other_width` in
+   `engine/enhanced/view_state.c`, `view.h`; `load_state_from` in `launcher/session_state.c`).  Savestates of two
+   of the view's own 16:9 sizes (Near and Far, say) are refused as before.
+6. Window chosen for the screen (new files `launcher/auto_display.c`, `launcher/auto_display.h`): a 16:9 desktop
+   (1920x1080, 2560x1440, 3840x2160) asks for Fullscreen, a 21:9 one (2560x1080, 3440x1440, 3840x1600, 5120x2160) for
+   UltraWide, any other shape for nothing.  Two moments look at it:
+   - while the launcher or a game runs (twice a second in a game), the screen counts each time its size is first
+     seen or changes: Window goes to its choice unless it is on it already.  Between two changes of the screen a
+     choice made by hand holds;
+   - right after a savestate is loaded in a game (F7, the pause's Load state), every time
+     (`oracles_session_fit_screen` in `launcher/session.c`, called by `load_state_from` in `launcher/session_state.c`).
+   - on the home screen the choice is changed and stored at once, with a toast (`launcher/home.c`);
+   - in a game (`auto_display` in `launcher/session.c`) the surface cannot change while the session runs, so the game
+     is carried over: its state as it stands is written to `<save>.state.switch` (never the player's savestate, and
+     without the camera's record, which is the old surface's), the choice is stored, the session ends and the home
+     screen starts the game again at once, loading that state before its first frame, then removing the file
+     (`launcher/session_state.c`, `session_internal.h`, `session.h`, `home_games.c`, `sdl_backend.c`,
+     `engine/host/backends.h`).  It is the route the pause's Load state already takes for a savestate of another
+     Display.  Not while a route is replayed or recorded, nor for a game started with --rom.
+
+7. The launcher skipped: opened, it starts its game at once (the one its home screen opens on, see 4) when that
+   game's ROM is ready, before the home screen is drawn; the home screen comes when the game is left with Quit game.
+   `skip_launcher=on|off` in settings.txt, on by default (`launcher/home.c`, `home_games.c`, `settings.c`,
+   `settings.h`, `launcher/ui/ui_home_nav.h`).
+
+8. The game the launcher starts by itself (7) loads its savestate at once, before its first frame, as F7 loads it,
+   once, when there is one (`auto_load` in `launcher/session.c`; `home.c`, `home_games.c`, `home_games.h`,
+   `session.h`, `session_internal.h`).  `load_state_at_launch=on|off` in settings.txt, on by default.
+9. F8 in a game writes the savestate as F5 does, then closes the game and the launcher behind it; a savestate that
+   cannot be written keeps the game open, the reason shown (`ORACLES_COMMAND_SAVE_STATE_AND_CLOSE` in
+   `engine/host/backends.h`, `launcher/sdl_input.c`, `on_command` in `launcher/session.c`).
+
+10. A savestate saved or loaded is said over the game, "State saved" or "State loaded", in the small notice that says
+    Window changed (`oracles_session_save_state`, `loaded_notice` in `launcher/session_state.c`).
+
+11. A graphics patch played over an original ROM (new files `engine/rom/graphics_patch.c`, `graphics_patch.h`,
+    `tests/test_graphics_patch.c`): the BPS patches of the "newlink" mod (Link redrawn; they change sprite data in
+    bank 0x1A only, no code), `zelda-seasons-newlink.bps` and `zelda-ages-newlink.bps`, found in the launcher's
+    folder or beside the ROM, are put into the image a session plays, in memory (`read_graphics_patch` and
+    `load_game` in `launcher/session.c`).  The ROM is identified before, so it stays the original for every profile,
+    option, mod, language and savestate; a savestate taken with the patch loads without it and the other way
+    round.  Not for a fan game, nor while a route is replayed or recorded.  `graphics_patch=on|off` in settings.txt,
+    on by default.  The patches themselves are not part of this tree.
+
+12. On a controller, the right shoulder button (R) held with the left stick pressed in (L3), in either order, opens
+    the pause menu as Escape does (`menu_combination` in `launcher/sdl_input.c`).
+
+13. On a controller, both sticks pressed in together (L3 and R3) do what F8 does: the savestate written, then the
+    game and the launcher closed (`close_combination` in `launcher/sdl_input.c`).
+
+    L3 alone opens the menu too, as it is released with no pair made (see the end of this file); so do Guide and
+    the menu's button set to another one.
+14. Turbo: a controller's right trigger (R2, RT) held plays the game twice as fast: one frame in two is played but
+    neither shown nor heard nor waited for (`speeds`, `on_rewind` in `engine/host/oracles_host.h`, the loop of
+    `engine/host/host.c`; `sb_sdl_speed` in `launcher/sdl_input.c`; `tests/test_host.c`).
+15. Rewind: the left trigger (L2, LT) held plays the game backwards.  A game keeps the state of each of its last
+    3600 frames (a minute), only the latest whole and the others as what differs from the one after (new files
+    `engine/core/rewind.c`, `rewind.h`, `tests/test_rewind.c`: about 90 KiB plus a few hundred bytes to a few KiB a
+    frame); each frame held, the state before is loaded as a savestate of the same session is and the frame played
+    from it is shown, without sound (Rewind in `launcher/session_state.c`).  Enhanced shows the framed game
+    meanwhile, as F3 does, and the wide world again once let go.  `rewind=on|off` in settings.txt, on by default.
+    A trigger that is the menu's (`menu_pad=lefttrigger` or `righttrigger`) stays the menu's.  Neither in a game
+    started with --rom, nor while a route is replayed or recorded.
+
+## Building for Windows
+
+On Windows, as upstream (docs/BUILDING.md): from an MSYS2 UCRT64 shell, `./tools/build_windows.sh`.
+
+Cross-compiled from Linux, as the delivered exe was (llvm-mingw 20261104, CMake, Ninja, SDL 3.4.16 sources):
+
+    cmake -G Ninja -S . -B build-win -DCMAKE_TOOLCHAIN_FILE=mingw.cmake -DCMAKE_BUILD_TYPE=Release -DORACLES_RETROACHIEVEMENTS=ON \
+          -DBUILD_TESTING=OFF -DORACLES_SDL3_FROM_SOURCE=ON -DCMAKE_EXE_LINKER_FLAGS=-static
+    cmake --build build-win --target oracles
+
+where mingw.cmake sets CMAKE_SYSTEM_NAME to Windows and CMAKE_C_COMPILER / CMAKE_RC_COMPILER to
+llvm-mingw's x86_64-w64-mingw32-clang and x86_64-w64-mingw32-windres. The result is
+build-win/the-oracles-project.exe and SDL3.dll.
+
+The licences are upstream's: MIT for the project (LICENSE), and those of the bundled parts in third_party/.
+
+## Holding C at launch
+
+With C held on the keyboard as the game starts, the savestate is not loaded by itself (`auto_load_held_back` in
+`launcher/session.c`): the game starts from its own save, and a notice says so.
+
+## L3 opens the menu again
+
+L3 alone opens the pause menu again, as it is released (`menu_stick_waits` in `launcher/sdl_input.c`), so that L3 with
+R3 can still be made from either stick first.  R with L3 is no longer a pair of its own (item 12 is withdrawn).
+
+## The floating status bar in UltraWide
+
+On a surface wider than 16:9 the floating panels are laid out for the 16:9 picture in its middle and moved there
+(`laid_width`, `laid_left` in `engine/enhanced/view_floating.c`), and UltraWide's near view (344 x 144) takes the panels
+at half the game's scale as 16:9's near view does (`near_surface`).
+
+## The floating status bar's corners
+
+Without the touch controls the money stands at the bottom-left and the buttons at the top-right
+(`engine/enhanced/floating.c`): B and A, or the six tiles, a controller's as LB X Y over RB B A.
+
+## R3, and the floating hearts
+
+R3 alone, as it is released, does what F3 does (`view_stick_waits` in `launcher/sdl_input.c`).  Where the floating
+panels stand at half the game's scale, the hearts keep the game's own, twice the other panels' (`hearts_scale`).
+
+## The sword and the smooth camera
+
+With the smooth camera Link is drawn apart from the band, with the objects at his place.  The sword swung as he walks
+stands a fraction of a pixel off his place on a frame or two and was left in the band there, under him and off his
+hand for that frame; it now goes with him when within a pixel of his place (`engine/enhanced/view_phase.c`).
+
+## Shared settings, and the launcher in fullscreen
+
+In the portable mode a folder `user-data` one level above the executable's folder, when it is there, is used in place
+of the executable's own (`oracles_user_dir` in `launcher/portable.c`): the game folders beside each other share one
+`settings.txt`.  The launcher's window always opens in borderless fullscreen (`launcher/home.c`).
+
+## Turbo at 250%, the rewind faster and heard
+
+Turbo shows two frames in five (item 14's "twice as fast" is now two and a half times); the rewind goes back three
+states in two frames and plays each frame's sound backwards, without the fade in a load starts
+(`engine/host/host.c`, `oracles_core_audio_unfaded`).
+
+## B pressed while an item button's item is still on it
+
+An item button lends its item to B (or A) and gives the button's own item back after a quiet spell.  The player's own
+press of that button meanwhile now makes the return at once, and is kept from the game until it is made
+(`hold_for_return` in `engine/gameplay/item_hotkeys_policy.c`): the shield's button let go, then B, swings the sword.
+The quiet spell before a lent button gets its own item back is 4 frames (`ORACLES_HOTKEY_RETURN_QUIET`), not 30.
+The launcher has the item buttons try A first as the carrier (`oracles_item_hotkeys_prefer_carrier`): the sword on B
+is left alone, and A's own item is the one lent and given back.
+
+## The floating panels inside a dungeon's room, standing still
+
+In the near view the floating panels are laid out in a fixed width the size of a dungeon's room, 240 in the middle
+of the surface, the full height (`laid_width` in `engine/enhanced/view_floating.c`): inside the rooms narrower than
+the picture, and never moving.
+
+## The B and A tiles while an item button lends its item
+
+While B or A holds an item button's item for a moment, its floating tile shows the button's own item, not the slot's
+again (`oracles_item_hotkeys_lent`, `lent_own` in `OraclesEnhancedHotbar`).
+A floating tile draws no line under its item for a request waiting: the item buttons act within a frame, and the line
+only flickered.

@@ -108,17 +108,17 @@ static void layouts(void)
     oracles_floating_layout(&in, &l);
     CHECK(l.count == 8u && l.radius == 2u && l.hearts_cols == 7u && l.hearts_rows == 2u);
     CHECK(panel_is(&l.panels[0], ORACLES_FLOATING_HEARTS, 6, 6, 60, 20) && l.panels[0].top);
-    CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 480 - 6 - 28, 6, 28, 20) && l.panels[1].top);
+    CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 6, 270 - 6 - 20, 28, 20) && !l.panels[1].top);
     /* LB X RB on top, Y and A in the middle, B below, the slots X, Y, LB, RB: 107 x 68 at the bottom-left, tiles 33 x 20
      * four apart */
-    static const int32_t at[6][2] = { { 43, 196 }, { 6, 220 }, { 6, 196 }, { 80, 196 }, { 43, 244 }, { 80, 220 } };
-    for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, at[s][0], at[s][1], 33, 20) && l.panels[2u + s].slot == s && !l.panels[2u + s].top);
+    static const int32_t at[6][2] = { { 404, 6 }, { 441, 6 }, { 367, 6 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };   /* LB X Y over RB B A, at the top-right */
+    for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, at[s][0], at[s][1], 33, 20) && l.panels[2u + s].slot == s && l.panels[2u + s].top);
     /* The keys taken from the keyboard: LB RB on top, X Y in the middle, B A below, 70 x 68 at the bottom-left */
     in.keyboard = 1;
     oracles_floating_layout(&in, &l);
-    static const int32_t keys_at[6][2] = { { 6, 220 }, { 43, 220 }, { 6, 196 }, { 43, 196 }, { 6, 244 }, { 43, 244 } };
+    static const int32_t keys_at[6][2] = { { 404, 30 }, { 441, 30 }, { 404, 6 }, { 441, 6 }, { 404, 54 }, { 441, 54 } };
     CHECK(l.count == 8u);
-    for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, keys_at[s][0], keys_at[s][1], 33, 20) && l.panels[2u + s].slot == s && l.panels[2u + s].anchor == ORACLES_FLOATING_BOTTOM);
+    for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, keys_at[s][0], keys_at[s][1], 33, 20) && l.panels[2u + s].slot == s && l.panels[2u + s].anchor == ORACLES_FLOATING_RIGHT);
     in.keyboard = 0;
     in.hearts = 3u;   /* three hearts: one row of three */
     oracles_floating_layout(&in, &l);
@@ -126,7 +126,7 @@ static void layouts(void)
     in.hearts = 16u; in.per_row = 8u; in.buttons = 72u; in.pad = 0;   /* tightened: eight a row, B and A 72 wide */
     oracles_floating_layout(&in, &l);
     CHECK(l.count == 3u && l.hearts_cols == 8u && l.hearts_rows == 2u && panel_is(&l.panels[0], ORACLES_FLOATING_HEARTS, 6, 6, 68, 20));
-    CHECK(panel_is(&l.panels[2], ORACLES_FLOATING_BUTTONS, 6, 270 - 6 - 20, 76, 20));
+    CHECK(panel_is(&l.panels[2], ORACLES_FLOATING_BUTTONS, 480 - 6 - 76, 6, 76, 20));
     in.hearts = 40u;   /* past the bar's two rows: its two rows */
     oracles_floating_layout(&in, &l);
     CHECK(l.hearts_cols == 8u && l.hearts_rows == 2u);
@@ -135,8 +135,8 @@ static void layouts(void)
     in.width = 256u; in.height = 144u; in.near_view = 1; in.known = 1; in.buttons = 80u; in.hearts = 7u; in.per_row = 7u; in.pad = 1;
     oracles_floating_layout(&in, &l);
     CHECK(l.count == 3u && l.radius == 2u && panel_is(&l.panels[0], ORACLES_FLOATING_HEARTS, 4, 4, 60, 12));
-    CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 256 - 4 - 28, 4, 28, 20) && panel_is(&l.panels[2], ORACLES_FLOATING_BUTTONS, 4, 144 - 4 - 20, 84, 20));
-    CHECK(l.panels[0].anchor == 0u && l.panels[1].anchor == ORACLES_FLOATING_RIGHT && l.panels[2].anchor == ORACLES_FLOATING_BOTTOM);
+    CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 4, 144 - 4 - 20, 28, 20) && panel_is(&l.panels[2], ORACLES_FLOATING_BUTTONS, 256 - 4 - 84, 4, 84, 20));
+    CHECK(l.panels[0].anchor == 0u && l.panels[1].anchor == ORACLES_FLOATING_BOTTOM && l.panels[2].anchor == ORACLES_FLOATING_RIGHT);
     /* A map of no layout: the whole bar at the top's middle */
     in.known = 0;
     oracles_floating_layout(&in, &l);
@@ -146,8 +146,8 @@ static void layouts(void)
     in.width = 2u * 213u; in.height = 2u * 160u; in.known = 1; in.buttons = 80u; in.hearts = 7u; in.per_row = 7u; in.pad = 1;
     oracles_floating_layout(&in, &l);
     CHECK(l.count == 8u && panel_is(&l.panels[0], ORACLES_FLOATING_HEARTS, 6, 6, 60, 12) && l.panels[0].anchor == 0u);
-    CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 426 - 6 - 28, 6, 28, 20) && l.panels[1].anchor == ORACLES_FLOATING_RIGHT);
-    for (unsigned i = 2; i < 8u; i++) CHECK(l.panels[i].kind == ORACLES_FLOATING_TILE && l.panels[i].anchor == ORACLES_FLOATING_BOTTOM);
+    CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 6, 320 - 6 - 20, 28, 20) && l.panels[1].anchor == ORACLES_FLOATING_BOTTOM);
+    for (unsigned i = 2; i < 8u; i++) CHECK(l.panels[i].kind == ORACLES_FLOATING_TILE && l.panels[i].anchor == ORACLES_FLOATING_RIGHT);
     /* On the screen: a whole number of pixels a pixel from twice on, the near view's scale halved to the nearest, a half
      * up (7 at 1920x1080: 4; 3 at 640x480: 2), each panel as far from its corner's edges in them as in the layout */
     CHECK(oracles_floating_screen_unit(1792.0f, 512u) == 4.0f && oracles_floating_screen_unit(639.0f, 426u) == 2.0f && oracles_floating_screen_unit(1536.0f, 512u) == 3.0f);
@@ -156,9 +156,9 @@ static void layouts(void)
     float place[4];
     const int32_t money[4] = { l.panels[1].x, l.panels[1].y, l.panels[1].w, l.panels[1].h }, tile[4] = { l.panels[7].x, l.panels[7].y, l.panels[7].w, l.panels[7].h };
     oracles_floating_screen_place(money, l.panels[1].anchor, 426u, 320u, 639.0f, 480.0f, place);
-    CHECK(place[0] == 639.0f - 6.0f * 2.0f - 28.0f * 2.0f && place[1] == 12.0f && place[2] == 56.0f && place[3] == 40.0f);
+    CHECK(place[0] == 12.0f && place[1] == 480.0f - 6.0f * 2.0f - 20.0f * 2.0f && place[2] == 56.0f && place[3] == 40.0f);
     oracles_floating_screen_place(tile, l.panels[7].anchor, 426u, 320u, 639.0f, 480.0f, place);
-    CHECK(place[0] == (float)tile[0] * 2.0f && place[1] + place[3] == 480.0f - (float)(320 - tile[1] - tile[3]) * 2.0f);
+    CHECK(place[0] == 639.0f - (float)(426 - tile[0]) * 2.0f && place[1] == (float)tile[1] * 2.0f);
     in.known = 0;
     oracles_floating_layout(&in, &l);
     CHECK(l.count == 1u && l.panels[0].anchor == ORACLES_FLOATING_CENTRE);
@@ -187,7 +187,7 @@ static void layouts(void)
      * left out, the next and the one diagonal to the corner on the edge; the middle inside. */
     unsigned column, row;
     oracles_floating_pad_cell(ORACLES_FLOATING_SLOT_B, &column, &row);
-    CHECK(column == 1u && row == 2u);
+    CHECK(column == 1u && row == 1u);
     oracles_floating_pad_cell(ORACLES_FLOATING_SLOT_A, &column, &row);
     CHECK(column == 2u && row == 1u);
     oracles_floating_keys_cell(ORACLES_FLOATING_SLOT_B, &column, &row);

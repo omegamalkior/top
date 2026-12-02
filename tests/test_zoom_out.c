@@ -1010,6 +1010,80 @@ static void dungeon_diagonal_band(void)
     rig_stop(&r);
 }
 
+/* UltraWide's near band (344x128, 21:9): wider than 256 but with fewer lines than a large
+ * room.  A dungeon's large room is not drawn back there: the observation keeps the normal viewport, the band shows its
+ * 256 middle columns by 128 lines, the room centred across and the game's window followed down, as near does.
+ * Outdoors the whole band is framed, 344 by 128, inside the map. */
+static void ultrawide_near_band(void)
+{
+    rig r;
+    memset(&r, 0, sizeof r);
+    CHECK(rig_start(&r));
+    OraclesEnhancedCamera *camera = r.guest ? oracles_enhanced_camera_start(r.guest) : NULL;
+    CHECK(camera != NULL);
+    if (!camera) { rig_stop(&r); return; }
+    CHECK(oracles_enhanced_view_size_21_9(ORACLES_ENHANCED_NEAR).width == 344u && oracles_enhanced_view_size_21_9(ORACLES_ENHANCED_NEAR).height == 144u);
+    CHECK(oracles_enhanced_view_size_21_9(ORACLES_ENHANCED_MEDIUM).width == 480u && oracles_enhanced_view_size_21_9(ORACLES_ENHANCED_MEDIUM).height == 200u);
+    CHECK(oracles_enhanced_view_size_21_9(ORACLES_ENHANCED_FAR).width == 480u && oracles_enhanced_view_size_21_9(ORACLES_ENHANCED_FAR).height == 200u);
+    CHECK(oracles_enhanced_size_known((OraclesEnhancedSize){ 480u, 200u }, NULL));
+    CHECK(oracles_enhanced_size_known((OraclesEnhancedSize){ 344u, 144u }, NULL) && !oracles_enhanced_size_known((OraclesEnhancedSize){ 344u, 150u }, NULL));
+    OraclesEnhancedObserver observer;
+    memset(&observer, 0, sizeof observer);
+    observer.band_width = 344; observer.band_height = 128; observer.ref_group = 4; observer.ref_large = 1;
+    oracles_enhanced_camera_set_band(camera, 344, 128);
+    OraclesEnhancedObservation ob;
+    memset(&ob, 0, sizeof ob);
+    ob.playing = 1; ob.large = 1; ob.large_grid = 1; ob.epoch = 8 + 4;
+    int32_t cam = 0, cam_y = 0;
+    for (uint32_t frame = 0; frame < 120u; frame++) {
+        const int link_y = 20 + (int)frame;   /* down the room, 176 lines tall */
+        int camera_y = link_y - 64;
+        camera_y = camera_y < 0 ? 0 : camera_y > 48 ? 48 : camera_y;
+        CHECK(oracles_enhanced_world_from_room(4, 0x10, 1, 120, link_y, 16, 14, 0, 0, 0, 0, 0, 0x10, 344, &ob.world) == 1);
+        CHECK(ob.world.viewport == 344);
+        oracles_enhanced_world_short_band(&observer, &ob.world);
+        CHECK(ob.world.viewport == 256);
+        ob.drawn_camera_x = 40; ob.drawn_camera_y = camera_y;
+        ob.window_left = ob.world.origin_x + 40; ob.window_top = ob.world.origin_y + camera_y;
+        ob.scroll_start_left = ob.window_left; ob.scroll_start_top = ob.window_top;
+        CHECK(oracles_enhanced_camera_reduce(camera, frame, &ob, &cam, &cam_y) == 1);
+        unsigned shown_w, shown_h;
+        oracles_enhanced_camera_shown(camera, &shown_w, &shown_h);
+        CHECK(shown_w == 256u && shown_h == 128u);
+        CHECK(cam == ob.world.origin_x - (344 - 240) / 2);   /* the room centred in the band */
+        CHECK(cam_y == ob.window_top);                       /* Link always inside the lines shown */
+        CHECK(link_y + ob.world.origin_y >= cam_y && link_y + ob.world.origin_y < cam_y + 128);
+    }
+    /* A band tall enough for the room (UltraWide's medium and far, 480x200: 184 lines) still draws it back. */
+    observer.band_width = 480; observer.band_height = 184;
+    CHECK(oracles_enhanced_world_from_room(4, 0x10, 1, 120, 60, 16, 14, 0, 0, 0, 0, 0, 0x10, 480, &ob.world) == 1);
+    oracles_enhanced_world_short_band(&observer, &ob.world);
+    CHECK(ob.world.viewport == 480);
+    /* Outdoors: the whole band, Link walking right across three rooms of Seasons' map; the band stays on the map. */
+    oracles_enhanced_camera_stop(camera);
+    camera = oracles_enhanced_camera_start(r.guest);
+    CHECK(camera != NULL);
+    if (!camera) { rig_stop(&r); return; }
+    oracles_enhanced_camera_set_band(camera, 344, 128);
+    memset(&ob, 0, sizeof ob);
+    ob.playing = 1; ob.grid = 1; ob.epoch = 8;
+    for (uint32_t frame = 0; frame < 400u; frame++) {
+        const int link_x = 8 + (int)frame;
+        const int room = 0x55 + link_x / 160, local = link_x % 160;
+        CHECK(oracles_enhanced_world_from_room(0, (uint8_t)room, 0, local, 64, 16, 16, 0, 0, 0, 0, 0, (uint8_t)room, 344, &ob.world) == 1);
+        CHECK(ob.world.viewport == 344);
+        ob.window_left = ob.world.origin_x; ob.window_top = ob.world.origin_y;
+        CHECK(oracles_enhanced_camera_reduce(camera, frame, &ob, &cam, &cam_y) == 1);
+        unsigned shown_w, shown_h;
+        oracles_enhanced_camera_shown(camera, &shown_w, &shown_h);
+        CHECK(shown_w == 344u && shown_h == 128u);
+        CHECK(cam >= 0 && cam + 344 <= 16 * 160);
+        if (frame > 60u) CHECK(ob.world.link_x >= cam && ob.world.link_x < cam + 344);   /* once the camera has caught him */
+    }
+    oracles_enhanced_camera_stop(camera);
+    rig_stop(&r);
+}
+
 /* The same in near 4:3 (213x160), narrower and shorter than the room: Link walking down and right at 0.71 of a pixel
  * a frame each way, the band follows the game's window at its slack's ratio both ways, his fraction with it: never
  * back nor by more than a pixel a frame on either axis, and on the window's last place at the room's far corner. */
@@ -2572,6 +2646,7 @@ int main(void)
     load_band_centred();
     dungeon_diagonal_band();
     dungeon_diagonal_band_4_3();
+    ultrawide_near_band();
     state_across_viewports();
     small_room_loop();
     diagonal_walk();

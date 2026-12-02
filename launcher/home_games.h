@@ -73,6 +73,7 @@ typedef struct OraclesHomeGames {
     } import;
     /* A game to start again with its savestate's Display, the savestate loaded at its start, what changed, and the
      * choices as they were before, put back if it is refused after all. */
+    int auto_load_state;   /* the savestate loaded at launch is still to do, by the game started or started again (home.c) */
     int state_restart;
     char state_notice[192];
     OraclesStateDisplay state_previous;

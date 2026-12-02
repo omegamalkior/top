@@ -55,6 +55,7 @@ typedef struct OraclesPauseSession {
     /* The size of that image, in the game's pixels: its part shown alone (the game's menus enlarged, which Display may
      * change here), or the whole frame; NULL: the frame's. */
     void (*game_size)(void *opaque, int *width, int *height);
+    int ultrawide;   /* the game plays on UltraWide's widened surface: Window shows its fullscreen as UltraWide */
     int by_key;   /* the player opened it by its key (Escape, the controller's, the touch controls' pause, Android's Back) */
     /* Called about once a second while the pause is open (the achievements' answers and their server's pings); NULL: none. */
     void (*idle)(void *opaque);

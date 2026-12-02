@@ -34,8 +34,13 @@ struct OraclesItemHotkeys {
         unsigned slot, button, gap, polls_released;
         uint8_t item;
     } press;                                                     /* the simulated press of the `use` mode */
-    struct { int waiting; uint8_t used, original, variant; unsigned quiet, overdue; } returns[2];   /* by button slot; overdue: write points past its quiet spell */
+    struct {
+        int waiting; uint8_t used, original, variant; unsigned quiet, overdue;
+        int hurry;                                               /* the player pressed this button himself: back at once */
+        unsigned held;                                           /* frames his press was kept from the game meanwhile */
+    } returns[2];                                                /* by button slot; overdue: write points past its quiet spell */
     struct { int valid; uint8_t item; } previous[2];             /* `equip`: what the target held before the last exchange */
+    unsigned first_carrier;                                      /* the carrier button tried first (B unless the launcher says A) */
     unsigned player_mask, sent_mask;                             /* the player's keys, and what went to the core, at the last frame */
     uint8_t sound;                                               /* SND_SELECTITEM, which the inventory plays as it equips (the
                                                                     game's at the start; looked up again in each half); 0: none */
@@ -147,7 +152,8 @@ static void ask_use(OraclesItemHotkeys *h, const OraclesGuestInventoryState *s, 
     }
     const unsigned read = oracles_guest_item_buttons(s);
     if (!read) { postpone_request(h, ORACLES_INVENTORY_POSTPONED_NO_BUTTON); return; }
-    static const unsigned order[2] = { ORACLES_INVENTORY_SLOT_B, ORACLES_INVENTORY_SLOT_A };
+    const unsigned order[2] = { h->first_carrier == ORACLES_INVENTORY_SLOT_A ? ORACLES_INVENTORY_SLOT_A : ORACLES_INVENTORY_SLOT_B,
+                                h->first_carrier == ORACLES_INVENTORY_SLOT_A ? ORACLES_INVENTORY_SLOT_B : ORACLES_INVENTORY_SLOT_A };
     for (unsigned i = 0; i < 2u; i++)
         if ((read & button_bit(order[i])) && slot_holds(s, order[i], slot)) { begin_press(h, h->request.slot, order[i], slot->item); return; }
     unsigned carrier = ORACLES_INVENTORY_SLOTS;
@@ -183,7 +189,8 @@ static void ask_equip(OraclesItemHotkeys *h, const OraclesGuestInventoryState *s
 static void ask_return(OraclesItemHotkeys *h, const OraclesGuestInventoryState *s, OraclesGuestInventoryOp *op)
 {
     for (unsigned b = 0; b < 2u; b++) {
-        if (!h->returns[b].waiting || h->returns[b].quiet < ORACLES_HOTKEY_PATIENCE) continue;
+        /* Hurried (the player pressed the button himself): at the first write point where nothing holds it back. */
+        if (!h->returns[b].waiting || h->returns[b].quiet < (h->returns[b].hurry ? 1u : ORACLES_HOTKEY_RETURN_QUIET)) continue;
         if (h->press.active && h->press.button == b) continue;
         /* The item to give back sits on the other button, which has a return of its own waiting: that one first. It
          * puts the item back in the storage, and this one is then a plain exchange; the other way round the two
@@ -217,7 +224,7 @@ void oracles_item_hotkeys_on_write_point(OraclesItemHotkeys *h, const OraclesGue
         if (!h->returns[b].waiting) continue;
         const int quiet = play && !(h->press.active && h->press.button == b) && !return_held_back(s, b, h->returns[b].used, h->returns[b].original);
         h->returns[b].quiet = quiet ? h->returns[b].quiet + 1u : 0u;
-        h->returns[b].overdue = h->returns[b].quiet > ORACLES_HOTKEY_PATIENCE ? h->returns[b].overdue + 1u : 0u;
+        h->returns[b].overdue = h->returns[b].quiet > ORACLES_HOTKEY_RETURN_QUIET ? h->returns[b].overdue + 1u : 0u;
         if (h->returns[b].overdue > h->stats.return_longest_delay) h->stats.return_longest_delay = h->returns[b].overdue;
     }
     if (h->request.active) {
@@ -250,7 +257,7 @@ void oracles_item_hotkeys_on_result(OraclesItemHotkeys *h, const OraclesGuestInv
     const int applied = verdict == ORACLES_INVENTORY_APPLIED;
     if (applied) { h->stats.applied++; if (h->sink.applied) h->sink.applied(h->sink.opaque, before, op); }
     if (asked == ASKED_RETURN) {
-        if (applied) { h->returns[h->asked_button].waiting = 0; h->stats.returns++; }
+        if (applied) { h->returns[h->asked_button].waiting = 0; h->returns[h->asked_button].hurry = 0; h->stats.returns++; }
         return;   /* otherwise it goes on waiting: a lasting condition postpones a return instead of refusing it */
     }
     if (asked == ASKED_NOTHING || !h->request.active) return;
@@ -300,9 +307,26 @@ static void hand_the_sound(OraclesItemHotkeys *h, uint32_t frame)
     if (h->sink.sound) h->sink.sound(h->sink.opaque, frame, sound);
 }
 
+/* The player's own press of a button whose item has not come back yet (the shield's key let go, then B for the sword):
+ * the return is made at once, and his press kept from the game until it is, so that it uses the button's own item and
+ * not the slot's.  The game then sees it as a new press.  A return that cannot be made (an item still in use) lets the
+ * press through after a quiet spell's worth of frames, as before. */
+static unsigned hold_for_return(OraclesItemHotkeys *h, unsigned mask)
+{
+    for (unsigned b = 0; b < 2u; b++) {
+        const unsigned bit = key_bit(b);
+        if (!h->returns[b].waiting || (h->press.active && h->press.button == b)) { h->returns[b].hurry = 0; h->returns[b].held = 0; continue; }
+        if (!(mask & bit)) { h->returns[b].held = 0; continue; }
+        h->returns[b].hurry = 1;
+        if (h->returns[b].held < ORACLES_HOTKEY_PATIENCE) { h->returns[b].held++; mask &= ~bit; }
+    }
+    return mask;
+}
+
 static unsigned filtered(OraclesItemHotkeys *h, uint32_t frame, unsigned mask)
 {
     hand_the_sound(h, frame);
+    mask = hold_for_return(h, mask);
     if (!h->press.active) return mask;
     const unsigned bit = key_bit(h->press.button);
     if (h->press.gap) { h->press.in_mask = 0; return mask & ~bit; }
@@ -441,6 +465,7 @@ OraclesItemHotkeys *oracles_item_hotkeys_start(OraclesGuest *guest, OraclesHotke
     if (!h) return NULL;
     h->guest = guest;
     h->mode = mode;
+    h->first_carrier = ORACLES_INVENTORY_SLOT_B;
     if (!guest) return h;
     if (oracles_guest_set_inventory_policy(guest, guest_policy, guest_result, guest_reset, h) != 0) { free(h); return NULL; }
     if (oracles_guest_add_event_listener(guest, guest_event, h) != 0) { oracles_guest_set_inventory_policy(guest, NULL, NULL, NULL, NULL); free(h); return NULL; }
@@ -459,6 +484,15 @@ void oracles_item_hotkeys_stop(OraclesItemHotkeys *h)
     }
     free(h);
 }
+
+int oracles_item_hotkeys_lent(const OraclesItemHotkeys *h, unsigned b, uint8_t *own)
+{
+    if (!h || b > 1u || !h->returns[b].waiting) return 0;
+    if (own) *own = h->returns[b].original;
+    return 1;
+}
+
+void oracles_item_hotkeys_prefer_carrier(OraclesItemHotkeys *h, unsigned button_slot) { if (h) h->first_carrier = button_slot; }
 
 void oracles_item_hotkeys_set_sink(OraclesItemHotkeys *h, const OraclesItemHotkeysSink *sink)
 {

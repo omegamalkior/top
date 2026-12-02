@@ -137,9 +137,11 @@ static void ground(OraclesEnhancedView *v, const OraclesFloatingPanel *p, unsign
 
 /* The bar's pixels of w x h from (bx, by) at (x, y), its background left out: a pixel of the background's colour that
  * no sprite covers (the core's image shows the bar's own colour there). */
-static void bar_block(OraclesEnhancedView *v, const OraclesEnhancedBar *bar, uint16_t background, const uint32_t *core, unsigned bx, unsigned by, unsigned w,
-                      unsigned h, int32_t x, int32_t y, unsigned alpha)
+/* A block of the bar in a panel, each of its pixels `k` across and down (the hearts larger than the other panels). */
+static void bar_block_at(OraclesEnhancedView *v, const OraclesEnhancedBar *bar, uint16_t background, const uint32_t *core, unsigned bx, unsigned by, unsigned w,
+                         unsigned h, int32_t x, int32_t y, unsigned alpha, unsigned k)
 {
+    if (!k) k = 1u;
     for (unsigned row = 0; row < h; row++)
         for (unsigned col = 0; col < w; col++) {
             const unsigned cx = bx + col, cy = by + row;
@@ -147,8 +149,15 @@ static void bar_block(OraclesEnhancedView *v, const OraclesEnhancedBar *bar, uin
             const uint16_t colour = oracles_enhanced_bar_pixel(bar, cx, cy, NULL);
             const uint32_t shown = core[cy * ORACLES_ENHANCED_CORE_WIDTH + cx];
             if (colour == background && shown == core_colour(v, colour)) continue;
-            put(v, x + (int32_t)col, y + (int32_t)row, shown, alpha);
+            for (unsigned dy = 0; dy < k; dy++)
+                for (unsigned dx = 0; dx < k; dx++) put(v, x + (int32_t)(col * k + dx), y + (int32_t)(row * k + dy), shown, alpha);
         }
+}
+
+static void bar_block(OraclesEnhancedView *v, const OraclesEnhancedBar *bar, uint16_t background, const uint32_t *core, unsigned bx, unsigned by, unsigned w,
+                      unsigned h, int32_t x, int32_t y, unsigned alpha)
+{
+    bar_block_at(v, bar, background, core, bx, by, w, h, x, y, alpha, 1u);
 }
 
 /* A key's or a button's name on a badge at (x, y), in the tile's gutter: five by seven for a letter, the second of two
@@ -193,7 +202,7 @@ static void hotkey_item(OraclesEnhancedView *v, const OraclesHotbarSlotView *s, 
                         s->dimmed ? p->faint : p->ink, alpha);
         }
     }
-    if (s->waiting) for (int32_t i = 0; i < (int32_t)ORACLES_HOTBAR_ICON; i++) put(v, x + 4 + i, y + 15, p->ink, alpha);
+    /* No line under the item for a request waiting: the item buttons act within a frame, and it only flickered. */
 }
 
 /* The scale the panels at half the game's scale are laid out for: the screen's, or twice. */
@@ -344,6 +353,33 @@ static void note_drawn(OraclesEnhancedView *v, const OraclesFloatingPanel *p)
     r[0] = (uint32_t)x0; r[1] = (uint32_t)y0; r[2] = (uint32_t)(x1 - x0); r[3] = (uint32_t)(y1 - y0);
 }
 
+/* The near view, 16:9's or 21:9's of the same height: its panels at half the game's scale where the screen shows it
+ * twice or more. */
+static int near_surface(const OraclesEnhancedView *v)
+{
+    return v->size.width <= ORACLES_ENHANCED_NARROW_WIDTH || v->size.height <= ORACLES_ENHANCED_NARROW_HEIGHT;
+}
+
+/* A surface wider than 16:9 (21:9's): the panels keep to the 16:9 picture in its middle, as far from that picture's
+ * sides as they stand from a 16:9 surface's.  The width they are laid out for, and the pixels left of it. */
+#define ORACLES_FLOATING_ROOM_W 240u   /* a dungeon's room, 15 tiles */
+static unsigned laid_width(const OraclesEnhancedView *v)
+{
+    unsigned wide = ((v->size.height * 16u + 4u) / 9u + 1u) & ~1u;
+    if (wide > v->size.width) wide = v->size.width;
+    /* In the near view, a fixed width the size of a dungeon's room (240 in the middle): the panels inside the
+     * smaller rooms too, and never moving. */
+    if (near_surface(v) && wide > ORACLES_FLOATING_ROOM_W) wide = ORACLES_FLOATING_ROOM_W;
+    return wide;
+}
+static unsigned laid_left(const OraclesEnhancedView *v) { return (v->size.width - laid_width(v)) / 2u; }
+static unsigned laid_height(const OraclesEnhancedView *v)
+{
+    return v->size.height;   /* the full height: the panels at the top and bottom edges */
+}
+static unsigned laid_top(const OraclesEnhancedView *v) { return (v->size.height - laid_height(v)) / 2u; }
+
+
 /* The panels' layer cleared, and used this frame when the sub-pixel camera moves the band of a world frame: the panels
  * stand on the screen while the world goes on under them by its fraction of a pixel.  In the near view at half the
  * game's scale, in every frame they are drawn in, twice the surface's size. */
@@ -353,7 +389,7 @@ static void begin_layer(OraclesEnhancedView *v)
     v->floating_layered = 0;
     v->floating_scale = 1u;
     if (v->band_top) return;
-    const unsigned scale = v->size.width <= ORACLES_ENHANCED_NARROW_WIDTH && screen_scale(v) >= 2.0f ? 2u : 1u;
+    const unsigned scale = near_surface(v) && screen_scale(v) >= 2.0f ? 2u : 1u;
     if (scale == 1u && (v->load_band || !oracles_enhanced_view_subpixel_on(v))) return;
     const uint32_t w = scale * v->size.width, h = scale * v->size.height;
     if (v->floating_layer && (v->floating_layer_w != w || v->floating_layer_h != h)) { free(v->floating_layer); v->floating_layer = NULL; }
@@ -459,7 +495,7 @@ static void draw_panels(OraclesEnhancedView *v, const struct ev_floating_frame *
             source[0] = (int32_t)f->hearts_x; source[2] = (int32_t)(8u * l->hearts_cols); source[3] = (int32_t)(8u * l->hearts_rows);
             for (unsigned k = 0; k < l->hearts_cols * l->hearts_rows; k++) {
                 const unsigned col = k % l->hearts_cols, row = k / l->hearts_cols;
-                bar_block(v, &f->bar, f->background, oracles_core_pixels(v->core), f->hearts_x + col * 8u, row * 8u, 8u, 8u, cx + (int32_t)(col * 8u), cy + (int32_t)(row * 8u), shown);
+                bar_block_at(v, &f->bar, f->background, oracles_core_pixels(v->core), f->hearts_x + col * 8u, row * 8u, 8u, 8u, cx + (int32_t)(col * 8u * l->hearts_scale), cy + (int32_t)(row * 8u * l->hearts_scale), shown, l->hearts_scale);
             }
             break;
         case ORACLES_FLOATING_MONEY:
@@ -548,11 +584,14 @@ void ev_draw_floating(OraclesEnhancedView *v)
     OraclesFloatingInput in;
     memset(&in, 0, sizeof in);
     const unsigned scale = v->floating_scale;   /* at half the game's scale, laid out on a surface twice as large */
-    in.width = scale * v->size.width; in.height = scale * v->size.height;
-    in.near_view = v->size.width <= ORACLES_ENHANCED_NARROW_WIDTH && scale == 1u;
+    /* The panels stand still: always laid out for the 16:9 picture in the surface's middle, whatever the room shows. */
+    const int32_t left = (int32_t)(scale * laid_left(v)), down = (int32_t)(scale * laid_top(v));
+    in.width = scale * laid_width(v); in.height = scale * laid_height(v);
+    in.near_view = near_surface(v) && scale == 1u;
     in.known = layout != ORACLES_ENHANCED_BAR_NONE && v->hud_tight_known;
     in.buttons = v->hud_tight ? ORACLES_ENHANCED_BAR_BUTTONS_TIGHT : ORACLES_ENHANCED_BAR_BUTTONS;
     in.per_row = v->hud_tight ? 8u : 7u;
+    in.hearts_scale = scale;   /* at half the game's scale the hearts keep the game's: twice the other panels' */
     in.hearts = max_health ? (*max_health + 3u) / 4u : 0u;
     in.pad = v->hotbar_shown;
     in.keyboard = v->hotbar.keyboard;
@@ -569,12 +608,14 @@ void ev_draw_floating(OraclesEnhancedView *v)
         out[3] = a[3] * (int32_t)scale;
     }
     oracles_floating_layout(&in, &f->layout);
+    for (unsigned i = 0; i < f->layout.count; i++) { f->layout.panels[i].x += left; f->layout.panels[i].y += down; }
     /* The hotkeys' tiles: their items as the hotbar has them; none to show, B and A alone. */
     f->pad = 0;
     for (unsigned i = 0; i < f->layout.count && !f->pad; i++) f->pad = f->layout.panels[i].kind == ORACLES_FLOATING_TILE;
     if (f->pad && !ev_hotbar_views(v, ORACLES_HOTBAR_GAME, f->views, f->buttons, &f->palette)) {
         in.pad = 0;
         oracles_floating_layout(&in, &f->layout);
+        for (unsigned i = 0; i < f->layout.count; i++) { f->layout.panels[i].x += left; f->layout.panels[i].y += down; }
         f->pad = 0;
     }
     f->known = in.known;

@@ -1,4 +1,5 @@
 #include "pause.h"
+#include "cursor_idle.h"
 
 #include "sdl_filter.h"
 
@@ -751,7 +752,9 @@ OraclesPauseResult oracles_pause_run(OraclesPause *pause, SDL_Window *window, SD
     if (!oracles_home_refuses(&p.nav, ORACLES_HOME_REFUSES_SWIM_HOLD)) p.nav.swim_refused = !session->has_swim;
     if (!oracles_home_refuses(&p.nav, ORACLES_HOME_REFUSES_HOTKEYS)) p.nav.hotkeys_refused = !session->has_hotkeys;
     /* Window shows the window the game has, and leaves alone those that would take Display from the pause. */
-    if (session->window != -1) p.nav.display.window = session->window == -2 ? -1 : session->window ? session->window - 2 : 3;
+    p.nav.display.ultrawide_game = session->ultrawide;
+    if (session->window != -1) p.nav.display.window = session->window == -2 ? -1 : session->window ? session->window - 2 : session->ultrawide ? 4 : 3;
+    else if (p.nav.display.window >= 3) p.nav.display.window = session->ultrawide ? 4 : 3;
     p.nav.display.window_w = session->window_w;
     p.nav.display.window_h = session->window_h;
     p.nav.display.windows_refused = session->windows_refused;
@@ -833,11 +836,15 @@ OraclesPauseResult oracles_pause_run(OraclesPause *pause, SDL_Window *window, SD
             }
             if (wait < 0 || wait > (int)IDLE_MS) wait = (int)IDLE_MS;
         }
+        const int cursor = oracles_cursor_idle_wait_ms();   /* the pointer's hiding, when the mouse stays still */
+        if (cursor >= 0 && (wait < 0 || cursor < wait)) wait = cursor;
         SDL_Event e;
         if (wait < 0 ? SDL_WaitEvent(&e) : SDL_WaitEventTimeout(&e, wait)) {
+            oracles_cursor_idle_event(&e);
             handle(&p, &e);
-            while (!p.done && SDL_PollEvent(&e)) handle(&p, &e);
+            while (!p.done && SDL_PollEvent(&e)) { oracles_cursor_idle_event(&e); handle(&p, &e); }
         }
+        oracles_cursor_idle_tick();
     }
     pause->late_glyphs += oracles_ui_draw_glyphs_rasterised(pause->draw) - p.glyphs_before;
     pause->device = p.nav.device;

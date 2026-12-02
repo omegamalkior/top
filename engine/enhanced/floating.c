@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-static const uint8_t pad_cells[6][2] = { { 1, 0 }, { 0, 1 }, { 0, 0 }, { 2, 0 }, { 1, 2 }, { 2, 1 } };   /* X Y LB RB, then B and A */
+static const uint8_t pad_cells[6][2] = { { 1, 0 }, { 2, 0 }, { 0, 0 }, { 0, 1 }, { 1, 1 }, { 2, 1 } };   /* X Y LB RB, then B and A: LB X Y over RB B A */
 
 void oracles_floating_pad_cell(unsigned slot, unsigned *column, unsigned *row)
 {
@@ -79,7 +79,8 @@ static void lay_out(const OraclesFloatingInput *in, OraclesFloatingLayout *out)
     const unsigned hearts = in->hearts && in->hearts <= 2u * per_row ? in->hearts : 2u * per_row;
     out->hearts_cols = hearts < per_row ? hearts : per_row;
     out->hearts_rows = hearts > per_row ? 2u : 1u;
-    const int32_t hearts_w = (int32_t)(8u * out->hearts_cols) + 2 * pad, hearts_h = (int32_t)(8u * out->hearts_rows) + 2 * pad;
+    out->hearts_scale = in->hearts_scale > 1u ? in->hearts_scale : 1u;
+    const int32_t hearts_w = (int32_t)(8u * out->hearts_cols * out->hearts_scale) + 2 * pad, hearts_h = (int32_t)(8u * out->hearts_rows * out->hearts_scale) + 2 * pad;
     add(out, ORACLES_FLOATING_HEARTS, 0, m, m, hearts_w, hearts_h, 1);
     /* The touch controls: the pause at the top-right, the rectangle whose right edge is the furthest right among those in
      * the top half; the money left of it. */
@@ -89,22 +90,25 @@ static void lay_out(const OraclesFloatingInput *in, OraclesFloatingLayout *out)
         if (a[1] < H / 2 && a[0] + a[2] > W / 2 && a[0] - m < money_right) money_right = a[0] - m;
     }
     const int32_t money_w = 24 + 2 * pad;
-    add(out, ORACLES_FLOATING_MONEY, 0, money_right - money_w, m, money_w, bar_h, 1);
     const int32_t buttons_w = (int32_t)in->buttons + 2 * pad;
+    /* Without the touch controls the money and the buttons stand in each other's corner: the money at the bottom-left,
+     * B and A (or the pad's tiles) at the top-right. */
+    if (in->avoid_count) add(out, ORACLES_FLOATING_MONEY, 0, money_right - money_w, m, money_w, bar_h, 1);
+    else add(out, ORACLES_FLOATING_MONEY, 0, m, H - m - bar_h, money_w, bar_h, 0);
     if (in->avoid_count) {   /* under the hearts, clear of the pad the controls draw at the bottom-left */
         add(out, ORACLES_FLOATING_BUTTONS, 0, m, m + hearts_h + 2 * pad, buttons_w, bar_h, 0);
         return;
     }
     if (in->near_view || !in->pad) {
-        add(out, ORACLES_FLOATING_BUTTONS, 0, m, H - m - bar_h, buttons_w, bar_h, 0);
+        add(out, ORACLES_FLOATING_BUTTONS, 0, W - m - buttons_w, m, buttons_w, bar_h, 1);
         return;
     }
     const int32_t tw = (int32_t)ORACLES_FLOATING_TILE_W, th = (int32_t)ORACLES_FLOATING_TILE_H, gap = (int32_t)ORACLES_FLOATING_TILE_GAP;
-    const int32_t top = H - m - 3 * th - 2 * gap;
+    const int32_t columns = in->keyboard ? 2 : 3, top = m, left = W - m - columns * tw - (columns - 1) * gap;
     for (unsigned slot = 0; slot < 6u; slot++) {
         unsigned column, row;
         if (in->keyboard) oracles_floating_keys_cell(slot, &column, &row);
         else oracles_floating_pad_cell(slot, &column, &row);
-        add(out, ORACLES_FLOATING_TILE, slot, m + (int32_t)column * (tw + gap), top + (int32_t)row * (th + gap), tw, th, 0);
+        add(out, ORACLES_FLOATING_TILE, slot, left + (int32_t)column * (tw + gap), top + (int32_t)row * (th + gap), tw, th, 1);
     }
 }

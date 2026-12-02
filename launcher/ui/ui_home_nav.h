@@ -311,8 +311,10 @@ typedef struct OraclesHomeDisplay {
     int text_box_fixed;         /* --text-box gave it, the same */
     int text_size_fixed;        /* --text-size gave it, the same */
     int view;                   /* the Enhanced view: 0 near, 1 medium, 2 far (the default), in Enhanced only */
-    int window;                 /* 0, 1, 2: the surface at 2x, 3x, 4x; 3: fullscreen; from the pause, -1 for a window none of
-                                 * them is (F11 out of fullscreen at another size, a window resized by hand) */
+    int window;                 /* 0, 1, 2: the surface at 2x, 3x, 4x; 3: fullscreen; 4: UltraWide, fullscreen with the Enhanced
+                                 * view in its 21:9 size; from the pause, -1 for a window none of them is (F11 out of
+                                 * fullscreen at another size, a window resized by hand) */
+    int ultrawide_game;         /* in a game: it plays on UltraWide's surface */
     int window_w, window_h;     /* that window's size, which the diagram shows */
     int window_chosen;          /* from the pause: Window was changed since the last store, which alone then stores it */
     int colour;                 /* colour correction */
@@ -519,6 +521,9 @@ typedef struct OraclesHomeNav {
      * alone shows it by the version, a place after the menu's last item for the highlight (oracles_home_update_shown),
      * while the update check is on (`update_check`, settings.txt's update_check=, Settings' row). */
     char update[ORACLES_HOME_NAME_LENGTH];
+    int load_state_at_launch;   /* settings.txt's: the game the launcher starts by itself loads its savestate at once */
+    int auto_load_state;        /* home.c asks the next game started for it; the host takes it */
+    int skip_launcher;          /* settings.txt's skip_launcher: the launcher opened starts its game at once (home.c) */
     int update_check;
     /* Settings' Portable mode (launcher/portable.h), where the launcher's folder can keep its data (Windows, Linux's
      * archive; not with ORACLES_SETTINGS_DIR): `portable_shown`; `portable`, its switch (portable.txt beside the

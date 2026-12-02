@@ -159,6 +159,15 @@ int oracles_enhanced_world_from_room(uint8_t group, uint8_t room, int room_is_la
     return 1;
 }
 
+/* A large room of the grid in a band wider than 256 is drawn back, the whole room still in the whole band: its 176
+ * lines must fit.  In a wide band with fewer lines (UltraWide's near, 344x128) it keeps the normal band's framing
+ * instead, 256 columns centred in the band and the game's own window up and down, as near shows it. */
+void oracles_enhanced_world_short_band(const OraclesEnhancedObserver *o, OraclesEnhancedWorld *world)
+{
+    if (!o->band_height || o->band_height >= (unsigned)LARGE_ROOM_H) return;
+    if (o->ref_large && (o->ref_group & 7u) >= 2u && world->viewport > NARROW_BAND_W) world->viewport = NARROW_BAND_W;
+}
+
 void oracles_enhanced_world_extend_to_sea(OraclesEnhancedWorld *w, const uint8_t sea[4], unsigned band_width)
 {
     if (band_width <= NARROW_BAND_W) return;
@@ -369,6 +378,7 @@ void oracles_enhanced_observe(OraclesGuest *guest, OraclesEnhancedObserver *o, O
     const uint8_t cell = have_cell ? o->ref_cell : o->ref_room;
     out->cell_pending = !have_cell && o->ref_large && oracles_guest_read8(guest, t->dungeon_index) != 0xffu;
     oracles_enhanced_world_from_room(o->ref_group, o->ref_room, o->ref_large != 0, link_x, link_y, 16u, o->map_width, o->map_height, o->map_left, o->map_top, o->open_edges, o->isolated, cell, o->band_width, &out->world);
+    oracles_enhanced_world_short_band(o, &out->world);
     if (o->sea) oracles_enhanced_world_extend_to_sea(&out->world, o->sea_extent, o->band_width);
     shift_by_loops(o, &out->world);
     out->epoch = o->epoch * 8u + (uint64_t)out->world.domain;
@@ -416,6 +426,7 @@ void oracles_enhanced_observation_rebound(const OraclesEnhancedObserver *o, Orac
     const int lx = out->world.link_x - out->world.origin_x, ly = out->world.link_y - out->world.origin_y;
     const uint8_t cell = o->have_ref_cell && o->ref_cell_group == o->ref_group && o->ref_cell_room == o->ref_room ? o->ref_cell : o->ref_room;
     oracles_enhanced_world_from_room(o->ref_group, o->ref_room, o->ref_large != 0, lx, ly, 16u, o->map_width, o->map_height, o->map_left, o->map_top, o->open_edges, o->isolated, cell, o->band_width, &out->world);
+    oracles_enhanced_world_short_band(o, &out->world);
     if (o->sea) oracles_enhanced_world_extend_to_sea(&out->world, o->sea_extent, o->band_width);
     shift_by_loops(o, &out->world);
 }
@@ -1116,6 +1127,7 @@ static void set_band(OraclesEnhancedCamera *c, unsigned width, unsigned height)
     c->step_x = c->step_y = 0;
     c->band_w = width; c->band_h = height;
     c->observer.band_width = width;
+    c->observer.band_height = height;
     set_wide_config(c);
     oracles_e11_state_initial(&c->state, &c->config);
     oracles_e11_state_initial(&c->state_y, &c->config);
@@ -1185,9 +1197,10 @@ void oracles_enhanced_camera_set_state(OraclesEnhancedCamera *c, const OraclesE1
     c->large_have = 0; c->large_in_transition = 0; c->large_ease_x = c->large_ease_y = 0;   /* a large room's fraction taken afresh */
     /* The reducer ignores observations of an epoch below its own: the
      * observer resumes at the restored epoch, its reference room rebuilt. */
-    const unsigned map_width = c->observer.map_width, band_width = c->observer.band_width;
+    const unsigned map_width = c->observer.map_width, band_width = c->observer.band_width, band_height = c->observer.band_height;
     memset(&c->observer, 0, sizeof c->observer);
     c->observer.map_width = map_width;
     c->observer.band_width = band_width;
+    c->observer.band_height = band_height;
     c->observer.epoch = state->epoch / 8u;
 }

@@ -69,7 +69,8 @@ void oracles_home_inspect_display(const oracles_settings *settings, OraclesHomeD
     display->filter_shown = -1;
     display->unvisited_fixed = 0;
     display->core = oracles_settings_core(settings);
-    display->window = settings->window_scale ? settings->window_scale - 2 : 3;
+    display->window = settings->window_scale ? settings->window_scale - 2 : settings->ultrawide ? 4 : 3;
+    display->ultrawide_game = 0;
     display->window_w = display->window_h = display->window_chosen = 0;
     display->windows_refused = 0;
     display->colour = settings->colour_correction;
@@ -220,6 +221,8 @@ void oracles_home_store_display(const OraclesHomeDisplay *display, int in_game, 
     static const char *const vsync_names[3] = { "auto", "on", "off" };
     /* From the pause, only once Window is chosen: the row shows the window F11 or --fullscreen left, which hold till then. */
     if ((!in_game || display->window_chosen) && display->window >= 0) prefs->window_scale = display->window < 3 ? display->window + 2 : 0;
+    /* UltraWide with it; from the pause the game then goes on on the surface chosen (session_pause.c). */
+    if ((!in_game || display->window_chosen) && display->window >= 0) prefs->ultrawide = display->window == 4;
     prefs->colour_correction = display->colour;
     prefs->scaling_fill = display->scaling;
     prefs->subpixel_camera = display->camera;   /* absent until chosen; a running game takes it at once (oracles_session_follow_subpixel) */

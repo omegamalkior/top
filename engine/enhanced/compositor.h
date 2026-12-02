@@ -159,9 +159,63 @@ static inline OraclesEnhancedSize oracles_enhanced_screen_view_size(OraclesEnhan
     if (level == ORACLES_ENHANCED_FAR && !far_fixed) return oracles_enhanced_far_fitting_band(screen_w, screen_h, margin_lines).size;
     return oracles_enhanced_view_size(level, oracles_enhanced_screen_aspect(screen_w, screen_h));
 }
+/* UltraWide: each view in the shape of a 21:9 screen (3440x1440, 43:18), whatever the screen it is shown on, as each
+ * level has a size in 16:9 and one in 4:3.  Near keeps its lines and takes the columns of that shape, 344x144, ten times
+ * a 3440x1440 screen exactly.  Medium and far cannot be wider than the widest surface, 480, which is far's already: they
+ * take it with the lines of that shape, 480x200 (2.4 to 1), eight times a 3840x1600 screen; its band of 184 lines still
+ * holds a large room whole.  A screen of another shape shows them at their largest whole scale with black around,
+ * never stretched. */
+static inline OraclesEnhancedSize oracles_enhanced_view_size_21_9(OraclesEnhancedLevel level)
+{
+    static const OraclesEnhancedSize sizes[ORACLES_ENHANCED_LEVELS] = { { 344u, 144u }, { 480u, 200u }, { 480u, 200u } };
+    return sizes[(unsigned)level < ORACLES_ENHANCED_LEVELS ? level : ORACLES_ENHANCED_NEAR];
+}
+static inline int oracles_enhanced_size_21_9(OraclesEnhancedSize size)
+{
+    for (unsigned l = 0; l < ORACLES_ENHANCED_LEVELS; l++)
+        if (oracles_enhanced_view_size_21_9((OraclesEnhancedLevel)l).width == size.width && oracles_enhanced_view_size_21_9((OraclesEnhancedLevel)l).height == size.height) return 1;
+    return 0;
+}
+/* One of the view's sizes with more columns, an even number of them: what UltraWide gave before its sizes were fixed
+ * (a view widened to its screen).  Still a size the view takes, for the savestates taken on one. */
+static inline int oracles_enhanced_size_widened(OraclesEnhancedSize size)
+{
+    if (size.width > ORACLES_ENHANCED_MAX_WIDTH || (size.width & 1u)) return 0;
+    for (unsigned i = 0; i < ORACLES_ENHANCED_FITTED_SIZES; i++)
+        if (oracles_enhanced_fitted_size(i).height == size.height && oracles_enhanced_fitted_size(i).width < size.width) return 1;
+    for (unsigned l = 0; l < ORACLES_ENHANCED_LEVELS; l++)
+        for (unsigned a = 0; a < ORACLES_ENHANCED_ASPECTS; a++) {
+            const OraclesEnhancedSize s = oracles_enhanced_view_size((OraclesEnhancedLevel)l, (OraclesEnhancedAspect)a);
+            if (s.height == size.height && s.width < size.width) return 1;
+        }
+    return 0;
+}
 /* What the far view takes on a screen, less its margin's lines, and why, for a log. */
 void oracles_enhanced_far_fitting_words(unsigned screen_w, unsigned screen_h, unsigned margin_lines, char *out, size_t capacity);
 /* A size the view takes: a level's in a shape, or the far view fitted to a screen; `fitted` says which. */
+/* A size of the view's own list: a level's in a shape, or the far view fitted to a screen, not one UltraWide widened. */
+static inline int oracles_enhanced_size_listed(OraclesEnhancedSize size)
+{
+    for (unsigned i = 0; i < ORACLES_ENHANCED_FITTED_SIZES; i++)
+        if (oracles_enhanced_fitted_size(i).width == size.width && oracles_enhanced_fitted_size(i).height == size.height) return 1;
+    for (unsigned l = 0; l < ORACLES_ENHANCED_LEVELS; l++)
+        for (unsigned a = 0; a < ORACLES_ENHANCED_ASPECTS; a++) {
+            const OraclesEnhancedSize s = oracles_enhanced_view_size((OraclesEnhancedLevel)l, (OraclesEnhancedAspect)a);
+            if (s.width == size.width && s.height == size.height) return 1;
+        }
+    return 0;
+}
+/* Two surfaces a savestate crosses: Fullscreen's and UltraWide's.  One of them at least is an UltraWide size, the other
+ * any size the view takes.  A savestate taken on one loads on the other, the game's state whole and the camera taking
+ * Link's place afresh (oracles_enhanced_view_load_state_other_width); two of the view's own 16:9 or 4:3 sizes stay
+ * apart, as they were. */
+static inline int oracles_enhanced_size_known(OraclesEnhancedSize size, int *fitted);
+static inline int oracles_enhanced_sizes_same_view(OraclesEnhancedSize a, OraclesEnhancedSize b)
+{
+    if (a.height == b.height && a.width == b.width) return 0;
+    if (!oracles_enhanced_size_known(a, NULL) || !oracles_enhanced_size_known(b, NULL)) return 0;
+    return !oracles_enhanced_size_listed(a) || !oracles_enhanced_size_listed(b);
+}
 static inline int oracles_enhanced_size_known(OraclesEnhancedSize size, int *fitted)
 {
     for (unsigned i = 0; i < ORACLES_ENHANCED_FITTED_SIZES; i++)
@@ -171,6 +225,7 @@ static inline int oracles_enhanced_size_known(OraclesEnhancedSize size, int *fit
             const OraclesEnhancedSize s = oracles_enhanced_view_size((OraclesEnhancedLevel)l, (OraclesEnhancedAspect)a);
             if (s.width == size.width && s.height == size.height) { if (fitted) *fitted = 0; return 1; }
         }
+    if (oracles_enhanced_size_21_9(size) || oracles_enhanced_size_widened(size)) { if (fitted) *fitted = 0; return 1; }   /* UltraWide's */
     return 0;
 }
 

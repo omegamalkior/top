@@ -640,6 +640,7 @@ struct OraclesEnhancedView {
     int hotbar_look;                 /* OraclesHotbarLook laid out with the bar, this frame */
     unsigned hud_top;                /* the surface's line where the status bar stands this frame: 0, or the framed drawn-back surface's centred image's */
     OraclesEnhancedHotbar hotbar;
+    uint8_t hotbar_own_seen[2];       /* B's and A's own item, the last seen while not lending */
     unsigned hotbar_refusals_seen[ORACLES_ENHANCED_HOTBAR_SLOTS];
     uint32_t hotbar_refused_until[ORACLES_ENHANCED_HOTBAR_SLOTS];
     struct { uint8_t item, variant; unsigned frames; int verified, pictured; } hotbar_on_button[2];   /* how long B and A have held the same item */

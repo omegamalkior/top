@@ -75,6 +75,7 @@ void oracles_item_hotkeys_replay_stop(OraclesItemHotkeysReplay *replay);
 /* ---- the live policy ----------------------------------------------------------------------- */
 
 #define ORACLES_HOTKEY_SLOTS 4u
+#define ORACLES_HOTKEY_RETURN_QUIET 4u     /* the quiet frames before a button gets its own item back */
 #define ORACLES_HOTKEY_PATIENCE 30u        /* write points a postponed request waits, and the quiet frames before a return */
 
 typedef enum OraclesHotkeysMode { ORACLES_HOTKEYS_OFF = 0, ORACLES_HOTKEYS_USE, ORACLES_HOTKEYS_EQUIP } OraclesHotkeysMode;
@@ -114,6 +115,11 @@ typedef struct OraclesItemHotkeys OraclesItemHotkeys;
  * events; NULL when the write point cannot be armed on this ROM. */
 OraclesItemHotkeys *oracles_item_hotkeys_start(OraclesGuest *guest, OraclesHotkeysMode mode);
 void oracles_item_hotkeys_stop(OraclesItemHotkeys *hotkeys);
+/* The `use` mode's carrier button tried first, ORACLES_INVENTORY_SLOT_B (the default) or _A: with A, the sword on B is
+ * left alone, and A's own item is the one lent and given back. */
+void oracles_item_hotkeys_prefer_carrier(OraclesItemHotkeys *hotkeys, unsigned button_slot);
+/* Whether B (0) or A (1) holds a slot's item for the moment, and the button's own item then (0: none). */
+int oracles_item_hotkeys_lent(const OraclesItemHotkeys *hotkeys, unsigned button_slot, uint8_t *own);
 void oracles_item_hotkeys_set_sink(OraclesItemHotkeys *hotkeys, const OraclesItemHotkeysSink *sink);
 void oracles_item_hotkeys_set_slot(OraclesItemHotkeys *hotkeys, unsigned n, const OraclesHotkeySlot *slot);
 void oracles_item_hotkeys_slot(const OraclesItemHotkeys *hotkeys, unsigned n, OraclesHotkeySlot *out);

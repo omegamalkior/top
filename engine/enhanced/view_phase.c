@@ -407,7 +407,20 @@ void ev_subpixel_layer(OraclesEnhancedView *v, int tracking, int32_t camera_x, i
         if (tags[i].kind != 0u) continue;
         if (tags[i].slot != 0u) {
             const uint8_t *o = oracles_guest_object(v->guest, tags[i].slot, 0);
-            if (!o || o[ORACLES_OBJ_X] != link[ORACLES_OBJ_X] || o[ORACLES_OBJ_Y] != link[ORACLES_OBJ_Y]) { v->sub_objects_left++; continue; }
+            /* At his fraction, or within a pixel of his place: the sword swung as he walks stands a fraction of a pixel
+             * off his place on a frame or two (the game moves him after it places it), and left in the band there it
+             * showed for that frame under him and a pixel or two from his hand. */
+            int with_him = 0;
+            if (o) {
+                const int32_t dx = (int32_t)(o[ORACLES_OBJ_XH] << 8 | o[ORACLES_OBJ_X]) - (int32_t)(link[ORACLES_OBJ_XH] << 8 | link[ORACLES_OBJ_X]);
+                const int32_t dy = (int32_t)(o[ORACLES_OBJ_YH] << 8 | o[ORACLES_OBJ_Y]) - (int32_t)(link[ORACLES_OBJ_YH] << 8 | link[ORACLES_OBJ_Y]);
+                with_him = (o[ORACLES_OBJ_X] == link[ORACLES_OBJ_X] && o[ORACLES_OBJ_Y] == link[ORACLES_OBJ_Y]) || (dx > -256 && dx < 256 && dy > -256 && dy < 256);
+                /* The weapon in his hand (the special objects' sixth, the sword held out or swung, a rod): the game
+                 * places it from his place every frame, some pixels off it, so it never stood at his fraction.  Left
+                 * in the band it showed under him and trembled against him as he walked across the pixels. */
+                if (tags[i].slot == 6u && dx > -32 * 256 && dx < 32 * 256 && dy > -32 * 256 && dy < 32 * 256) with_him = 1;
+            }
+            if (!with_him) { v->sub_objects_left++; continue; }
         }
         for (unsigned n = 0; n < tags[i].count && tags[i].first + n < 40u; n++) {
             const unsigned k = tags[i].first + n;

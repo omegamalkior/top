@@ -17,6 +17,7 @@ static void key_text(const char *name, int controller, char out[3])
 void oracles_hotbar_model(const OraclesItemHotkeys *policy, const char *const names[ORACLES_HOTKEY_SLOTS], int controller, OraclesEnhancedHotbar *out)
 {
     memset(out, 0, sizeof *out);
+    for (unsigned b = 0; b < 2u; b++) out->lent[b] = (uint8_t)oracles_item_hotkeys_lent(policy, b, &out->lent_own[b]);
     for (unsigned n = 0; n < ORACLES_HOTKEY_SLOTS; n++) {
         OraclesHotkeySlot slot;
         int pending = 0;

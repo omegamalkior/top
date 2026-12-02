@@ -73,6 +73,8 @@ OraclesProfile oracles_session_display_options(OraclesSessionOptions *o, const o
     /* The view's surface: its level in the screen's shape, far fitted to the screen (as the session takes it). */
     o->screen_4_3 = oracles_session_view_4_3(o, settings, window);
     oracles_session_far_screen(o, settings, window, &o->screen_w, &o->screen_h, &o->screen_margin_lines);
+    /* UltraWide: Display's, with its fullscreen: the view's 21:9 size. */
+    o->ultrawide = o->enhanced && settings->ultrawide && settings->window_scale == 0 && !oracles_sdl_fullscreen_only();
     const OraclesEnhancedLevel level = o->view ? (OraclesEnhancedLevel)(o->view - 1) : o->zoom_out ? ORACLES_ENHANCED_FAR : ORACLES_ENHANCED_NEAR;
     *surface = !o->enhanced ? (OraclesEnhancedSize){ 160u, 144u } : oracles_session_view_size(o, (int)level);
     return profile;
@@ -112,7 +114,8 @@ OraclesEnhancedSize oracles_session_view_size(const OraclesSessionOptions *o, in
 {
     /* A screen given is one far fits to, its shape the view's; else the options' shape. */
     const OraclesEnhancedAspect aspect = o->screen_w && o->screen_h ? ORACLES_ENHANCED_ASPECTS : o->screen_4_3 ? ORACLES_ENHANCED_4_3 : ORACLES_ENHANCED_16_9;
-    return oracles_enhanced_screen_view_size((OraclesEnhancedLevel)level, aspect, 0, o->screen_w, o->screen_h, o->screen_margin_lines);
+    const OraclesEnhancedSize size = oracles_enhanced_screen_view_size((OraclesEnhancedLevel)level, aspect, 0, o->screen_w, o->screen_h, o->screen_margin_lines);
+    return o->ultrawide ? oracles_enhanced_view_size_21_9((OraclesEnhancedLevel)level) : size;
 }
 
 unsigned oracles_session_settings_changed(const oracles_settings *settings, int margin_option, int text_size_option, OraclesSessionApplied *applied)

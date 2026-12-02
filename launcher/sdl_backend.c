@@ -187,6 +187,7 @@ static int sdl_start(void *opaque, uint32_t width, uint32_t height, uint32_t sam
         fprintf(stderr, "oracles: game controllers: %s\n", pads);
     }
     backend->menu_trigger_held = oracles_sdl_trigger_held(backend->menu_trigger);   /* a trigger held from the home screen asks nothing */
+    sb_sdl_speed_read(backend);
     return audio_enabled ? sb_audio_open(backend, sample_rate_hz) : 1;
 }
 
@@ -407,6 +408,7 @@ int oracles_sdl_backend_init(oracles_host_backend *backend, const oracles_sdl_op
     state->renderer = options ? options->renderer : NULL;
     state->borrowed = state->window != NULL;
     state->pause_menu = options ? options->pause_menu : 0;
+    state->pause_unfocused = options ? options->pause_unfocused : 0;
     state->fill = options && options->fill;
     state->overlay = options ? options->overlay : NULL;
     state->overlay_opaque = options ? options->overlay_opaque : NULL;
@@ -433,6 +435,8 @@ int oracles_sdl_backend_init(oracles_host_backend *backend, const oracles_sdl_op
     backend->present_waits_again = sdl_present_waits_again;
     backend->watch_suspend = sdl_watch_suspend;
     backend->cut_audio = sb_sdl_cut_audio;
+    backend->wait_focus = sb_sdl_wait_focus;
+    backend->speed = sb_sdl_speed;
     backend->stop = sdl_stop;
     return 1;
 }
@@ -595,6 +599,7 @@ void oracles_sdl_backend_hold(const oracles_host_backend *backend, int held)
     if (!held) oracles_sdl_pads_open(&state->pads);
     /* Nor the trigger's moves: one that closed the pause is still held, one let go there is released. */
     if (!held) state->menu_trigger_held = oracles_sdl_trigger_held(state->menu_trigger);
+    if (!held) sb_sdl_speed_read(state);
     /* Nor the safe area's and the display's changes, which the pause's loop took: the margin's band is read again. */
     if (!held && state->window) {
         const OraclesTouchEdges before = state->touch.edges;
@@ -617,6 +622,12 @@ void oracles_sdl_backend_set_window_closed(const oracles_host_backend *backend)
 {
     sdl_backend *state = backend->opaque;
     state->window_closed = 1;
+}
+
+void oracles_sdl_backend_request_quit(const oracles_host_backend *backend)
+{
+    sdl_backend *state = backend->opaque;
+    sb_push_quit(state);
 }
 
 void oracles_sdl_backend_release(oracles_host_backend *backend)

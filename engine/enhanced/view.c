@@ -231,6 +231,7 @@ void oracles_enhanced_view_set_size(OraclesEnhancedView *v, OraclesEnhancedSize 
     v->size = size;
     v->band_height = v->size.height - v->band_top;
     v->observer.band_width = v->size.width;
+    v->observer.band_height = v->band_height;
     v->shown_width = v->size.width; v->shown_height = v->band_height;
     v->slot_count = slots;
     oracles_enhanced_camera_set_band(v->camera, v->size.width, v->band_height);
@@ -245,6 +246,7 @@ void ev_apply_band(OraclesEnhancedView *v)
     if (top == v->band_top) return;
     v->band_top = top;
     v->band_height = v->size.height - top;
+    v->observer.band_height = v->band_height;
     v->shown_width = v->size.width; v->shown_height = v->band_height;
     v->have_view = 0;
     oracles_enhanced_camera_set_band(v->camera, v->size.width, v->band_height);

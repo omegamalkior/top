@@ -638,6 +638,8 @@ static void refresh(void *opaque, OraclesHomeNav *nav, struct SDL_Window *window
 #ifdef ORACLES_RETROACHIEVEMENTS
     achievements_state(games, nav);
 #endif
+    nav->skip_launcher = games->settings->skip_launcher;
+    nav->load_state_at_launch = games->settings->load_state_at_launch;
     nav->cheats_changed = 0;
     oracles_home_inspect_controls(games->settings, &nav->controls);
     for (int g = 0; g < ORACLES_SETTINGS_GAMES; g++) {
@@ -1173,14 +1175,19 @@ static int start(void *opaque, OraclesHomeCommand game, OraclesHomeNav *nav, str
     o.enhanced_allowed = oracles_page_profile_allowed(&state, ORACLES_PROFILE_ENHANCED);
     o.load_state = games->state_restart;
     o.state_notice = games->state_notice;
-    o.state_previous = games->state_restart ? &games->state_previous : NULL;
+    o.state_previous = games->state_restart == 1 ? &games->state_previous : NULL;
     games->state_restart = 0;
+    /* The savestate loaded at launch (home.c's, the launcher skipped): asked of this game, and of the game started again
+     * in its place until one has done it. */
+    if (nav->auto_load_state) { games->auto_load_state = 1; nav->auto_load_state = 0; }
+    o.auto_load_state = games->auto_load_state;
     /* Each game started says which key opens the menu, until the player opened it by its key, ten games at most: counted
      * once it was drawn over the game, not when a session that failed to start, or ended before its status bar showed,
      * never showed it.  The pause opened by its key marks it done (pause.c). */
     if (pause && oracles_controls_menu_tip_due(games->settings->menu_tip)) oracles_pause_reminder(pause, games->settings->menu_pad);
     OraclesSessionResult result;
     oracles_session_run(&o, games->settings, &result);
+    if (result.auto_load_done || !result.state_restart || result.window_closed) games->auto_load_state = 0;
     if (oracles_pause_reminder_drawn(pause) && games->settings->menu_tip != ORACLES_TIP_OFF) {
         games->settings->menu_tip = oracles_controls_tip_shown(games->settings->menu_tip, ORACLES_MENU_TIPS);
         oracles_settings_store(games->settings);
@@ -1212,7 +1219,7 @@ static int start(void *opaque, OraclesHomeCommand game, OraclesHomeNav *nav, str
     /* Its savestate taken with other Display settings, which the pause's Load state chose: the game again with them, the
      * savestate loaded at its start, once the home screen has taken the window back. */
     if (result.state_restart && !result.window_closed) {
-        games->state_restart = 1;
+        games->state_restart = result.state_restart;   /* 1: for its savestate; 2: carried to the surface its screen asks for */
         snprintf(games->state_notice, sizeof games->state_notice, "%s", result.state_notice);
         games->state_previous = result.state_previous;
         message[0] = 0;

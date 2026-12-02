@@ -409,6 +409,7 @@ void oracles_settings_defaults(oracles_settings *s)
     s->launcher_width = LAUNCHER_WIDTH;
     s->launcher_height = LAUNCHER_HEIGHT;
     s->window_scale = 0;   /* fullscreen; --rom keeps its own scale, 4 */
+    s->ultrawide = 0;
     s->scaling_fill = 0;   /* sharp, Android included */
     s->filter = 0;   /* off */
     s->screen_margin = ORACLES_SCREEN_MARGIN_OFF;
@@ -416,6 +417,11 @@ void oracles_settings_defaults(oracles_settings *s)
     s->quality_hint = -1;
     s->menu_tip = s->hotkeys_tip = 0;
     s->update_check = 1;
+    s->pause_on_focus_loss = 1;
+    s->skip_launcher = 1;
+    s->load_state_at_launch = 1;
+    s->graphics_patch = 1;
+    s->rewind = 1;
     s->first_run = 0;
 }
 
@@ -490,6 +496,26 @@ static int load_launcher(oracles_settings *s, const char *name, const char *valu
     if (!strcmp(name, "menu_tip")) return load_tip(word, ORACLES_MENU_TIPS, &s->menu_tip);
     if (!strcmp(name, "hotkeys_tip")) return load_tip(word, ORACLES_HOTKEYS_TIPS, &s->hotkeys_tip);
     if (!strcmp(name, "menu_toast")) return 1;   /* 1.3's toast, shown once: dropped, the reminder due again */
+    if (!strcmp(name, "rewind")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->rewind = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "graphics_patch")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->graphics_patch = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "load_state_at_launch")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->load_state_at_launch = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "skip_launcher")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->skip_launcher = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "pause_on_focus_loss")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->pause_on_focus_loss = !strcmp(word, "on");
+        return 1;
+    }
     if (!strcmp(name, "update_check")) {
         if (!strcmp(word, "on") || !strcmp(word, "off")) s->update_check = !strcmp(word, "on");
         return 1;
@@ -562,6 +588,10 @@ static int load_launcher(oracles_settings *s, const char *name, const char *valu
         }
         snprintf(expected, sizeof expected, "cheats_%s", oracles_home_fan_games[f].key);
         if (!strcmp(name, expected)) { s->fan_cheats[f] = cheats_value(name, value, word); return 1; }
+    }
+    if (!strcmp(name, "ultrawide")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->ultrawide = !strcmp(word, "on");
+        return 1;
     }
     if (!strcmp(name, "window_scale")) {
         if (!strcmp(word, "full")) s->window_scale = 0;
@@ -858,6 +888,10 @@ int oracles_settings_store(const oracles_settings *s)
                "# whole; A still turns the page), in both profiles; from the pause too, when the game resumes.\n");
     put(&w, "text_speed=%s\n", s->text_instant ? "instant" : "classic");
     if (s->window_scale) put(&w, "window_scale=%d\n", s->window_scale); else put(&w, "window_scale=full\n");
+    put(&w, "# Display's UltraWide: on (fullscreen, the Enhanced view in a 21:9 picture, 344x144 near and 480x200 medium and far,\n"
+               "# at its largest whole scale on the screen: more of the world across, nothing stretched) or off (Fullscreen's 16:9).\n"
+               "# It holds with window_scale=full.\n");
+    put(&w, "ultrawide=%s\n", s->ultrawide ? "on" : "off");
     put(&w, "# The game in fullscreen: sharp (its largest whole scale, every pixel exact) or fill (the whole screen in its\n"
                "# proportions, sampled for pixel art); a window keeps its whole scales.\n");
     put(&w, "scaling=%s\n", s->scaling_fill ? "fill" : "sharp");
@@ -874,6 +908,22 @@ int oracles_settings_store(const oracles_settings *s)
     put(&w, "# The update check: on (when the home screen opens, one anonymous request to GitHub for the latest release, which\n"
                "# the home screen names when it is newer; nothing is sent but the request) or off (no request).\n");
     put(&w, "update_check=%s\n", s->update_check ? "on" : "off");
+    put(&w, "# The game while its window is not the one in use (another window clicked, Alt+Tab): on (it waits, silent, and goes\n"
+               "# on when its window is used again) or off (it keeps running behind).\n");
+    put(&w, "pause_on_focus_loss=%s\n", s->pause_on_focus_loss ? "on" : "off");
+    put(&w, "# The launcher opened: on (its game starts at once, when its ROM is chosen; the home screen comes when the game is\n"
+               "# left with Quit game) or off (the home screen first).\n");
+    put(&w, "skip_launcher=%s\n", s->skip_launcher ? "on" : "off");
+    put(&w, "# The game the launcher starts by itself (skip_launcher): on (its savestate, the one F5 writes, is loaded at once,\n"
+               "# before the first frame, as F7 loads it, when there is one) or off (the game starts from its title screen).\n");
+    put(&w, "load_state_at_launch=%s\n", s->load_state_at_launch ? "on" : "off");
+    put(&w, "# A graphics patch beside the launcher (zelda-seasons-newlink.bps for Oracle of Seasons, zelda-ages-newlink.bps for\n"
+               "# Oracle of Ages: Link redrawn): on (an original ROM is played with it, in memory; the ROM stays the original for\n"
+               "# every profile, option and savestate) or off (the game as the ROM draws it).\n");
+    put(&w, "graphics_patch=%s\n", s->graphics_patch ? "on" : "off");
+    put(&w, "# Rewind: on (a game keeps its last minute; a controller's left trigger, held, plays it backwards) or off (nothing\n"
+               "# is kept).  The right trigger, held, is turbo, the game twice as fast, either way.\n");
+    put(&w, "rewind=%s\n", s->rewind ? "on" : "off");
     put(&w, "launcher_window=%dx%d\n", s->launcher_width, s->launcher_height);
     for (unsigned i = 0; i < ORACLES_BINDINGS; i++) put(&w, "key_%s=%s\n", oracles_sdl_binding_names[i], s->key_names[i]);
     for (unsigned i = 0; i < 4; i++) put(&w, "pad_%s=%s\n", pad_setting_names[i], s->pad_names[i]);

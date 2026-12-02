@@ -687,9 +687,9 @@ void oracles_ui_display_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, Ora
     text(draw, st->row_text, &l.quality_text, t.quality_text, oracles_ui_rgba(NOTE, quality));
     text(draw, st->row_note, &l.quality_note, t.quality_note, oracles_ui_rgba(NOTE_ITALIC, quality));
     /* The windows the pause refuses, dimmed. */
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < ORACLES_DISPLAY_WINDOWS; i++)
         option(draw, st, lk, &l.windows[i], 1, t.window_names[i], t.window_sizes[i], i == nav->display.window,
-               row == ORACLES_DISPLAY_WINDOW, accent, OPTION_OFF, nav->display.windows_refused >> i & 1u ? ROW_NOT_APPLIED : window);
+               row == ORACLES_DISPLAY_WINDOW, accent, OPTION_OFF, oracles_display_window_refused(nav, i) ? ROW_NOT_APPLIED : window);
     text(draw, st->row_note, &l.window_one, oracles_display_one_size_note, oracles_ui_rgba(NOTE_ITALIC, window));
     wrapped(draw, st->row_text, &l.view_explanation, oracles_ui_rgba(NOTE, applied));
     text(draw, st->row_note, &l.view_note, t.view_note, oracles_ui_rgba(NOTE_ITALIC, applied));
@@ -786,7 +786,7 @@ int oracles_ui_display_hit(const OraclesHomeNav *nav, float x, float y, int *opt
     for (int p = 0; p < ORACLES_PROFILES; p++) if (inside(&l.profiles[p].box, x, y)) { *option = p; return ORACLES_DISPLAY_PROFILE; }
     /* Custom's place is the row's: it is never chosen. */
     for (int q = 0; q < ORACLES_DISPLAY_QUALITIES; q++) if (inside(&l.qualities[q].box, x, y)) { *option = q; return ORACLES_DISPLAY_QUALITY; }
-    for (int i = 0; i < 4; i++) if (inside(&l.windows[i].box, x, y)) { *option = i; return ORACLES_DISPLAY_WINDOW; }
+    for (int i = 0; i < ORACLES_DISPLAY_WINDOWS; i++) if (inside(&l.windows[i].box, x, y)) { *option = i; return ORACLES_DISPLAY_WINDOW; }
     for (int v = 0; v < 3; v++) if (inside(&l.views[v].box, x, y)) { *option = v; return ORACLES_DISPLAY_VIEW; }
     for (int c = 0; c < ORACLES_DISPLAY_HUDS; c++) if (inside(&l.hud[c].box, x, y)) { *option = c; return ORACLES_DISPLAY_HUD; }
     for (int c = 0; t.floating && c < 2; c++) if (inside(&l.panels[c].box, x, y)) { *option = c; return ORACLES_DISPLAY_PANELS; }

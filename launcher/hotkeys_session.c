@@ -66,6 +66,7 @@ static void on_throw_started(void *opaque, uint32_t frame, unsigned button_slot)
 static int start_live(OraclesHotkeysSession *s)
 {
     s->live = oracles_item_hotkeys_start(s->guest, s->mode);
+    oracles_item_hotkeys_prefer_carrier(s->live, ORACLES_INVENTORY_SLOT_A);   /* the sword on B left alone */
     if (!s->live) return 0;
     const OraclesItemHotkeysSink sink = { on_applied, on_use_started, on_sound, on_throw_started, s };
     oracles_item_hotkeys_set_sink(s->live, &sink);

@@ -86,7 +86,9 @@ static void rule(void)
     CHECK(!oracles_enhanced_size_known((OraclesEnhancedSize){ 444, 250 }, NULL) && !oracles_enhanced_size_known((OraclesEnhancedSize){ 426, 266 }, NULL));
     /* The smooth camera frames their bands at their middle. */
     CHECK(oracles_e11_viewport_valid(426 * ORACLES_E11_F256, 213 * ORACLES_E11_F256) && oracles_e11_viewport_valid(412 * ORACLES_E11_F256, 206 * ORACLES_E11_F256));
-    CHECK(!oracles_e11_viewport_valid(444 * ORACLES_E11_F256, 222 * ORACLES_E11_F256));
+    /* UltraWide's bands are any even width up to 480; an odd one that is none of the view's is still refused. */
+    CHECK(oracles_e11_viewport_valid(344 * ORACLES_E11_F256, 172 * ORACLES_E11_F256) && oracles_e11_viewport_valid(444 * ORACLES_E11_F256, 222 * ORACLES_E11_F256));
+    CHECK(!oracles_e11_viewport_valid(445 * ORACLES_E11_F256, 445 * ORACLES_E11_F256 / 2) && !oracles_e11_viewport_valid(482 * ORACLES_E11_F256, 241 * ORACLES_E11_F256));
     /* The log says what far takes and why. */
     char words[192];
     oracles_enhanced_far_fitting_words(1280, 960, 0, words, sizeof words);
@@ -259,11 +261,116 @@ done:
     rig_stop(&r);
 }
 
+/* UltraWide's near view, 344x144: the whole composition runs on it.  Outdoors the whole band is
+ * shown, Link at its middle; a state taken on it loads on it, and not on near's own surface.  (A dungeon's large room there is
+ * test_zoom_out.c's, at the camera.) */
+static void ultrawide_view(void)
+{
+    rig r;
+    memset(&r, 0, sizeof r);
+    CHECK(rig_start(&r));
+    if (!r.guest) { rig_stop(&r); return; }
+    const OraclesEnhancedSize near_size = oracles_enhanced_view_size(ORACLES_ENHANCED_NEAR, ORACLES_ENHANCED_16_9);
+    const OraclesEnhancedSize wide_size = oracles_enhanced_view_size_21_9(ORACLES_ENHANCED_NEAR);
+    CHECK(wide_size.width == 344u && wide_size.height == 144u);
+    OraclesEnhancedView *wide = view_of(&r, wide_size.width, wide_size.height), *near = view_of(&r, near_size.width, near_size.height);
+    CHECK(wide && near);
+    if (!wide || !near) goto done;
+    CHECK(oracles_enhanced_view_width(wide) == 344 && oracles_enhanced_view_height(wide) == 144);
+    const OraclesGuestTables *t = &oracles_guest_tables_ages;
+    uint8_t *w0 = oracles_guest_wram_writable(r.guest, 0), *w1 = oracles_guest_wram_writable(r.guest, 1);
+    uint8_t *link = w1 + (ORACLES_OBJECTS_BASE - 0xd000u);
+    #define W0(sym) w0[(sym).addr - 0xc000u]
+    W0(t->game_state) = 2; W0(t->cutscene_index) = 1; W0(t->scroll_mode) = 1; W0(t->screen_transition_state) = 2;
+    W0(t->active_group) = 0; W0(t->active_room) = 0x45; W0(t->room_is_large) = 0;
+    link[ORACLES_OBJ_ENABLED] = 1; link[ORACLES_OBJ_STATE] = 1; link[ORACLES_OBJ_XH] = 80; link[ORACLES_OBJ_YH] = 64;
+    OraclesEnhancedMode mode = ORACLES_ENHANCED_FRAMED;
+    int32_t cam = 0, cam_y = 0;
+    for (unsigned n = 0; n < 40u; n++) { oracles_core_run_frame(r.core); oracles_enhanced_view_compose(wide, &mode, &cam, &cam_y); }
+    unsigned shown_w = 0, shown_h = 0;
+    oracles_enhanced_view_shown(wide, &shown_w, &shown_h);
+    CHECK(mode == ORACLES_ENHANCED_WORLD && shown_w == 344u && shown_h == 128u);
+    CHECK(cam == 5 * 160 + 80 - 344 / 2 && cam_y == 4 * 128);
+    /* Link walks right for two rooms' worth of frames: the band follows him, he stays inside it. */
+    for (unsigned n = 0; n < 70u; n++) {
+        link[ORACLES_OBJ_XH] = (uint8_t)(80 + n);
+        oracles_core_run_frame(r.core);
+        oracles_enhanced_view_compose(wide, &mode, &cam, &cam_y);
+        CHECK(mode == ORACLES_ENHANCED_WORLD);
+        CHECK(5 * 160 + 80 + (int32_t)n >= cam && 5 * 160 + 80 + (int32_t)n < cam + 344);
+    }
+    /* Its savestate: its own surface's. */
+    uint8_t wire[1024];
+    size_t written = 0;
+    char why[256];
+    CHECK(oracles_enhanced_view_save_state(wide, wire, sizeof wire, &written) == 0);
+    const OraclesEnhancedSize saved = oracles_enhanced_view_state_surface(wire, written);
+    CHECK(saved.width == 344u && saved.height == 144u);
+    CHECK(oracles_enhanced_view_check_state(wide, wire, written, why, sizeof why) == 0);
+    CHECK(oracles_enhanced_view_check_state(near, wire, written, why, sizeof why) != 0);
+    /* Not its own, but the same view at another width: it loads there all the same, the camera afresh.  Near's own
+     * surface frames Link, and shows its whole band; so does UltraWide's with a state of near's. */
+    CHECK(oracles_enhanced_view_state_other_width(near, wire, written) == 1 && oracles_enhanced_view_state_other_width(wide, wire, written) == 0);
+    CHECK(oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 256, 144 }, (OraclesEnhancedSize){ 344, 144 }));
+    CHECK(oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 344, 144 }, (OraclesEnhancedSize){ 300, 144 }));   /* UltraWide on two screens */
+    CHECK(!oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 480, 360 }, (OraclesEnhancedSize){ 412, 360 }));  /* two of far's own sizes */
+    CHECK(oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 480, 200 }, (OraclesEnhancedSize){ 384, 216 }));   /* medium: UltraWide's and Fullscreen's */
+    CHECK(oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 480, 270 }, (OraclesEnhancedSize){ 480, 200 }));   /* far's */
+    CHECK(!oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 256, 144 }, (OraclesEnhancedSize){ 384, 216 }));  /* two views in 16:9 */
+    CHECK(!oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 344, 144 }, (OraclesEnhancedSize){ 345, 144 }));  /* no size of the view's */
+    CHECK(!oracles_enhanced_sizes_same_view((OraclesEnhancedSize){ 256, 144 }, (OraclesEnhancedSize){ 256, 144 }));
+    const int32_t link_world = 5 * 160 + 80 + 69;
+    OraclesEnhancedView *const pair[2] = { near, wide };
+    for (unsigned i = 0; i < 2u; i++) {
+        OraclesEnhancedView *to = pair[i], *from = pair[1u - i];
+        /* The other one plays a while, saves; this one, which stood elsewhere, loads its state. */
+        for (unsigned n = 0; n < 40u; n++) { oracles_core_run_frame(r.core); oracles_enhanced_view_compose(from, &mode, &cam, &cam_y); }
+        CHECK(oracles_enhanced_view_save_state(from, wire, sizeof wire, &written) == 0);
+        CHECK(oracles_enhanced_view_check_state(to, wire, written, why, sizeof why) != 0 && oracles_enhanced_view_state_other_width(to, wire, written) == 1);
+        oracles_enhanced_view_load_state_other_width(to);
+        mode = ORACLES_ENHANCED_FRAMED;
+        for (unsigned n = 0; n < 40u; n++) { oracles_core_run_frame(r.core); oracles_enhanced_view_compose(to, &mode, &cam, &cam_y); }
+        const int32_t width = (int32_t)oracles_enhanced_view_width(to);
+        oracles_enhanced_view_shown(to, &shown_w, &shown_h);
+        CHECK(mode == ORACLES_ENHANCED_WORLD && shown_w == (unsigned)width && shown_h == 128u);
+        CHECK(cam == link_world - width / 2 && cam_y == 4 * 128);   /* Link at the middle of this surface's band */
+        /* And its own state still loads on it, whole. */
+        CHECK(oracles_enhanced_view_save_state(to, wire, sizeof wire, &written) == 0);
+        CHECK(oracles_enhanced_view_check_state(to, wire, written, why, sizeof why) == 0 && oracles_enhanced_view_load_state(to, wire, written) == 0);
+        oracles_enhanced_view_compose(to, &mode, &cam, &cam_y);
+        CHECK(mode == ORACLES_ENHANCED_WORLD && cam == link_world - width / 2);
+    }
+    #undef W0
+    /* UltraWide's medium and far, 480x200: the whole band outdoors, Link at its middle; far's own state loads on it. */
+    {
+        OraclesEnhancedView *wide_far = view_of(&r, 480, 200), *far = view_of(&r, 480, 270);
+        CHECK(wide_far && far);
+        if (wide_far && far) {
+            CHECK(oracles_enhanced_view_width(wide_far) == 480 && oracles_enhanced_view_height(wide_far) == 200);
+            mode = ORACLES_ENHANCED_FRAMED;
+            for (unsigned n = 0; n < 40u; n++) { oracles_core_run_frame(r.core); oracles_enhanced_view_compose(wide_far, &mode, &cam, &cam_y); oracles_enhanced_view_compose(far, &mode, &cam, &cam_y); }
+            CHECK(oracles_enhanced_view_save_state(far, wire, sizeof wire, &written) == 0);
+            CHECK(oracles_enhanced_view_state_other_width(wide_far, wire, written) == 1);
+            oracles_enhanced_view_load_state_other_width(wide_far);
+            mode = ORACLES_ENHANCED_FRAMED;
+            for (unsigned n = 0; n < 40u; n++) { oracles_core_run_frame(r.core); oracles_enhanced_view_compose(wide_far, &mode, &cam, &cam_y); }
+            oracles_enhanced_view_shown(wide_far, &shown_w, &shown_h);
+            CHECK(mode == ORACLES_ENHANCED_WORLD && shown_w == 480u && shown_h == 184u);
+            CHECK(cam == link_world - 240 && cam_y == 4 * 128 + 64 - 92);
+        }
+        oracles_enhanced_view_stop(wide_far); oracles_enhanced_view_stop(far);
+    }
+done:
+    oracles_enhanced_view_stop(wide); oracles_enhanced_view_stop(near);
+    rig_stop(&r);
+}
+
 int main(void)
 {
     rule();
     screen_view_sizes();
     views_and_savestates();
+    ultrawide_view();
     if (failures) { fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     printf("test_far_fitted: ok\n");
     return 0;

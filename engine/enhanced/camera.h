@@ -140,6 +140,8 @@ typedef struct OraclesEnhancedObserver {
     unsigned map_height;                     /* rows of the reference group's map under the tileset map rules (set by the view), 0: the grid's 16 */
     unsigned map_left, map_top;              /* its first column and row, 0 but for a map walled inside the grid (set by the view) */
     unsigned band_width;                     /* the world band's width outdoors (0: 256; 213 to 480 by the view's size) */
+    unsigned band_height;                    /* and its lines (0: not said): a band wider than 256 with fewer lines than a large room has
+                                              * (UltraWide's near, 344x128) shows a large room as the normal band does, not drawn back */
     int sea;                                 /* the reference room is of Ages' open sea, whose rectangle is `sea_extent` (set by the view) */
     uint8_t sea_extent[4];
     unsigned open_edges;                     /* an interior's open edges, set by the view from its cache */
@@ -257,6 +259,10 @@ int oracles_enhanced_camera_settle(OraclesE11State *state, const OraclesE11Obser
 /* Whether a frame not seen ends one reducer's move (its state, its config, `fresh`: started afresh, Link not moved
  * since): with the follow that settles, tracking, a re-centre under way or a fresh reducer still moving. */
 int oracles_enhanced_camera_unseen_ends(const OraclesE11State *state, const OraclesE11Config *config, int fresh);
+/* A large room of the grid in a band wider than 256 that has fewer lines than the room (the observer's band_height:
+ * UltraWide's near, 344x128) keeps the normal band's viewport, 256, where oracles_enhanced_world_from_room gave it the
+ * whole band: the camera then frames it as near does, not drawn back.  The observations apply it. */
+void oracles_enhanced_world_short_band(const OraclesEnhancedObserver *observer, OraclesEnhancedWorld *world);
 /* The reducers fed Link's place to the 256th of a pixel (the sub-pixel camera), or in whole pixels (0, as always). */
 void oracles_enhanced_camera_set_exact(OraclesEnhancedCamera *camera, int exact);
 /* 1 when the vertical reducer tracked at the last reduction. */

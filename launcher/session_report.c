@@ -215,5 +215,7 @@ void oracles_session_finish(session *s, const OraclesSessionOptions *o)
     oracles_route_free(&s->play);
     if (s->backend_ready) { if (o->no_window) oracles_null_backend_release(&s->backend); else oracles_sdl_backend_release(&s->backend); }
     if (s->core) oracles_core_destroy(s->core);
+    oracles_session_rewind_stop(s);
+    oracles_graphics_patch_free(&s->look);   /* read and never put: the game failed to load in between */
     free(s->rom);
 }

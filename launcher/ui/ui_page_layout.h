@@ -207,11 +207,11 @@ typedef struct OraclesUiDisplayTexts {
     int far_size;                         /* Far size among them, where far is fitted to the screen */
     int text_page;                        /* the Text rows in place of Display's own, the preview in the diagram's place */
     const char *over, *title;           /* no state line: the profile is Display's first row */
-    char window_names[4][32], window_sizes[4][48];
+    char window_names[ORACLES_DISPLAY_WINDOWS][32], window_sizes[ORACLES_DISPLAY_WINDOWS][48];
     const char *window_note;
     char window_reduced[ORACLES_HOME_TEXT_LENGTH];   /* empty when the window fits the screen */
     const char *window_fit;               /* 16:9's line under the windows: window_reduced, or oracles_ui_window_fit_note */
-    int window_size_length[4];            /* the characters each window's size line keeps room for */
+    int window_size_length[ORACLES_DISPLAY_WINDOWS];            /* the characters each window's size line keeps room for */
     const char *profile_note;             /* from a game, oracles_display_pause_reason, as the other notes below it names */
     char quality_sets[ORACLES_DISPLAY_QUALITIES + 1][32];   /* "Far · Fast", ..., "By hand" */
     char quality_text[ORACLES_HOME_TEXT_LENGTH];             /* the quality in effect, said in full */
@@ -300,7 +300,7 @@ typedef struct OraclesUiDisplayLayout {
      * quality in effect and its note under them. */
     OraclesUiOptionLayout qualities[ORACLES_DISPLAY_QUALITIES + 1];
     OraclesUiLine quality_text, quality_note;
-    OraclesUiOptionLayout windows[4];
+    OraclesUiOptionLayout windows[ORACLES_DISPLAY_WINDOWS];
     /* 16:9: under the diagram's line, Window's note and the line on its size, two lines kept for the latter. */
     OraclesUiWrapped window_note, window_reduced;
     OraclesUiLine window_one;                        /* 4:3: in the windows' place, that they come to one size; else zero */

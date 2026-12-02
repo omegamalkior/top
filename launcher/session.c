@@ -31,6 +31,10 @@
  * added latency on a handheld.  The launcher owns every file: the
  * core and the host only see buffers. */
 #include "session_internal.h"
+#include "auto_display.h"
+
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_keyboard.h>
 
 #include "guest_fingerprint.h"
 #include "home_choices.h"
@@ -98,6 +102,109 @@ static void replay_stopped(session *s, uint32_t frame, const char *why)
     oracles_session_replay_over(s);
 }
 
+/* Window chosen for the screen (auto_display.h), in a game the home screen started and the player plays: looked at
+ * twice a second, between two frames.  The game cannot change its surface while it runs, so it is carried over: its
+ * state as it stands is written apart from the player's savestate, the choice is stored, and the session ends for the
+ * home screen to start the game again at once, which loads that state before its first frame: the same frame of the
+ * same game, on the new surface, without a title screen nor the launcher in between.  A state that cannot be written
+ * now (a mod's conversation running) is tried again. */
+#define AUTO_DISPLAY_FRAMES 30u
+#define AUTO_DISPLAY_TRIES 240u   /* two minutes of them, then the screen's choice is given up until it changes again */
+static void auto_display(session *s, uint32_t frame)
+{
+    if (!s->pause || !s->options || !s->options->command_line || s->options->no_window || !s->sdl.window) return;
+    if (s->playing || s->recording || s->state_restart || s->load_at_start || frame % AUTO_DISPLAY_FRAMES) return;
+    if (!s->auto_want) {
+        const int current = s->settings->window_scale ? 0 : s->settings->ultrawide ? ORACLES_AUTO_ULTRAWIDE : ORACLES_AUTO_FULLSCREEN;
+        s->auto_want = oracles_auto_display_poll(s->sdl.window, current, &s->auto_w, &s->auto_h);
+        s->auto_tries = 0;
+        if (!s->auto_want) return;
+        fprintf(stderr, "oracles: the screen is %ux%u: Window goes to %s\n", s->auto_w, s->auto_h,
+                s->auto_want == ORACLES_AUTO_ULTRAWIDE ? "UltraWide" : "Fullscreen");
+    }
+    char message[256] = "";
+    if (!oracles_session_save_switch_state(s, message, sizeof message)) {
+        if (++s->auto_tries >= AUTO_DISPLAY_TRIES) {
+            fprintf(stderr, "oracles: the game's state could not be written (%s): Window stays as it is\n", message);
+            s->auto_want = 0;
+        }
+        return;
+    }
+    const int ultrawide = s->auto_want == ORACLES_AUTO_ULTRAWIDE;
+    s->settings->window_scale = 0;
+    s->settings->ultrawide = ultrawide;
+    oracles_settings_store(s->settings);
+    snprintf(s->state_notice, sizeof s->state_notice, "%s for this %u\xc3\x97%u screen", ultrawide ? "UltraWide" : "Fullscreen", s->auto_w, s->auto_h);
+    s->state_restart = 2;
+    s->auto_want = 0;
+    oracles_sdl_backend_request_quit(&s->backend);
+}
+
+/* The game the launcher started by itself when it opened (skip_launcher) loads its savestate by itself too, as F7 does,
+ * before its first frame (load_state_at_launch): once, when there is one; without one the game simply starts.  A game
+ * started again before then (carried to another surface) still has it to do. */
+/* C held as the game launches: the savestate is not loaded by itself, the game starts from its save.  The keyboard is
+ * asked itself on Windows, where a key held since before the window had the focus has sent the window no event. */
+#ifdef _WIN32
+__declspec(dllimport) short __stdcall GetAsyncKeyState(int key);
+#endif
+static int auto_load_held_back(void)
+{
+    const bool *keys = SDL_GetKeyboardState(NULL);
+    if (keys && keys[SDL_SCANCODE_C]) return 1;
+#ifdef _WIN32
+    if (GetAsyncKeyState('C') & 0x8000) return 1;
+#endif
+    return 0;
+}
+
+static void auto_load(session *s, uint32_t frame)
+{
+    (void)frame;   /* the first frame it is asked at: before the game has drawn anything */
+    if (!s->auto_load || s->load_at_start || s->state_restart || s->playing || s->recording) return;
+    s->auto_load = 0;
+    s->auto_load_done = 1;
+    if (auto_load_held_back()) {
+        fprintf(stderr, "oracles: C held at launch: the savestate is not loaded\n");
+        oracles_pause_notice(s->pause, "State not loaded (C held)");
+        return;
+    }
+    FILE *f = fopen(s->state_path, "rb");
+    if (!f) { fprintf(stderr, "oracles: no savestate to load at launch (%s)\n", s->state_path); return; }
+    fclose(f);
+    char message[256] = "";
+    fprintf(stderr, "oracles: the savestate loaded at launch\n");
+    if (!oracles_session_load_state(s, message, sizeof message)) oracles_pause_notice(s->pause, message);
+}
+
+/* Right after a savestate is loaded (F7, the pause's Load state, a game started again for its savestate): the screen
+ * the game is on says which Window it plays in, every time, 16:9 Fullscreen and 21:9 UltraWide.  Where Display's
+ * choice is another, it is changed and stored, and the game, the state just loaded, is carried to that surface as
+ * auto_display does it: the session ends and the home screen starts it again at once from the state written for it. */
+void oracles_session_fit_screen(session *s)
+{
+    if (!s->pause || !s->options || !s->options->command_line || s->options->no_window || !s->sdl.window) return;
+    if (s->playing || s->recording || s->state_restart) return;
+    unsigned w, h;
+    const int want = oracles_auto_display_screen(s->sdl.window, &w, &h);
+    if (!want) return;
+    const int ultrawide = want == ORACLES_AUTO_ULTRAWIDE;
+    if (s->settings->window_scale == 0 && (s->settings->ultrawide != 0) == ultrawide) return;   /* on its choice already */
+    fprintf(stderr, "oracles: a savestate loaded on a %ux%u screen: Window goes to %s\n", w, h, ultrawide ? "UltraWide" : "Fullscreen");
+    s->settings->window_scale = 0;
+    s->settings->ultrawide = ultrawide;
+    oracles_settings_store(s->settings);
+    char message[256] = "";
+    if (!oracles_session_save_switch_state(s, message, sizeof message)) {
+        fprintf(stderr, "oracles: the game could not be carried over now (%s): Window's picture changes at the next game\n", message);
+        return;
+    }
+    snprintf(s->state_notice, sizeof s->state_notice, "%s for this %u\xc3\x97%u screen", ultrawide ? "UltraWide \xc2\xb7 21:9" : "Fullscreen \xc2\xb7 16:9", w, h);
+    s->state_restart = 2;
+    s->auto_want = 0;
+    oracles_sdl_backend_request_quit(&s->backend);
+}
+
 static void frame_begin(void *opaque, uint32_t frame)
 {
     session *s = opaque;
@@ -112,8 +219,15 @@ static void frame_begin(void *opaque, uint32_t frame)
      * after all, Display's choices put back as they were. */
     if (s->load_at_start) {
         char message[256] = "";
-        const int loaded = oracles_session_load_state(s, message, sizeof message);
+        const int carried = s->options->load_state == 2;   /* the game going on on another surface (auto_display.h) */
+        const int loaded = carried ? oracles_session_load_switch_state(s, message, sizeof message) : oracles_session_load_state(s, message, sizeof message);
         s->load_at_start = 0;
+        if (!loaded && carried) {
+            fprintf(stderr, "oracles: the game could not be carried to the new surface (%s): it starts from its save\n", message);
+            char notice[sizeof message + 96];
+            snprintf(notice, sizeof notice, "Window changed for this screen, but the game could not be carried over: it starts from its save. %s", message);
+            oracles_pause_notice(s->pause, notice);
+        }
         if (!loaded && s->options->state_previous) {
             oracles_state_display_restore(s->settings, s->options->state_previous);
             fprintf(stderr, "oracles: the savestate is refused after all (%s): Display's choices put back as they were\n", message);
@@ -122,6 +236,8 @@ static void frame_begin(void *opaque, uint32_t frame)
             oracles_pause_notice(s->pause, notice);
         }
     }
+    auto_load(s, frame);
+    auto_display(s, frame);
     oracles_session_follow_subpixel(s);
     /* The pause's, when they differ from the game's (one turned on and off again changes nothing): a route recorded
      * says so; a replay, which has no pause today (--play is --rom's), would give the controls back. */
@@ -191,6 +307,7 @@ static void frame_end(void *opaque, uint32_t frame)
     session *s = opaque;
     oracles_session_follow_half(s, frame);
     oracles_session_achievements_frame(s);
+    oracles_session_rewind_capture(s);   /* the frame just played, for the rewind */
     if (s->fingerprints && s->recording) oracles_guest_write_fingerprint(s->guest, s->core, frame, s->fingerprints);
     if (s->recording) oracles_mod_session_frame_end(s->mod, frame);
     if (!s->playing) oracles_mod_session_storage_sync(s->mod);   /* a game saved this frame: its mods' storage beside it */
@@ -245,6 +362,21 @@ static void on_command(void *opaque, int command)
         case ORACLES_COMMAND_LOAD_STATE:
             /* Refused, the reason over the game: the pause shows it otherwise. */
             if (!oracles_session_load_state(s, message, sizeof message)) oracles_pause_notice(s->pause, message);
+            break;
+        case ORACLES_COMMAND_SAVE_STATE_AND_CLOSE:
+            /* F8: the savestate first, as F5 writes it; once it is written, the game ends as a window closed does, which
+             * closes the launcher behind it too.  A savestate that could not be written keeps the game open, the reason
+             * over it: closing then would lose the moment the key was pressed to keep. */
+            message[0] = 0;
+            if (oracles_session_save_state(s, message, sizeof message)) {
+                fprintf(stderr, "oracles: F8: state saved, the game closes\n");
+                oracles_sdl_backend_set_window_closed(&s->backend);
+                oracles_sdl_backend_request_quit(&s->backend);
+            } else {
+                char notice[sizeof message + 64];
+                snprintf(notice, sizeof notice, "Not closed: the savestate could not be written. %s", message);
+                oracles_pause_notice(s->pause, notice);
+            }
             break;
         default: oracles_hotkeys_session_command(s->hotkeys, command); break;
     }
@@ -321,6 +453,39 @@ static int lay_out_texts(session *s, const OraclesSessionOptions *o, OraclesSess
     return 1;
 }
 
+/* A graphics patch for the game (graphics_patch.h): the mod's own file, zelda-seasons-newlink.bps or
+ * zelda-ages-newlink.bps, in the launcher's folder, else beside the ROM.  For an original ROM a player plays: a route
+ * replayed or recorded keeps the game's own pixels, and a fan game is another image. */
+static const char *graphics_patch_name(OraclesGame game)
+{
+    return game == ORACLES_GAME_SEASONS ? "zelda-seasons-newlink.bps" : game == ORACLES_GAME_AGES ? "zelda-ages-newlink.bps" : NULL;
+}
+
+static void read_graphics_patch(session *s, const OraclesSessionOptions *o)
+{
+    const char *name = graphics_patch_name(s->info.game);
+    if (!name || !s->settings || !s->settings->graphics_patch) return;
+    if (!oracles_rom_is_original(&s->info) || o->patch_path || o->play_path || o->record_path) return;
+    char path[PATH_MAX_LENGTH + 64] = "";
+    const char *base = SDL_GetBasePath();   /* the launcher's folder, its separator at the end */
+    if (base) snprintf(path, sizeof path, "%s%s", base, name);
+    if (!path[0] || !file_exists(path)) {
+        /* Beside the ROM. */
+        snprintf(path, sizeof path, "%s", o->rom_path ? o->rom_path : "");
+        char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
+        char *end = slash > back ? slash : back;
+        if (!end) return;
+        snprintf(end + 1, sizeof path - (size_t)(end + 1 - path), "%s", name);
+        if (!file_exists(path)) return;
+    }
+    char error[256] = "";
+    if (oracles_graphics_patch_read(&s->look, path, s->rom, s->rom_size, error, sizeof error) != 0) {
+        fprintf(stderr, "oracles: graphics patch %s left aside: %s\n", path, error);
+        return;
+    }
+    fprintf(stderr, "oracles: graphics patch %s: %zu bytes redrawn, 0x%06zx to 0x%06zx\n", path, s->look.changed, s->look.first, s->look.last);
+}
+
 /* The ROM, the core and the starting SRAM.  A replayed route brings its own
  * copy and never touches the session's save; a recorded route stores a copy next to it. */
 static int load_game(session *s, const OraclesSessionOptions *o, OraclesSessionResult *result)
@@ -335,6 +500,8 @@ static int load_game(session *s, const OraclesSessionOptions *o, OraclesSessionR
     fprintf(stderr, "oracles: %s, %s ROM (%s)\n", oracles_rom_is_combined(&s->info) ? "Oracles Combined" : oracles_game_name(s->info.game),
             s->profile ? oracles_compat_name(s->profile) : s->info.known ? "authenticated image" : "unknown, header accepted", s->info.sha1);
     oracles_session_achievements_hash(s, o);   /* the image as read, before a mod or a language changes it */
+    /* A graphics patch is read against the ROM as read too, and put into the image once it is composed. */
+    read_graphics_patch(s, o);
     /* A language's pack comes from the US ROM as read; the language is composed after the mods' houses. */
     if (o->language && oracles_language_session_start(&s->language, o->language, o->eu_rom_path, o->language_pack, o->patch_path ? o->rom_path : NULL, &s->info, s->rom, s->rom_size, error, sizeof error) != 0)
         return failed(result, "%s", error);
@@ -351,6 +518,15 @@ static int load_game(session *s, const OraclesSessionOptions *o, OraclesSessionR
     }
     if (!lay_out_texts(s, o, result)) return 0;
     if (s->language && oracles_language_session_compose(s->language, &s->rom, &s->rom_size, error, sizeof error) != 0) return failed(result, "%s", error);
+    /* The graphics patch last, before the core exists: every reader of the ROM sees it.  The ROM's identity, read above,
+     * stays the original's. */
+    if (s->look.before) {
+        size_t kept = 0;
+        const size_t put = oracles_graphics_patch_put(&s->look, s->rom, s->rom_size, &kept);
+        if (kept) fprintf(stderr, "oracles: graphics patch: %zu bytes put, %zu left as the mods or the language made them\n", put, kept);
+        else fprintf(stderr, "oracles: graphics patch: %zu bytes put\n", put);
+        oracles_graphics_patch_free(&s->look);
+    }
     /* The command line's --core, else the core a replayed route was recorded on, else the settings' core= (Display's Core). */
     OraclesCoreKind kind = o->core ? (OraclesCoreKind)(o->core - 1) : (OraclesCoreKind)oracles_settings_core(s->settings);
     if (o->play_path && !o->core) {
@@ -410,6 +586,7 @@ static int load_game(session *s, const OraclesSessionOptions *o, OraclesSessionR
     if (dot && strcmp(dot, ".sav") == 0) *dot = 0;
     const size_t length = strlen(s->state_path);
     snprintf(s->state_path + length, sizeof s->state_path - length, ".state");
+    snprintf(s->switch_path, sizeof s->switch_path, "%s.switch", s->state_path);
     return 1;
 }
 
@@ -477,6 +654,9 @@ static void window_options(session *s, const OraclesSessionOptions *o)
         if (renderer_vsync) s->sdl.vsync = 1;
     }
     s->sdl.pause_menu = s->pause != NULL && !o->no_window;
+    /* The game waits while its window is without the focus: a game played, not a route replayed or a run of counted
+     * frames, which go on to their end wherever the window is. */
+    s->sdl.pause_unfocused = prefs->pause_on_focus_loss && !o->no_window && !o->play_path && !o->frames;
     /* Over the first frames in play, the pause's reminder when one is due (oracles_pause_reminder); dropped at once when
      * none is. */
     s->sdl.overlay = s->sdl.pause_menu ? reminder_overlay : NULL;
@@ -793,6 +973,13 @@ static void configure(session *s, const OraclesSessionOptions *o, oracles_host_r
     }
     config->on_command = on_command;
     config->on_command_opaque = s;
+    /* The speeds a player holds on a controller, in a game the home screen started and the player plays: turbo, and
+     * the rewind through the states kept for it. */
+    if (s->pause && !o->no_window && !o->play_path && !o->record_path) {
+        config->speeds = 1;
+        oracles_session_rewind_start(s);
+        if (s->rewind) { config->on_rewind = oracles_session_rewind; config->rewind_opaque = s; }
+    }
     if (o->play_path) { config->input_source = input_source; config->input_source_opaque = s; }
     if (o->record_path) { config->input_sink = input_sink; config->input_sink_opaque = s; }
     /* The item hotkeys' filter for a game that has them, or whose pause may turn them on. */
@@ -844,6 +1031,7 @@ int oracles_session_run(const OraclesSessionOptions *o, oracles_settings *settin
     s->settings = settings;
     s->options = o;
     s->load_at_start = o->load_state && o->pause;
+    s->auto_load = o->auto_load_state && o->pause && !o->no_window;
     s->pause = o->pause;
     if (s->load_at_start) oracles_pause_notice(s->pause, o->state_notice);
     s->screen_margin_option = o->screen_margin;
@@ -931,7 +1119,8 @@ int oracles_session_run(const OraclesSessionOptions *o, oracles_settings *settin
     }
     oracles_session_finish(s, o);
     result->route_written = s->route_written;
-    result->state_restart = ok && s->state_restart && !result->window_closed;
+    result->state_restart = ok && !result->window_closed ? s->state_restart : 0;
+    result->auto_load_done = s->auto_load_done;
     result->state_previous = s->state_previous;
     result->state_unloaded = s->load_at_start;
     snprintf(result->state_notice, sizeof result->state_notice, "%s", s->state_notice);

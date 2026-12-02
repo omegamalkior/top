@@ -253,11 +253,12 @@ static void forget_frames(OraclesEnhancedView *v)
 
 void ev_half_forget(OraclesEnhancedView *v)
 {
-    const unsigned map_width = oracles_compat_map_width(oracles_guest_profile(v->guest)), band_width = v->observer.band_width;
+    const unsigned map_width = oracles_compat_map_width(oracles_guest_profile(v->guest)), band_width = v->observer.band_width, band_height = v->observer.band_height;
     const uint64_t epoch = v->observer.epoch;
     memset(&v->observer, 0, sizeof v->observer);
     v->observer.map_width = map_width;
     v->observer.band_width = band_width;
+    v->observer.band_height = band_height;
     v->observer.epoch = epoch + 1u;
     forget_frames(v);
     /* The same numbers are other rooms there, and the same identifiers other objects. */
@@ -287,6 +288,20 @@ void ev_half_forget(OraclesEnhancedView *v)
     v->transition_mix = 0;
     oracles_enhanced_tint_forget(v->tint_memories);
     ev_hidden_forget(v);
+}
+
+/* A state loaded: the rooms the view had made, the tints and the darkness it kept are taken again from it. */
+static void forget_rooms_at_load(OraclesEnhancedView *v)
+{
+    v->scroll_loaded = 0;   /* the scroll the state was saved in, its own record (oracles_enhanced_view_load_scroll_state) */
+    oracles_enhanced_tint_forget(v->tint_memories);   /* a scene's tint is taken afresh */
+    v->transition_mix = 0;
+    ev_invalidate_all(v);
+    v->coarse_len = 0;   /* the coarse list is taken again from the state loaded */
+    v->black_loaded = 1;   /* the band fills again (view_black.c) */
+    v->since_load = 1;
+    v->load_frame = v->frame;
+    ev_hidden_forget(v);   /* the rooms the state loaded keeps dark are shown so at once */
 }
 
 int oracles_enhanced_view_load_state(OraclesEnhancedView *v, const uint8_t *data, size_t size)
@@ -357,10 +372,11 @@ int oracles_enhanced_view_load_state(OraclesEnhancedView *v, const uint8_t *data
      * or the reducer would ignore every observation of a lower one, and its
      * reference room is rebuilt from the guest at the next frame. */
     if (state.last_ordinal_present) v->frame = (uint32_t)(state.last_ordinal + 1u);
-    const unsigned map_width = v->observer.map_width, band_width = v->observer.band_width;
+    const unsigned map_width = v->observer.map_width, band_width = v->observer.band_width, band_height = v->observer.band_height;
     memset(&v->observer, 0, sizeof v->observer);
     v->observer.map_width = map_width;
     v->observer.band_width = band_width;
+    v->observer.band_height = band_height;
     v->observer.epoch = state.epoch / 8u;
     forget_frames(v);
     if (have_loops) {
@@ -369,14 +385,32 @@ int oracles_enhanced_view_load_state(OraclesEnhancedView *v, const uint8_t *data
         for (unsigned b = 0; b < 4u; b++) { cols |= (uint32_t)loop[4 + b] << (8u * b); rows |= (uint32_t)loop[8 + b] << (8u * b); }
         v->observer.loop_cols = (int32_t)cols; v->observer.loop_rows = (int32_t)rows; v->observer.loop_epoch = v->observer.epoch;
     }
-    v->scroll_loaded = 0;   /* the scroll the state was saved in, its own record (oracles_enhanced_view_load_scroll_state) */
-    oracles_enhanced_tint_forget(v->tint_memories);   /* a scene's tint is taken afresh */
-    v->transition_mix = 0;
-    ev_invalidate_all(v);
-    v->coarse_len = 0;   /* the coarse list is taken again from the state loaded */
-    v->black_loaded = 1;   /* the band fills again (view_black.c) */
-    v->since_load = 1;
-    v->load_frame = v->frame;
-    ev_hidden_forget(v);   /* the rooms the state loaded keeps dark are shown so at once */
+    forget_rooms_at_load(v);
     return 0;
+}
+
+int oracles_enhanced_view_state_other_width(const OraclesEnhancedView *v, const uint8_t *data, size_t size)
+{
+    return oracles_enhanced_sizes_same_view(oracles_enhanced_view_state_surface(data, size), v->size);
+}
+
+void oracles_enhanced_view_load_state_other_width(OraclesEnhancedView *v)
+{
+    if (oracles_guest_half_passage(v->guest)) {   /* as a load there: the core's image until the game is in play */
+        v->passage_loaded = 1;
+        return;
+    }
+    /* The camera's record is the other surface's: its places are those of that surface's corner.  The reducers start
+     * afresh on this one, as when a game starts in the middle of a room, or as a state of another band's corner is
+     * loaded: the next composition frames Link here. */
+    ev_apply_band(v);
+    oracles_enhanced_camera_set_band(v->camera, v->size.width, v->band_height);
+    v->faded_run = 0;
+    const unsigned map_width = v->observer.map_width, band_width = v->observer.band_width, band_height = v->observer.band_height;
+    memset(&v->observer, 0, sizeof v->observer);
+    v->observer.map_width = map_width;
+    v->observer.band_width = band_width;
+    v->observer.band_height = band_height;
+    forget_frames(v);
+    forget_rooms_at_load(v);
 }

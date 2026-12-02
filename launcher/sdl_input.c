@@ -1,6 +1,7 @@
 /* The SDL 3 backend's input (backends.h): the keyboard's and the controller's bindings, the item hotkeys, the menu's
  * button or trigger, the touch screen, and the events handed to the host. */
 #include "sdl_backend_internal.h"
+#include "cursor_idle.h"
 
 /* Android's Back is Escape there (SDLK_AC_BACK); elsewhere, a media keyboard's Back is a key like any other. */
 #ifdef __ANDROID__
@@ -187,6 +188,28 @@ static void push_menu(sdl_backend *backend, SDL_JoystickID id, const char *input
     sb_push_event(backend, ORACLES_HOST_EVENT_PAUSE);
 }
 
+/* A pair of buttons held together on a controller, in either order: 1 when `pressed`, which just went down on the
+ * controller `id`, is one of `first` and `second` and the other is held. */
+static int view_stick_waits;   /* R3 is held and has made no pair yet: its release is F3's */
+static int menu_stick_waits;   /* L3 is held and has made no pair yet: its release opens the menu */
+
+static int pad_pair(SDL_JoystickID id, SDL_GamepadButton pressed, SDL_GamepadButton first, SDL_GamepadButton second)
+{
+    if (pressed != first && pressed != second) return 0;
+    SDL_Gamepad *pad = SDL_GetGamepadFromID(id);
+    return pad && SDL_GetGamepadButton(pad, pressed == first ? second : first);
+}
+
+/* The pair that opens the pause menu on any controller, beside the menu's own button and Guide: the right shoulder
+ * button (R, R1, RB) with the left stick pressed in (L3). */
+
+/* The pair that is F8's: both sticks pressed in (L3 and R3), the savestate written and the game and the launcher
+ * closed. */
+static int close_combination(SDL_JoystickID id, SDL_GamepadButton pressed)
+{
+    return pad_pair(id, pressed, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+}
+
 /* Android's Back, said with the device it came from, as the activity saw it: a handheld's Back is often its built-in
  * controller's. */
 static void push_android_back(sdl_backend *backend)
@@ -247,6 +270,12 @@ static int touch_event(sdl_backend *backend, const SDL_Event *e)
 static void handle_event(sdl_backend *backend, const SDL_Event *e)
 {
     unsigned button;
+    oracles_cursor_idle_event(e);
+    /* The window lost the focus: the host holds the game until it has it again (pause_unfocused). */
+    if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST && backend->pause_unfocused && !backend->unfocused_pushed) {
+        backend->unfocused_pushed = 1;
+        sb_push_event(backend, ORACLES_HOST_EVENT_UNFOCUSED);
+    }
     if (touch_event(backend, e)) { backend->last_input = ORACLES_SDL_MENU_FROM_TOUCH; return; }
     if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || (e->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && (e->gaxis.value > AXIS_THRESHOLD || e->gaxis.value < -AXIS_THRESHOLD)))
         backend->last_input = ORACLES_SDL_MENU_FROM_PAD;
@@ -272,6 +301,7 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
             if (e->key.key == SDLK_F3) { sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED); break; }
             if (e->key.key == SDLK_F5) { sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE); break; }
             if (e->key.key == SDLK_F7) { sb_push_command(backend, ORACLES_COMMAND_LOAD_STATE); break; }
+            if (e->key.key == SDLK_F8) { if (!e->key.repeat) sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE_AND_CLOSE); break; }
             if (translate_key(backend, e->key.key, &button)) sb_push_button(backend, button, 1);
             else if (translate_hotkey(backend, e->key.key, &button)) push_hotkey(backend, button, 1, 1);
             break;
@@ -282,6 +312,30 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP: {
             const SDL_GamepadButton pressed = (SDL_GamepadButton)oracles_sdl_pad_button(e);
+            /* R and L3 together are Escape's too: the press that completes the pair opens the pause menu and is nobody
+             * else's, whatever that button is bound to. */
+            /* L3 and R3 together are F8's: the savestate, then everything closed.  Looked at first: with all three held,
+             * closing is what the sticks asked for. */
+            if (e->gbutton.down && close_combination(e->gbutton.which, pressed)) {
+                fprintf(stderr, "oracles: controller inputs leftstick+rightstick: the savestate, then the game closes\n");
+                menu_stick_waits = view_stick_waits = 0;
+                sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE_AND_CLOSE);
+                break;
+            }
+            /* L3 alone opens the menu where it is the menu's button (it is by default), as its release: it is also half
+             * of L3 with R3, which closes, and a press that opened the menu at once would never let that pair be made
+             * from L3 first.  Released with no pair made meanwhile, it is the menu's. */
+            if (pressed == SDL_GAMEPAD_BUTTON_LEFT_STICK && pressed == backend->menu_pad) {
+                if (e->gbutton.down) menu_stick_waits = 1;
+                else if (menu_stick_waits) { menu_stick_waits = 0; push_menu(backend, e->gbutton.which, SDL_GetGamepadStringForButton(pressed)); }
+                break;
+            }
+            /* R3 alone is F3's, the wide world or the framed core, as it is released: it is half of L3 with R3 too. */
+            if (pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK && pressed != backend->menu_pad) {
+                if (e->gbutton.down) view_stick_waits = 1;
+                else if (view_stick_waits) { view_stick_waits = 0; sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED); }
+                break;
+            }
             if (translate_controller_button(backend, pressed, &button)) sb_push_button(backend, button, e->gbutton.down);
             else if (translate_hotkey_button(backend, pressed, &button)) push_hotkey(backend, button, e->gbutton.down, 0);
             /* Escape's, never the game's: its release, perhaps after the pause, is nobody's. */
@@ -294,6 +348,9 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
             else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) update_axis(backend, ORACLES_KEY_UP, ORACLES_KEY_DOWN, e->gaxis.value);
             else if (oracles_sdl_trigger_moved(e, backend->menu_trigger, &backend->menu_trigger_held))
                 push_menu(backend, e->gaxis.which, SDL_GetGamepadStringForAxis((SDL_GamepadAxis)e->gaxis.axis));
+            /* The triggers that are not the menu's: the right one held is turbo, the left one rewind. */
+            else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) oracles_sdl_trigger_moved(e, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, &backend->turbo_held);
+            else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) oracles_sdl_trigger_moved(e, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, &backend->rewind_held);
             break;
         case SDL_EVENT_GAMEPAD_ADDED:
         case SDL_EVENT_GAMEPAD_REMOVED:
@@ -311,10 +368,60 @@ int sb_sdl_poll_event(void *opaque, oracles_host_event *event, int *has_event)
     /* The pause a suspension brings was asked by no device: its hints keep the one used last. */
     if (backend->suspended) { backend->suspended = 0; backend->menu_source = ORACLES_SDL_MENU_FROM_NONE; sb_push_event(backend, ORACLES_HOST_EVENT_SUSPEND); }
     while (backend->pending_count == 0 && SDL_PollEvent(&e)) handle_event(backend, &e);
+    oracles_cursor_idle_tick();
     if (backend->pending_count == 0) return 1;
     *event = backend->pending[0];
     memmove(backend->pending, backend->pending + 1, (backend->pending_count - 1) * sizeof backend->pending[0]);
     backend->pending_count--;
     *has_event = 1;
     return 1;
+}
+
+/* The game held while its window is without the focus (ORACLES_HOST_EVENT_UNFOCUSED): the sound stops, the last frame
+ * stays, and the events are still taken, so that the window can be closed, until the focus is back.  No frame runs
+ * meanwhile; the time is left out of the presents' statistics, as a pause's. */
+void sb_sdl_wait_focus(void *opaque)
+{
+    sdl_backend *backend = opaque;
+    backend->unfocused_pushed = 0;
+    if (!backend->window || (SDL_GetWindowFlags(backend->window) & SDL_WINDOW_INPUT_FOCUS)) return;   /* back already */
+    fprintf(stderr, "oracles: game window: held without the focus\n");
+    if (backend->audio) {
+        SDL_PauseAudioStreamDevice(backend->audio);
+        SDL_ClearAudioStream(backend->audio);
+        backend->audio_started = 0;   /* sdl_queue_audio starts it again once its prebuffer is queued */
+    }
+    const uint64_t started = sb_sdl_monotonic_ns(backend);
+    while (!backend->window_closed && !(SDL_GetWindowFlags(backend->window) & SDL_WINDOW_INPUT_FOCUS)) {
+        SDL_Event e;
+        /* A wait with an end: the focus is read from the window, whatever event said it or did not. */
+        if (!SDL_WaitEventTimeout(&e, 250)) continue;
+        do handle_event(backend, &e); while (!backend->window_closed && SDL_PollEvent(&e));
+    }
+    backend->unfocused_pushed = 0;   /* a loss seen while waiting was this one */
+    for (unsigned i = 0; i < backend->pending_count;) {   /* and asks for no second wait */
+        if (backend->pending[i].type != ORACLES_HOST_EVENT_UNFOCUSED) { i++; continue; }
+        memmove(backend->pending + i, backend->pending + i + 1, (backend->pending_count - i - 1) * sizeof backend->pending[0]);
+        backend->pending_count--;
+    }
+    if (backend->presents) backend->held_ns += sb_sdl_monotonic_ns(backend) - started;
+    sb_sdl_speed_read(backend);
+    fprintf(stderr, "oracles: game window: the game goes on\n");
+}
+
+/* The speed the player holds on a controller: the left trigger (L2, LT) rewinds, the right one (R2, RT) is turbo; the
+ * rewind wins.  A trigger that is the menu's (menu_pad=lefttrigger or righttrigger) stays the menu's alone. */
+int sb_sdl_speed(void *opaque)
+{
+    const sdl_backend *backend = opaque;
+    if (backend->rewind_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_LEFT_TRIGGER) return -1;
+    if (backend->turbo_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) return 1;
+    return 0;
+}
+
+/* The triggers as they are now, where their moves were not seen: the session starting, a pause or a wait ended. */
+void sb_sdl_speed_read(sdl_backend *backend)
+{
+    backend->turbo_held = oracles_sdl_trigger_held(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    backend->rewind_held = oracles_sdl_trigger_held(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
 }

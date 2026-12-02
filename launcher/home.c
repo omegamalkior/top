@@ -1,4 +1,12 @@
 #include "home.h"
+#include "cursor_idle.h"
+#include "auto_display.h"
+
+/* The game the home screen opens on: Oracle of Seasons, or Oracle of Ages for a build configured with
+ * -DORACLES_FIRST_GAME=ages (launcher/CMakeLists.txt). */
+#ifndef ORACLES_HOME_FIRST_ENTRY
+#define ORACLES_HOME_FIRST_ENTRY ORACLES_HOME_SEASONS
+#endif
 
 #include "backends.h"
 #include "file_dialog.h"
@@ -750,10 +758,19 @@ static int render(home_app *app, double now)
     return 1;
 }
 
+static int wait_rest_ms(const home_app *app, double now);
+
 /* How long to wait for an event: not at all with a frame due, until the next timed change otherwise, forever when none. */
 static int event_wait_ms(const home_app *app, double now)
 {
     if (app->dirty) return 0;
+    const int cursor = oracles_cursor_idle_wait_ms();   /* the pointer's hiding is a timed change too */
+    const int rest = wait_rest_ms(app, now);
+    return rest < 0 ? cursor : cursor < 0 || rest < cursor ? rest : cursor;
+}
+
+static int wait_rest_ms(const home_app *app, double now)
+{
     if (app->redraws > 0) { const double left = FRAME_MS - (now - app->presented_ms); return left > 0.0 ? (int)left : 0; }
     if (app->moving) { const double left = FRAME_MS - (now - app->presented_ms); return left > 0.0 ? (int)left : 0; }
     if (app->idle_work) return 0;
@@ -793,6 +810,23 @@ static void renderer_heard(void *opaque, SDL_Renderer *renderer)
     app->dirty = 1;
 }
 
+/* Window chosen for the screen (auto_display.h), on the home screen: Display's choice changed and stored at once, a
+ * toast saying so. */
+static void auto_display(home_app *app)
+{
+    unsigned w, h;
+    const int want = oracles_auto_display_poll(app->window, app->nav.display.window, &w, &h);
+    if (!want || !app->host || !app->host->store || app->nav.in_game) return;
+    app->nav.display.window = want;
+    app->host->store(app->host->opaque, &app->nav);
+    refresh(app);
+    changed(app);
+    char message[96];
+    snprintf(message, sizeof message, "Window set to %s for this %u\xc3\x97%u screen", want == ORACLES_AUTO_ULTRAWIDE ? "UltraWide" : "Fullscreen", w, h);
+    oracles_ui_home_toast(&app->view, message, now_ms());
+    fprintf(stderr, "oracles: %s\n", message);
+}
+
 static int open_window(home_app *app)
 {
     const float scale = oracles_sdl_point_scale(NULL);
@@ -824,7 +858,7 @@ int oracles_home_run(const OraclesHomeHost *host, int *width, int *height)
     oracles_update_check_events(1);
     home_app app;
     memset(&app, 0, sizeof app);
-    app.fullscreen = oracles_sdl_fullscreen_only();
+    app.fullscreen = 1;   /* the launcher always opens in borderless fullscreen (the desktop's mode); F11 still leaves it */
     app.host = host;
     app.width = *width;
     app.height = *height;
@@ -835,6 +869,7 @@ int oracles_home_run(const OraclesHomeHost *host, int *width, int *height)
     } else {
         SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, true);
         oracles_home_init(&app.nav);
+        app.nav.entry = ORACLES_HOME_FIRST_ENTRY;   /* the game the home screen opens on (ORACLES_FIRST_GAME, CMake's) */
         refresh(&app);   /* the screen margin's edges read with Display's */
         oracles_safe_area_report(app.window, "home screen", "opened", &app.edges);
         oracles_ui_home_start(&app.view, &app.nav);
@@ -842,12 +877,26 @@ int oracles_home_run(const OraclesHomeHost *host, int *width, int *height)
         app.dirty = 1;
         app.redraws = ANDROID_REDRAWS;
         app.running = 1;
+        /* The launcher skipped (settings.txt's skip_launcher): the game the home screen opens on starts at once, before
+         * the home screen is drawn, when its ROM is ready and nothing asks for the home screen first (a first opening's
+         * questions).  Window is set for the screen before it, so that the game starts on its surface.  The game left
+         * with Quit game, the home screen is there as ever; the window closed in the game closes the launcher. */
+        if (app.nav.skip_launcher && app.nav.screen == ORACLES_SCREEN_HOME) {
+            const int first = ORACLES_HOME_FIRST_ENTRY == ORACLES_HOME_SEASONS ? ORACLES_HOME_GAME_SEASONS : ORACLES_HOME_GAME_AGES;
+            if (app.nav.games[first].usable) {
+                auto_display(&app);
+                app.nav.auto_load_state = app.nav.load_state_at_launch;   /* its savestate at once, as F7 */
+                fprintf(stderr, "oracles: the launcher is skipped: %s starts\n", first == ORACLES_HOME_GAME_SEASONS ? "Oracle of Seasons" : "Oracle of Ages");
+                start(&app, first == ORACLES_HOME_GAME_SEASONS ? ORACLES_HOME_START_SEASONS : ORACLES_HOME_START_AGES);
+            }
+        }
         while (app.running) {
             SDL_Event e;
             const int wait = wait_ms(&app, now_ms());
             if (wait < 0 ? SDL_WaitEvent(&e) : SDL_WaitEventTimeout(&e, wait)) {
+                oracles_cursor_idle_event(&e);
                 handle(&app, &e);
-                while (app.running && SDL_PollEvent(&e)) handle(&app, &e);
+                while (app.running && SDL_PollEvent(&e)) { oracles_cursor_idle_event(&e); handle(&app, &e); }
             }
             if (!app.running) break;
             if (app.portable.thread && SDL_GetAtomicInt(&app.portable.done)) portable_done(&app);
@@ -861,6 +910,8 @@ int oracles_home_run(const OraclesHomeHost *host, int *width, int *height)
             const int secure = app.nav.achievements.login != 0;
             if (secure != app.secure) oracles_android_secure_window(app.secure = secure);
 #endif
+            oracles_cursor_idle_tick();
+            auto_display(&app);
             const double now = now_ms();
             if (app.watch_until_ms > 0.0 && now >= app.watch_next_ms) {
                 const SDL_WindowFlags flags = SDL_GetWindowFlags(app.window);

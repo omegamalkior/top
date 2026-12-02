@@ -306,6 +306,72 @@ static int suspending_poll_event(void *opaque, oracles_host_event *event, int *h
 static oracles_host_pause_result pause_after_store(void *opaque) { (void)opaque; stores_at_pause = stores; pauses_seen++; return ORACLES_HOST_PAUSE_RESUME; }
 static void on_started(void *opaque) { (void)opaque; started_calls++; }
 
+/* The speeds a player holds (config.speeds, the backend's speed): turbo and rewind. */
+static int speed_calls, speed_from, speed_to, speed_held;      /* held for the frames [from, to) */
+static int speed_presents, speed_chunks, rewind_backs, rewind_ends, rewind_has_states;
+static int (*speed_base_present)(void *, const oracles_host_video_frame *);
+static int (*speed_base_audio)(void *, const oracles_host_audio_chunk *);
+static int held_speed(void *opaque) { (void)opaque; const int frame = speed_calls++; return frame >= speed_from && frame < speed_to ? speed_held : 0; }
+static int counted_present(void *opaque, const oracles_host_video_frame *frame) { speed_presents++; return speed_base_present(opaque, frame); }
+static int counted_audio(void *opaque, const oracles_host_audio_chunk *chunk) { speed_chunks++; return speed_base_audio(opaque, chunk); }
+static int on_rewind(void *opaque, int back) { (void)opaque; if (back) { rewind_backs++; return rewind_has_states; } rewind_ends++; return 0; }
+
+static void speeds_run(oracles_host_backend *backend, OraclesCore *core, int speeds, int held, int from, int to, int with_rewind, oracles_host_run_report *report)
+{
+    oracles_host_run_config config;
+    memset(&config, 0, sizeof config);
+    config.core = core;
+    config.sample_rate_hz = 48000;
+    config.quit_after_frames = 100;
+    config.speeds = speeds;
+    if (with_rewind) config.on_rewind = on_rewind;
+    speed_calls = speed_presents = speed_chunks = rewind_backs = rewind_ends = 0;
+    speed_held = held; speed_from = from; speed_to = to;
+    char error[128];
+    memset(report, 0, sizeof *report);
+    CHECK(oracles_host_run(&config, backend, report, error, sizeof error) == ORACLES_HOST_OK);
+}
+
+static void speeds(OraclesCore *core)
+{
+    oracles_host_backend backend;
+    CHECK(oracles_null_backend_init(&backend));
+    speed_base_present = backend.present_frame;
+    speed_base_audio = backend.queue_audio;
+    backend.present_frame = counted_present;
+    backend.queue_audio = counted_audio;
+    backend.speed = held_speed;
+    oracles_host_run_report report;
+    /* Nothing held: every frame shown and heard. */
+    speeds_run(&backend, core, 1, 0, 0, 0, 1, &report);
+    const int chunks_a_frame = speed_chunks / 100;
+    CHECK(report.frames_presented == 100 && speed_presents == 100 && speed_chunks >= 100 && rewind_backs == 0 && rewind_ends == 0);
+    /* Turbo all along: a hundred frames played, two in five shown and heard. */
+    speeds_run(&backend, core, 1, 1, 0, 1000, 1, &report);
+    CHECK(report.frames_presented == 100 && speed_presents == 40 && rewind_backs == 0);
+    CHECK(speed_chunks <= 41 * (chunks_a_frame + 1) && speed_chunks >= 39 * chunks_a_frame);
+    /* Turbo for the frames 20 to 40 only: twelve of them unseen. */
+    speeds_run(&backend, core, 1, 1, 20, 40, 1, &report);
+    CHECK(report.frames_presented == 100 && speed_presents == 88);
+    /* A run that does not take the speeds: the triggers do nothing. */
+    speeds_run(&backend, core, 0, 1, 0, 1000, 1, &report);
+    CHECK(speed_presents == 100 && speed_calls == 0);
+    /* Rewind for the frames 30 to 50: asked to go back three times in two of them, each shown and heard, and told once
+     * that the player let go. */
+    rewind_has_states = 1;
+    speeds_run(&backend, core, 1, -1, 30, 50, 1, &report);
+    CHECK(report.frames_presented == 100 && speed_presents == 100 && rewind_backs == 30 && rewind_ends == 1);
+    CHECK(speed_chunks <= 101 * (chunks_a_frame + 1) && speed_chunks >= 99 * chunks_a_frame);
+    /* With nothing kept to go back to, the game plays on, heard, and nothing ends. */
+    rewind_has_states = 0;
+    speeds_run(&backend, core, 1, -1, 30, 50, 1, &report);
+    CHECK(speed_presents == 100 && rewind_backs == 20 && rewind_ends == 0 && speed_chunks >= 99 * chunks_a_frame);
+    /* Without a rewind (a session that keeps no states): the left trigger does nothing. */
+    speeds_run(&backend, core, 1, -1, 30, 50, 0, &report);
+    CHECK(speed_presents == 100 && rewind_backs == 0 && speed_chunks >= 99 * chunks_a_frame);
+    oracles_null_backend_release(&backend);
+}
+
 int main(void)
 {
     const size_t size = 1024u * 1024u;
@@ -653,6 +719,7 @@ int main(void)
     CHECK(stores == 1 && report.saves_written == 1 && report.frames_presented == 40);
 
     oracles_null_backend_release(&backend);
+    speeds(core);
     oracles_core_destroy(core);
     if (failures) { fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     printf("test_host: ok\n");

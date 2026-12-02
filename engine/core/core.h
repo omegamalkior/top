@@ -85,6 +85,9 @@ size_t oracles_core_take_audio(OraclesCore *core, int16_t *out, size_t max_sampl
 /* The host dropped the audio it had queued, its output silent (the pause): the samples not taken yet are dropped too,
  * and those of the next frames fade in from silence, as after a load. */
 void oracles_core_audio_cleared(OraclesCore *core);
+/* The fade in a load started is given up: the next frame's samples as the core makes them (the rewind, whose every
+ * frame follows a load, and which is heard). */
+void oracles_core_audio_unfaded(OraclesCore *core);
 
 /* Cartridge RAM (battery-backed): raw bytes for the Oracle games, which have
  * no clock, the same on every core. */

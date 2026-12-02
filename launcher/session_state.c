@@ -58,17 +58,20 @@ static int has_transitions(const char *mods)
 
 /* F5: the savestate written next to the save.  1 when done; otherwise 0, and *message says why, shortly (the pause
  * menu shows it), the whole reason going to stderr. */
-int oracles_session_save_state(session *s, char *message, size_t capacity)
+/* The game's state as it stands, in memory, which the caller frees: 1, or 0 with the reason in `message`.  `quiet`
+ * (the rewind's, once a frame) says nothing on stderr. */
+static int build_state(session *s, int with_view, int quiet, uint8_t **out, size_t *out_size, char *message, size_t capacity)
 {
     char error[256];
     uint8_t *data = NULL;
     size_t size = 0, host_size = 0;
+    *out = NULL; *out_size = 0;
     if (oracles_mod_session_busy(s->mod)) {
-        fprintf(stderr, "oracles: no savestate while the mod's conversation runs (its Lua cannot be saved)\n");
+        if (!quiet) fprintf(stderr, "oracles: no savestate while the mod's conversation runs (its Lua cannot be saved)\n");
         snprintf(message, capacity, "Refused: the mod's conversation is running");
         return 0;
     }
-    if (s->view && oracles_enhanced_view_save_state(s->view, s->host_state, sizeof s->host_state, &host_size) == 0) {
+    if (with_view && s->view && oracles_enhanced_view_save_state(s->view, s->host_state, sizeof s->host_state, &host_size) == 0) {
         s->state_info.host_state = s->host_state;
         s->state_info.host_state_size = host_size;
     } else {
@@ -85,7 +88,7 @@ int oracles_session_save_state(session *s, char *message, size_t capacity)
     uint8_t *storage = NULL;
     size_t storage_size = 0;
     if (s->mod && !(storage = oracles_mod_session_storage_state(s->mod, &storage_size, error, sizeof error))) {
-        fprintf(stderr, "oracles: no savestate: %s\n", error);
+        if (!quiet) fprintf(stderr, "oracles: no savestate: %s\n", error);
         snprintf(message, capacity, "Refused: %s", error);
         return 0;
     }
@@ -105,15 +108,10 @@ int oracles_session_save_state(session *s, char *message, size_t capacity)
     s->state_info.text_box_state_size = oracles_guest_text_box_save_state(s->guest, text_box, sizeof text_box);
     int ok = 0;
     if (oracles_state_serialize(s->core, &s->state_info, &data, &size, error, sizeof error) != 0) {
-        fprintf(stderr, "oracles: %s\n", error);
+        if (!quiet) fprintf(stderr, "oracles: %s\n", error);
         snprintf(message, capacity, "The state could not be saved: %s", error);
-    } else if (!oracles_session_write_file(s->state_path, data, size)) {
-        fprintf(stderr, "oracles: cannot write %s\n", s->state_path);
-        snprintf(message, capacity, "The savestate could not be written");
-    } else {
-        fprintf(stderr, "oracles: state saved to %s\n", s->state_path);
-        ok = 1;
-    }
+        data = NULL;
+    } else ok = 1;
     s->state_info.mods_storage = NULL;
     s->state_info.mods_storage_size = 0;
     s->state_info.transition_state = NULL;
@@ -125,9 +123,40 @@ int oracles_session_save_state(session *s, char *message, size_t capacity)
     s->state_info.view_scroll_state = NULL;
     s->state_info.view_scroll_state_size = 0;
     free(storage);
+    if (ok) { *out = data; *out_size = size; }
+    return ok;
+}
+
+static int save_state_as(session *s, const char *path, int with_view, char *message, size_t capacity)
+{
+    uint8_t *data = NULL;
+    size_t size = 0;
+    if (!build_state(s, with_view, 0, &data, &size, message, capacity)) return 0;
+    int ok = 0;
+    if (!oracles_session_write_file(path, data, size)) {
+        fprintf(stderr, "oracles: cannot write %s\n", path);
+        snprintf(message, capacity, "The savestate could not be written");
+    } else {
+        fprintf(stderr, "oracles: state saved to %s\n", path);
+        ok = 1;
+    }
     free(data);
     return ok;
 }
+
+/* The player's savestate written (F5, F8, the pause's Save state): said over the game, in the small notice that says
+ * Window changed. */
+int oracles_session_save_state(session *s, char *message, size_t capacity)
+{
+    const int saved = save_state_as(s, s->state_path, 1, message, capacity);
+    if (saved) oracles_pause_notice(s->pause, "State saved");
+    return saved;
+}
+
+/* The game as it stands, for the same game going on at once on another surface (Window changed for the screen,
+ * auto_display.h): in a file of its own, the player's savestate untouched, and without the Enhanced camera's state,
+ * which is its surface's: the camera takes Link's place afresh on the new one. */
+int oracles_session_save_switch_state(session *s, char *message, size_t capacity) { return save_state_as(s, s->switch_path, 0, message, capacity); }
 
 /* What a game the home screen starts again with `settings` would play with, as start() in home_games.c starts it
  * (oracles_session_display_options, the command line's options winning), each text and the drawn-back view where the
@@ -222,13 +251,50 @@ static int refused_for_display(session *s, const uint8_t *data, size_t size, con
 
 /* F7: the savestate loaded, as save_state says; `restart`, the pause's, a savestate refused for Display's settings
  * asks for the game again with them (restart_for). */
-static int load_state(session *s, char *message, size_t capacity, int restart)
+/* The core has a state's game: what the session holds beside it is taken from the state too (the transitions'
+ * progress, the text's lines, the mods' storage), and what it remembered of the moment before is let go. */
+static void state_loaded(session *s, const uint8_t *data, size_t size, int quiet)
+{
+    char error[320];
+    if (s->guest) oracles_guest_reset_execution_state(s->guest);
+    if (s->bar_reader) oracles_guest_reset_execution_state(s->bar_reader);   /* the reader follows the state's half at once */
+    oracles_session_follow_half(s, oracles_guest_frame(s->guest));   /* a state of the other half's game: the rest loads into that half's */
+    const uint8_t *transition = NULL;
+    size_t transition_size = 0;
+    if (s->transition && oracles_state_transition_state(data, size, &transition, &transition_size) == 0 && transition_size
+        && oracles_room_transition_load_state(s->transition, transition, transition_size) != 0)
+        if (!quiet) fprintf(stderr, "oracles: the savestate's transitions' state is refused: a transition it was saved in is left to the game's scroll\n");
+    const uint8_t *line = NULL;
+    size_t line_size = 0;
+    if (s->guest && oracles_state_compact_text_state(data, size, &line, &line_size) == 0 && line_size
+        && oracles_guest_compact_load_state(s->guest, line, line_size) != 0)
+        fprintf(stderr, "oracles: the savestate's compact text's line is refused\n");
+    const uint8_t *text_box = NULL;
+    size_t text_box_size = 0;
+    if (oracles_guest_text_box_armed(s->guest) && oracles_state_text_box_state(data, size, &text_box, &text_box_size) == 0 && text_box_size
+        && oracles_guest_text_box_load_state(s->guest, text_box, text_box_size) != 0)
+        fprintf(stderr, "oracles: the savestate's text box state is refused: the host's lines wait for the game's next ones\n");
+    oracles_mod_session_reset(s->mod);   /* no conversation survives a load */
+    const uint8_t *storage = NULL;
+    size_t storage_size = 0;
+    if (s->mod && oracles_state_mods_storage(data, size, &storage, &storage_size) == 0 && storage_size
+        && oracles_mod_session_storage_restore(s->mod, storage, storage_size, 1, error, sizeof error) != 0)
+        fprintf(stderr, "oracles: the savestate's mods' storage is refused (%s); the mods keep theirs\n", error);
+    if (s->check) oracles_frame_check_reset(s->check);
+    /* A state load is a jump the route format cannot express: the route ends here. */
+    if (s->playing) fprintf(stderr, "oracles: route replay stopped by the state load\n");
+    oracles_session_stop_recording(s, "stopped by the state load");
+    oracles_session_replay_over(s);   /* the guest's reset has stopped the route's exchanges and emptied the policy */
+    oracles_session_achievements_reset(s);
+}
+
+static int load_state_from(session *s, const char *path, char *message, size_t capacity, int restart, int fit_screen)
 {
     char error[320];   /* the refusal of another surface names two and a setting */
     uint8_t *data = NULL, *host_state = NULL;
     size_t size = 0, host_state_size = 0;
-    if (!oracles_session_read_file(s->state_path, &data, &size)) {
-        fprintf(stderr, "oracles: no savestate file %s\n", s->state_path);
+    if (!oracles_session_read_file(path, &data, &size)) {
+        fprintf(stderr, "oracles: no savestate file %s\n", path);
         snprintf(message, capacity, "No savestate yet");
         return 0;
     }
@@ -263,11 +329,15 @@ static int load_state(session *s, char *message, size_t capacity, int restart)
     }
     const uint8_t *peek = NULL;
     size_t peek_size = 0;
+    int other_width = 0;   /* taken on Fullscreen's surface and loaded on UltraWide's, or the other way: it loads, the camera afresh */
     if (s->view && oracles_state_host_state(data, size, &peek, &peek_size) == 0 && peek_size
         && oracles_enhanced_view_check_state(s->view, peek, peek_size, error, sizeof error) != 0) {
-        fprintf(stderr, "oracles: %s\n", error);
-        if (!refused) oracles_enhanced_view_state_message(s->view, peek, peek_size, &s->far_choice, message, capacity);
-        refused = 1;
+        if (oracles_enhanced_view_state_other_width(s->view, peek, peek_size)) other_width = 1;
+        else {
+            fprintf(stderr, "oracles: %s\n", error);
+            if (!refused) oracles_enhanced_view_state_message(s->view, peek, peek_size, &s->far_choice, message, capacity);
+            refused = 1;
+        }
     }
     if (refused) {
         const int restarting = refused_for_display(s, data, size, taken_on, saved_mods, restart, message, capacity);
@@ -276,37 +346,8 @@ static int load_state(session *s, char *message, size_t capacity, int restart)
     }
     int ok = 0;
     if (oracles_state_deserialize(s->core, &s->state_info, data, size, &host_state, &host_state_size, error, sizeof error) == 0) {
-        fprintf(stderr, "oracles: state loaded from %s\n", s->state_path);
-        if (s->guest) oracles_guest_reset_execution_state(s->guest);
-        if (s->bar_reader) oracles_guest_reset_execution_state(s->bar_reader);   /* the reader follows the state's half at once */
-        oracles_session_follow_half(s, oracles_guest_frame(s->guest));   /* a state of the other half's game: the rest loads into that half's */
-        const uint8_t *transition = NULL;
-        size_t transition_size = 0;
-        if (s->transition && oracles_state_transition_state(data, size, &transition, &transition_size) == 0 && transition_size
-            && oracles_room_transition_load_state(s->transition, transition, transition_size) != 0)
-            fprintf(stderr, "oracles: the savestate's transitions' state is refused: a transition it was saved in is left to the game's scroll\n");
-        const uint8_t *line = NULL;
-        size_t line_size = 0;
-        if (s->guest && oracles_state_compact_text_state(data, size, &line, &line_size) == 0 && line_size
-            && oracles_guest_compact_load_state(s->guest, line, line_size) != 0)
-            fprintf(stderr, "oracles: the savestate's compact text's line is refused\n");
-        const uint8_t *text_box = NULL;
-        size_t text_box_size = 0;
-        if (oracles_guest_text_box_armed(s->guest) && oracles_state_text_box_state(data, size, &text_box, &text_box_size) == 0 && text_box_size
-            && oracles_guest_text_box_load_state(s->guest, text_box, text_box_size) != 0)
-            fprintf(stderr, "oracles: the savestate's text box state is refused: the host's lines wait for the game's next ones\n");
-        oracles_mod_session_reset(s->mod);   /* no conversation survives a load */
-        const uint8_t *storage = NULL;
-        size_t storage_size = 0;
-        if (s->mod && oracles_state_mods_storage(data, size, &storage, &storage_size) == 0 && storage_size
-            && oracles_mod_session_storage_restore(s->mod, storage, storage_size, 1, error, sizeof error) != 0)
-            fprintf(stderr, "oracles: the savestate's mods' storage is refused (%s); the mods keep theirs\n", error);
-        if (s->check) oracles_frame_check_reset(s->check);
-        /* A state load is a jump the route format cannot express: the route ends here. */
-        if (s->playing) fprintf(stderr, "oracles: route replay stopped by the state load\n");
-        oracles_session_stop_recording(s, "stopped by the state load");
-        oracles_session_replay_over(s);   /* the guest's reset has stopped the route's exchanges and emptied the policy */
-        oracles_session_achievements_reset(s);
+        fprintf(stderr, "oracles: state loaded from %s\n", path);
+        state_loaded(s, data, size, 0);
         ok = 1;
     } else {
         fprintf(stderr, "oracles: %s\n", error);
@@ -314,7 +355,11 @@ static int load_state(session *s, char *message, size_t capacity, int restart)
         const char *values = strstr(error, " (");
         snprintf(message, capacity, "Refused: %.*s", values ? (int)(values - error) : (int)strlen(error), error);
     }
-    if (host_state && s->view && oracles_enhanced_view_load_state(s->view, host_state, host_state_size) != 0)
+    if (ok && other_width && s->view) {
+        oracles_enhanced_view_load_state_other_width(s->view);
+        fprintf(stderr, "oracles: the savestate was taken at another width of this view (Fullscreen's or UltraWide's): loaded on this one, the camera framing Link afresh\n");
+    }
+    else if (host_state && s->view && oracles_enhanced_view_load_state(s->view, host_state, host_state_size) != 0)
         fprintf(stderr, "oracles: the savestate carries no usable Enhanced camera state; the camera restarts\n");
     else if (ok && host_state && s->view && !oracles_enhanced_view_half_passage(s->view)) {
         /* Taken in a scroll: the view goes on from the room left, as the state had it; between two halves, the view
@@ -327,9 +372,104 @@ static int load_state(session *s, char *message, size_t capacity, int restart)
     }
     free(host_state); /* Faithful has no native state to restore */
     free(data);
+    /* The state is in: Window for the screen the game is on, checked at every load (oracles_session_fit_screen). */
+    if (ok && fit_screen) oracles_session_fit_screen(s);
     return ok;
 }
 
-int oracles_session_load_state(session *s, char *message, size_t capacity) { return load_state(s, message, capacity, 0); }
+/* The player's savestate loaded (F7, at launch, the pause's Load state): said over the game in the same notice, unless
+ * the game is then started again for it (its Display, or the screen's Window), which has its own to show. */
+static int loaded_notice(session *s, int loaded)
+{
+    if (loaded && !s->state_restart) oracles_pause_notice(s->pause, "State loaded");
+    return loaded;
+}
 
-int oracles_session_load_state_or_restart(session *s, char *message, size_t capacity) { return load_state(s, message, capacity, 1); }
+int oracles_session_load_state(session *s, char *message, size_t capacity) { return loaded_notice(s, load_state_from(s, s->state_path, message, capacity, 0, 1)); }
+
+int oracles_session_load_state_or_restart(session *s, char *message, size_t capacity) { return loaded_notice(s, load_state_from(s, s->state_path, message, capacity, 1, 1)); }
+
+/* The state oracles_session_save_switch_state wrote, loaded by the game that goes on from it, and removed. */
+int oracles_session_load_switch_state(session *s, char *message, size_t capacity)
+{
+    const int loaded = load_state_from(s, s->switch_path, message, capacity, 0, 0);   /* carried here for its screen already */
+    remove(s->switch_path);
+    return loaded;
+}
+
+/* ---- Rewind -------------------------------------------------------------------------------------------------------
+ * The game's last minute, kept a state a frame (rewind.h) while a player plays, and gone back through while the
+ * player holds the rewind (the host's on_rewind): each frame the state before is loaded, as a savestate of this very
+ * session is, and the frame played from it is shown, so the game is seen running backwards.
+ *
+ * Enhanced shows the framed game while it rewinds, as F3 does: each load makes the view forget the rooms it drew
+ * around, which it could not draw again a frame later.  Let go, the wide world comes back and the rooms are drawn
+ * again, as after F7.  Not while a route is replayed or recorded, which a state loaded would end. */
+#define REWIND_STATES (60u * 60u)                 /* a minute of frames */
+#define REWIND_BYTES ((size_t)192u * 1024u * 1024u)
+
+void oracles_session_rewind_start(session *s)
+{
+    if (s->rewind || !s->settings || !s->settings->rewind) return;
+    s->rewind = oracles_rewind_start(REWIND_STATES, REWIND_BYTES);
+    if (s->rewind) fprintf(stderr, "oracles: rewind: the last %u frames are kept (the left trigger goes back through them)\n", (unsigned)REWIND_STATES);
+}
+
+void oracles_session_rewind_stop(session *s)
+{
+    if (s->rewind) fprintf(stderr, "oracles: rewind: %zu states kept in %zu bytes at the end\n", oracles_rewind_states(s->rewind), oracles_rewind_bytes(s->rewind));
+    oracles_rewind_stop(s->rewind);
+    s->rewind = NULL;
+}
+
+/* After each frame played forward: its state kept.  A frame whose state cannot be taken (a mod's conversation
+ * running) is simply not kept. */
+void oracles_session_rewind_capture(session *s)
+{
+    if (!s->rewind || s->rewinding || s->playing || s->recording || s->state_restart) return;
+    uint8_t *data = NULL;
+    size_t size = 0;
+    char message[256];
+    if (!build_state(s, 1, 1, &data, &size, message, sizeof message)) return;
+    if (oracles_rewind_push(s->rewind, data, size) != 0) fprintf(stderr, "oracles: rewind: out of memory, its history starts again\n");
+}
+
+/* The host's on_rewind: with `back`, the game one state back (1 when it is; 0 with nothing kept, the game then plays
+ * on); without, the player let go. */
+int oracles_session_rewind(void *opaque, int back)
+{
+    session *s = opaque;
+    if (!back) {
+        if (!s->rewinding) return 0;
+        s->rewinding = 0;
+        /* The wide world again, where the rewind framed it. */
+        if (s->rewind_framed && s->view && oracles_enhanced_view_framed_only(s->view)) oracles_enhanced_view_toggle(s->view);
+        s->rewind_framed = 0;
+        fprintf(stderr, "oracles: rewind: %u frames gone back; the game goes on from there\n", s->rewound);
+        return 0;
+    }
+    if (!s->rewind || s->playing || s->recording || s->state_restart) return 0;
+    size_t size = 0;
+    int oldest = 0;
+    const uint8_t *state = oracles_rewind_back(s->rewind, &size, &oldest);
+    if (!state) return 0;
+    uint8_t *host_state = NULL;
+    size_t host_state_size = 0;
+    char error[320];
+    if (oracles_state_deserialize(s->core, &s->state_info, state, size, &host_state, &host_state_size, error, sizeof error) != 0) {
+        /* A state of this session that this session refuses: the history is of no use. */
+        fprintf(stderr, "oracles: rewind: its state is refused (%s); its history starts again\n", error);
+        oracles_rewind_clear(s->rewind);
+        return 0;
+    }
+    if (!s->rewinding) {
+        s->rewinding = 1;
+        s->rewound = 0;
+        if (s->view && !oracles_enhanced_view_framed_only(s->view)) { oracles_enhanced_view_toggle(s->view); s->rewind_framed = 1; }
+    }
+    if (!oldest) s->rewound++;
+    state_loaded(s, state, size, 1);
+    if (host_state && s->view) oracles_enhanced_view_load_state(s->view, host_state, host_state_size);
+    free(host_state);
+    return 1;
+}

@@ -322,6 +322,12 @@ const char *oracles_display_quality_note(const OraclesHomeNav *nav, int short_fo
 OraclesProfile oracles_display_played_profile(const OraclesHomeNav *nav);
 /* The surface of that profile, which the window's sizes count in. */
 void oracles_display_surface(const OraclesHomeNav *nav, int *width, int *height);
+/* Window's choices: 2x, 3x, 4x, Fullscreen, UltraWide. */
+#define ORACLES_DISPLAY_WINDOWS 5
+/* UltraWide is the choice shown (from a game in a window that is none of them, the game's own surface). */
+int oracles_display_ultrawide(const OraclesHomeNav *nav);
+/* A choice of Window that cannot be taken here: a window the pause refuses. */
+int oracles_display_window_refused(const OraclesHomeNav *nav, int window);
 /* The scale the game is shown at, its surface's on the screen: the window's, reduced to fit as Play reduces it, or
  * fullscreen's whole scale; with Fill in fullscreen, the screen's in the surface's proportions. */
 float oracles_display_shown_scale(const OraclesHomeNav *nav);

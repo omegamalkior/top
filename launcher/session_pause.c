@@ -275,6 +275,29 @@ int oracles_session_display_paces_now(void *opaque)
     return s->display_paces;
 }
 
+/* Window's Fullscreen and UltraWide chosen from the pause are two surfaces, 16:9 and 21:9, and a game cannot change
+ * its surface while it runs: when the pause ends on a choice that is not the surface the game plays on, the game is
+ * carried to it as it is when the screen asks for one (auto_display in session.c): its state as it stands written apart
+ * from the player's savestate, the session ended, and the home screen starts the game again at once on the surface
+ * chosen, loading that state before its first frame: the same frame of the same game.  A state that cannot be written
+ * now (a mod's conversation running): the choice holds from the next game, and the pause says so. */
+static void carry_to_chosen_surface(session *s)
+{
+    if (!s->view || !s->options || !s->options->command_line || s->playing || s->recording || s->state_restart) return;
+    const int ultrawide = s->settings->ultrawide && s->settings->window_scale == 0;
+    if (ultrawide == (s->options->ultrawide != 0)) return;
+    char message[256] = "";
+    if (!oracles_session_save_switch_state(s, message, sizeof message)) {
+        char notice[sizeof message + 96];
+        snprintf(notice, sizeof notice, "Window's picture changes at the next game: this one could not be carried over now. %s", message);
+        oracles_pause_notice(s->pause, notice);
+        return;
+    }
+    snprintf(s->state_notice, sizeof s->state_notice, "%s", ultrawide ? "UltraWide \xc2\xb7 21:9" : s->settings->window_scale ? "16:9 in a window" : "Fullscreen \xc2\xb7 16:9");
+    fprintf(stderr, "oracles: Window chosen from the pause: the game goes on on %s surface\n", ultrawide ? "UltraWide's 21:9" : "the view's own");
+    s->state_restart = 2;
+}
+
 oracles_host_pause_result oracles_session_pause(void *opaque)
 {
     session *s = opaque;
@@ -296,7 +319,7 @@ oracles_host_pause_result oracles_session_pause(void *opaque)
                                            pause_window_chosen, (int)oracles_core_kind(s->core), s->ghosts, device, pause_cheats(s),
                                            s->pause_cheats, pause_game_image, pause_game_inset, s->swim_setting >= 0, s->hotkeys_game >= 0, window_shown, window_w,
                                            window_h, windows_refused(s, window), s->text_speed_setting >= 0, pause_game_size,
-                                           oracles_home_menu_by_key((int)source), s->achievements ? oracles_session_achievements_idle : NULL
+                                           s->options ? s->options->ultrawide : 0, oracles_home_menu_by_key((int)source), s->achievements ? oracles_session_achievements_idle : NULL
 #ifdef ORACLES_RETROACHIEVEMENTS
                                            , achievements != NULL, oracles_session_achievements_suspended(s), achievements
 #else
@@ -304,7 +327,8 @@ oracles_host_pause_result oracles_session_pause(void *opaque)
 #endif
                                          };
     OraclesPauseResult result = oracles_pause_run(s->pause, window, renderer, frame, width, height, &services);
-    if (result == ORACLES_PAUSE_RESUME && s->state_restart) result = ORACLES_PAUSE_QUIT;   /* the game starts again for its savestate */
+    if (result == ORACLES_PAUSE_RESUME) carry_to_chosen_surface(s);
+    if (result == ORACLES_PAUSE_RESUME && s->state_restart) result = ORACLES_PAUSE_QUIT;   /* the game starts again for its savestate, or its surface */
     if (result == ORACLES_PAUSE_RESUME) oracles_sdl_backend_hold(&s->backend, 0);   /* a pause that ends the session is past the last present */
     if (result == ORACLES_PAUSE_WINDOW_CLOSED) oracles_sdl_backend_set_window_closed(&s->backend);
     return result == ORACLES_PAUSE_RESUME ? ORACLES_HOST_PAUSE_RESUME : ORACLES_HOST_PAUSE_QUIT;

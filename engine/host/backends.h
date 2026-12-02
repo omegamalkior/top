@@ -44,6 +44,9 @@ typedef struct oracles_sdl_options {
     /* Escape asks for the pause menu (ORACLES_HOST_EVENT_PAUSE) instead of ending the session: a game the home
      * screen started.  With --rom Escape still ends it. */
     int pause_menu;
+    /* The game is held (no frame, no sound) while its window is without the focus, and goes on when it has it again
+     * (ORACLES_HOST_EVENT_UNFOCUSED); 0: it runs behind the other windows. */
+    int pause_unfocused;
     int touch_controls;   /* the game's buttons on a touch screen: always on Android, where the tests ask elsewhere */
     int fill;             /* Scaling's Fill: in fullscreen the image fills the screen in its proportions; a window keeps whole scales */
     int screen_margin;    /* screen_margin=, an OraclesScreenMargin: the band of the screen the image and the touch controls keep to */
@@ -66,6 +69,7 @@ enum {
     ORACLES_COMMAND_SAVE_STATE = 2,
     ORACLES_COMMAND_LOAD_STATE = 3,
     ORACLES_COMMAND_TOGGLE_ENHANCED = 4,  /* F3: the wide world or the framed core, in the Enhanced profile */
+    ORACLES_COMMAND_SAVE_STATE_AND_CLOSE = 5,   /* F8: the savestate written as F5 writes it, then the game and the launcher closed */
     /* A hotkey slot's key or button went down or up: ORACLES_COMMAND_HOTKEY + slot * 8 + modifier * 2 + pressed,
      * the modifier being 0 (none), 1 (the bind-B key is held), 2 (the bind-A key) or 3 (none, from a controller's
      * button: the hotbar shows the keys of the device used last). */
@@ -233,6 +237,9 @@ void oracles_sdl_backend_hold(const oracles_host_backend *backend, int held);
 void oracles_sdl_backend_rebind(const oracles_host_backend *backend, const oracles_sdl_options *options);
 /* The window was closed during the pause: the session ends as if closed in play. */
 void oracles_sdl_backend_set_window_closed(const oracles_host_backend *backend);
+/* The session ends its run itself (the game goes on at once on another surface): a quit polled next, the window not
+ * counted as closed. */
+void oracles_sdl_backend_request_quit(const oracles_host_backend *backend);
 
 /* Times the audio device found its queue empty (a heard gap) and chunks
  * dropped because the host was ahead of the device, since start. */

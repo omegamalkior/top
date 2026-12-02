@@ -176,6 +176,8 @@ typedef struct oracles_settings {
     unsigned cheats[ORACLES_SETTINGS_GAMES];
     unsigned fan_cheats[ORACLES_HOME_FAN_GAMES];
     int launcher_width, launcher_height;                      /* launcher_window=WxH: the home screen's window as the player left it */
+    int ultrawide;                /* ultrawide=on|off, Display's UltraWide: with window_scale=full, the Enhanced view's 21:9 surface
+                                   * (oracles_enhanced_view_size_21_9); off by default */
     int window_scale;             /* window_scale=2|3|4|full, Display's window for the games the home screen starts: 2 to 4, 0 fullscreen (the default) */
     int scaling_fill;             /* scaling=sharp|fill, Display's Scaling: the game in fullscreen at its largest whole scale (sharp, the
                                    * default), or filling the screen in its proportions (fill); a window keeps its whole scales */
@@ -194,6 +196,16 @@ typedef struct oracles_settings {
      * 2, or off once they were turned on or after three.  Controls' Reset to defaults brings both back.  The 1.3 versions'
      * menu_toast= is read and dropped: the reminder shows again to those who saw its toast. */
     int menu_tip, hotkeys_tip;
+    int rewind;                   /* rewind=on|off: a game keeps its last minute, a state a frame, and the controller's left trigger
+                                   * goes back through it; on by default */
+    int graphics_patch;           /* graphics_patch=on|off: an original Oracle is played with the graphics patch found beside the
+                                   * launcher (zelda-seasons-newlink.bps, zelda-ages-newlink.bps), in memory (graphics_patch.h); on */
+    int load_state_at_launch;     /* load_state_at_launch=on|off: the game the launcher starts by itself (skip_launcher) loads its
+                                   * savestate at once, as F7; on by default */
+    int skip_launcher;            /* skip_launcher=on|off: the launcher opened starts its game at once (the one its home screen opens
+                                   * on) when that game's ROM is ready, the home screen coming when the game is left; on by default */
+    int pause_on_focus_loss;      /* pause_on_focus_loss=on|off: the game held, silent, while its window is not the one in
+                                   * use, and going on when it is again; on by default */
     int update_check;             /* update_check=on|off: when the home screen opens, one request to GitHub for the latest release
                                    * (update_check.h); on by default, off asks nothing */
     int quality_hint;             /* quality_hint=low|medium|high|max|custom: the quality a game that ran slowly was last suggested to leave,

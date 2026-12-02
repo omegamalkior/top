@@ -45,6 +45,22 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <io.h>
+
+/* The launcher is a windowed application: Windows opens no console for it.  Started from a terminal, what it says (a
+ * session's report, the usage) still goes there: the terminal's console is taken, for the streams that were sent
+ * nowhere else (2>report.txt keeps its file). */
+static void use_parent_console(void)
+{
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) return;   /* started from Explorer or a shortcut: nothing to write to */
+    if (_fileno(stderr) < 0 || _get_osfhandle(_fileno(stderr)) == -1) { if (freopen("CONOUT$", "w", stderr)) setvbuf(stderr, NULL, _IONBF, 0); }
+    if (_fileno(stdout) < 0 || _get_osfhandle(_fileno(stdout)) == -1) (void)freopen("CONOUT$", "w", stdout);
+}
+#endif
+
 #ifdef __ANDROID__
 #include <SDL3/SDL_system.h>
 #include <android/log.h>
@@ -349,6 +365,9 @@ int main(int argc, char **argv)
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     /* Back is the launcher's Escape (SDLK_AC_BACK), not the end of the activity. */
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+#endif
+#ifdef _WIN32
+    use_parent_console();
 #endif
     OraclesSessionOptions options;
     oracles_session_defaults(&options);

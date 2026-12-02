@@ -44,6 +44,8 @@ typedef struct OraclesSessionOptions {
     int enhanced, zoom_out, continuous_transitions;
     int view;                        /* the Enhanced view's level plus one (an OraclesEnhancedLevel; --view, Display's View); 0: far with zoom_out, else near */
     int screen_4_3;                  /* the view takes the 4:3 shape (oracles_session_view_4_3) */
+    int ultrawide;                   /* Display's UltraWide: the view's 21:9 surface (oracles_enhanced_view_size_21_9), for a game
+                                      * the home screen starts fullscreen */
     unsigned screen_w, screen_h;     /* the screen the far view fits to (oracles_session_far_screen); 0: far at its size */
     unsigned screen_margin_lines;    /* and the lines of it the screen margin keeps the game out of: far fits to the band left */
     int aspect;                      /* --aspect: an OraclesAspect plus one, for the run, never stored; 0: the settings' */
@@ -83,7 +85,8 @@ typedef struct OraclesSessionOptions {
     int enhanced_allowed;
     /* The game started again so: its savestate loaded before the first frame, and `state_notice` shown over the game;
      * refused after all, Display's choices put back as `state_previous` holds them. */
-    int load_state;
+    int load_state;                  /* 1: its savestate; 2: the state of the game carried to another surface */
+    int auto_load_state;             /* the launcher skipped: the game loads its savestate by itself at once, as F7 */
     const char *state_notice;
     const OraclesStateDisplay *state_previous;
 } OraclesSessionOptions;
@@ -101,9 +104,11 @@ typedef struct OraclesSessionResult {
     char language_note[256];         /* what the language's session says beside playing, such as a pack it could not write */
     /* The pause's Load state changed Display's settings to the savestate's (oracles_state_display_settings) and ended the
      * session: the game starts again with them and loads it, saying what changed. */
-    int state_restart;
+    int state_restart;               /* 1 so; 2: Window changed for the screen (auto_display.h), the game goes on at once on the
+                                      * new surface from the state the session wrote for it */
     char state_notice[192];
     OraclesStateDisplay state_previous;   /* the choices it changed, as they were */
+    int auto_load_done;              /* the savestate asked for at launch (auto_load_state) was loaded, or found missing */
     int state_unloaded;              /* a game started again for its savestate stopped before its first frame, which loads it */
 } OraclesSessionResult;
 

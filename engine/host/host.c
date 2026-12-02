@@ -231,6 +231,8 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
     uint64_t budget_ns = 0;
     unsigned buttons = 0;
     int started = 0, quit = 0;
+    unsigned turbo_phase = 0, rewind_phase = 0;   /* turbo's frame of five; the rewind's frame of two */
+    int rewinding = 0, turbo_skip = 0;   /* the speeds held (config->speeds): going back; turbo's frame in between */
     int result = ORACLES_HOST_BACKEND_FAILED;
     static int16_t audio_chunk[AUDIO_CHUNK_SAMPLES];
 
@@ -337,6 +339,22 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
                 guard.state = guard.wanted && guard.waits && can_unwait ? PRESENT_WATCHED : PRESENT_IDLE;
                 continue;
             }
+            if (event.type == ORACLES_HOST_EVENT_UNFOCUSED) {
+                if (!backend->wait_focus) continue;
+                const int stored = store_if_changed(config, &save);
+                if (stored < 0) { result = ORACLES_HOST_SAVE_FAILED; set_error(error, error_capacity, "save failed"); goto done; }
+                if (stored == 0) local.saves_written++;
+                backend->wait_focus(backend->opaque);
+                /* As after a pause: nothing is caught up, and the display's watch leaves the wait out of its window.  The
+                 * keys are the backend's to let go: it sends their releases as the system gives them. */
+                if (pacing) {
+                    p.deadline_ns = backend->monotonic_ns(backend->opaque);
+                    p.remainder = 0;
+                    if (p.deadline_ns == 0) { set_error(error, error_capacity, "backend clock failed"); goto done; }
+                }
+                if (watching && !watch_resume(backend, &watch)) { set_error(error, error_capacity, "backend clock failed"); goto done; }
+                continue;
+            }
             if (event.type == ORACLES_HOST_EVENT_COMMAND) {
                 if (config->on_command) config->on_command(config->on_command_opaque, event.command);
                 continue;
@@ -357,6 +375,23 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
             if (deviation < -AUDIO_RATE_MAX_DEVIATION) deviation = -AUDIO_RATE_MAX_DEVIATION;
             oracles_core_set_sample_rate(config->core, (unsigned)((double)config->sample_rate_hz * (1.0 - deviation)));
         }
+        /* The speed held: rewind puts the game a state back before the frame, which is then shown without its sound;
+         * turbo plays one frame in two unseen, unheard and unwaited. */
+        const int speed = config->speeds && backend->speed ? backend->speed(backend->opaque) : 0;
+        int unheard = 0, unseen = 0;
+        /* The rewind goes back three states in two frames (one and a half times the game's speed), and is heard: each
+         * frame's sound backwards, without the fade in a load starts.  Turbo shows two frames in five (two and a half
+         * times the speed), the three between unseen, unheard and unwaited. */
+        int backwards = 0;
+        if (speed < 0 && config->on_rewind && config->on_rewind(config->rewind_opaque, 1)) {
+            rewinding = 1;
+            if (rewind_phase++ & 1u) config->on_rewind(config->rewind_opaque, 1);
+            oracles_core_audio_unfaded(config->core);
+            backwards = 1;
+        }
+        else if (rewinding) { rewinding = 0; rewind_phase = 0; config->on_rewind(config->rewind_opaque, 0); }
+        if (speed > 0 && !rewinding) { turbo_skip = !(turbo_phase == 0u || turbo_phase == 2u); turbo_phase = (turbo_phase + 1u) % 5u; if (turbo_skip) unheard = unseen = 1; }
+        else { turbo_skip = 0; turbo_phase = 0; }
         const uint64_t frame_started_ns = (pacing || watching || (config->measure_frames && backend->monotonic_ns)) ? backend->monotonic_ns(backend->opaque) : 0;
         if (config->on_frame_begin) config->on_frame_begin(config->frame_opaque, local.frames_presented);
         unsigned keys = buttons;
@@ -377,6 +412,13 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
                 const size_t count = oracles_core_take_audio(config->core, audio_chunk, AUDIO_CHUNK_SAMPLES);
                 if (count == 0) break;
                 const oracles_host_audio_chunk chunk = { audio_chunk, count, config->sample_rate_hz };
+                if (unheard) continue;   /* taken from the core, and let go */
+                if (backwards)   /* the rewind's: the frame's sound from its end to its start */
+                    for (size_t a = 0, b = count / 2u; a + 1u < b; a++, b--) {
+                        const int16_t l = audio_chunk[a * 2u], r = audio_chunk[a * 2u + 1u];
+                        audio_chunk[a * 2u] = audio_chunk[(b - 1u) * 2u]; audio_chunk[a * 2u + 1u] = audio_chunk[(b - 1u) * 2u + 1u];
+                        audio_chunk[(b - 1u) * 2u] = l; audio_chunk[(b - 1u) * 2u + 1u] = r;
+                    }
                 if (!backend->queue_audio(backend->opaque, &chunk)) {
                     set_error(error, error_capacity, "backend audio queue failed");
                     goto done;
@@ -408,7 +450,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
         frame.box_reserve_w = reserve <= frame_width ? reserve : 0;
         frame.box_size = box_size;
         const uint64_t source_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
-        if (!backend->present_frame(backend->opaque, &frame)) {
+        if (!unseen && !backend->present_frame(backend->opaque, &frame)) {
             set_error(error, error_capacity, "backend frame presentation failed");
             goto done;
         }
@@ -445,6 +487,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
             if (stored == 0) local.saves_written++;
         }
         if (config->quit_after_frames && local.frames_presented >= config->quit_after_frames) quit = 1;
+        if (unseen) continue;   /* turbo's frame in between: the next one is shown and waited for */
         if (watching) {
             const int watched = watch_display(backend, &watch, frame_started_ns, local.frames_presented);
             if (!watched) { set_error(error, error_capacity, "backend pacing failed"); goto done; }
