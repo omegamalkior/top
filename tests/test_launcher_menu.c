@@ -129,7 +129,10 @@ static void menu_inputs(SDL_Window *window, SDL_Renderer *renderer)
         CHECK(one_pause(press(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK)));
         CHECK(oracles_sdl_backend_menu_source(&backend) == ORACLES_SDL_MENU_FROM_PAD);
         CHECK(one_pause(press(&backend, pad, SDL_GAMEPAD_BUTTON_GUIDE)));
-        CHECK(nothing(press(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK)));
+        {   /* R3 alone is F3's (the Enhanced view toggled, as it is released), never the pause nor the game's */
+            const menu_events r3 = press(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+            CHECK(r3.commands == 1 && !r3.pauses && !r3.quits && !r3.pressed);
+        }
         CHECK(nothing(pull(&backend, pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 100)));
         CHECK(nothing(pull(&backend, pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0)));
         CHECK(press(&backend, pad, SDL_GAMEPAD_BUTTON_SOUTH).pressed == ORACLES_KEY_A);
