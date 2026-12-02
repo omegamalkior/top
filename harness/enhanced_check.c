@@ -275,7 +275,7 @@ static void measure_floating(OraclesEnhancedCheck *c, const uint32_t *surface, O
     if (c->band_top || !surface) return;
     if (mode == ORACLES_ENHANCED_WORLD) c->floating_band_frames++;
     uint32_t rects[ORACLES_ENHANCED_FLOATING_PANELS][4];
-    int32_t sources[ORACLES_ENHANCED_FLOATING_PANELS][6];
+    int32_t sources[ORACLES_ENHANCED_FLOATING_PANELS][7];
     const unsigned count = oracles_enhanced_view_floating_panels(c->view, rects);
     oracles_enhanced_view_floating_sources(c->view, sources);
     /* At half the game's scale, each panel where the presenter draws it on the screen the view is laid out for, in the
@@ -332,9 +332,10 @@ static void measure_floating(OraclesEnhancedCheck *c, const uint32_t *surface, O
     unsigned wrong = 0;
     for (unsigned i = 0; i < count; i++) {
         const int32_t *s = sources[i];
-        for (int32_t y = 0; y < s[3]; y++)
-            for (int32_t x = 0; x < s[2]; x++) {
-                const uint32_t pixel = core[(unsigned)(s[1] + y) * ORACLES_ENHANCED_CORE_WIDTH + (unsigned)(s[0] + x)];
+        const int32_t n = s[6] > 1 ? s[6] : 1;   /* the hearts drawn bigger: each of the core's pixels a square of n */
+        for (int32_t y = 0; y < s[3] * n; y++)
+            for (int32_t x = 0; x < s[2] * n; x++) {
+                const uint32_t pixel = core[(unsigned)(s[1] + y / n) * ORACLES_ENHANCED_CORE_WIDTH + (unsigned)(s[0] + x / n)];
                 const int32_t sx = s[4] + x, sy = s[5] + y;
                 if (pixel == background || sx < 0 || sy < 0 || sx >= (int32_t)width || sy >= (int32_t)height) continue;
                 /* The area blurb over the panel: its pixel, measured apart (measure_floating_blurb). */

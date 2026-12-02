@@ -310,8 +310,8 @@ unsigned oracles_enhanced_view_band_states_dropped(const OraclesEnhancedView *vi
 #define ORACLES_ENHANCED_FLOATING_PANELS 8u
 unsigned oracles_enhanced_view_floating_panels(const OraclesEnhancedView *view, uint32_t rects[ORACLES_ENHANCED_FLOATING_PANELS][4]);
 /* The same panels' blocks of the bar, the core's image's x, y, width and height and the surface's place they stand at
- * whole; width 0 for a hotkey's tile, or a panel fading. */
-unsigned oracles_enhanced_view_floating_sources(const OraclesEnhancedView *view, int32_t sources[ORACLES_ENHANCED_FLOATING_PANELS][6]);
+ * whole, and the scale it is drawn at; width 0 for a hotkey's tile, or a panel fading. */
+unsigned oracles_enhanced_view_floating_sources(const OraclesEnhancedView *view, int32_t sources[ORACLES_ENHANCED_FLOATING_PANELS][7]);
 /* With the sub-pixel camera, the panels of the last world frame apart from the surface, which has the world alone under
  * them: a layer of the surface's size and pitch, premultiplied 0xAARRGGBB, transparent but within the `count` rects of
  * the panels drawn (x, y, w, h, apart from each other), which the presenter lays over the band unmoved; NULL without one,

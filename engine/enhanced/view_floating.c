@@ -240,7 +240,7 @@ unsigned oracles_enhanced_view_floating_panels(const OraclesEnhancedView *v, uin
     return v->floating_count;
 }
 
-unsigned oracles_enhanced_view_floating_sources(const OraclesEnhancedView *v, int32_t sources[ORACLES_ENHANCED_FLOATING_PANELS][6])
+unsigned oracles_enhanced_view_floating_sources(const OraclesEnhancedView *v, int32_t sources[ORACLES_ENHANCED_FLOATING_PANELS][7])
 {
     if (v->floating_count) memcpy(sources, v->floating_sources, v->floating_count * sizeof *sources);
     return v->floating_count;
@@ -483,7 +483,8 @@ static void draw_panels(OraclesEnhancedView *v, const struct ev_floating_frame *
         v->floating_rects[v->floating_count][0] = (uint32_t)p->x; v->floating_rects[v->floating_count][1] = (uint32_t)p->y;
         v->floating_rects[v->floating_count][2] = (uint32_t)p->w; v->floating_rects[v->floating_count][3] = (uint32_t)p->h;
         int32_t *source = v->floating_sources[v->floating_count];
-        memset(source, 0, 6u * sizeof *source);
+        memset(source, 0, 7u * sizeof *source);
+        source[6] = 1;
         v->floating_shown[v->floating_count] = shown;
         v->floating_count++;
         if (!shown) continue;
@@ -492,7 +493,7 @@ static void draw_panels(OraclesEnhancedView *v, const struct ev_floating_frame *
         const int32_t cx = p->x + (int32_t)l->pad, cy = p->y + (int32_t)l->pad;
         switch (p->kind) {
         case ORACLES_FLOATING_HEARTS:
-            source[0] = (int32_t)f->hearts_x; source[2] = (int32_t)(8u * l->hearts_cols); source[3] = (int32_t)(8u * l->hearts_rows);
+            source[0] = (int32_t)f->hearts_x; source[2] = (int32_t)(8u * l->hearts_cols); source[3] = (int32_t)(8u * l->hearts_rows); source[6] = (int32_t)l->hearts_scale;
             for (unsigned k = 0; k < l->hearts_cols * l->hearts_rows; k++) {
                 const unsigned col = k % l->hearts_cols, row = k / l->hearts_cols;
                 bar_block_at(v, &f->bar, f->background, oracles_core_pixels(v->core), f->hearts_x + col * 8u, row * 8u, 8u, 8u, cx + (int32_t)(col * 8u * l->hearts_scale), cy + (int32_t)(row * 8u * l->hearts_scale), shown, l->hearts_scale);

@@ -682,7 +682,7 @@ struct OraclesEnhancedView {
      * those with panels, with the whole bar in one, with the pad's tiles, with a panel faded for a text. */
     uint32_t floating_rects[ORACLES_ENHANCED_FLOATING_PANELS][4];
     unsigned floating_shown[ORACLES_ENHANCED_FLOATING_PANELS];       /* each panel's share drawn, of 256 */
-    int32_t floating_sources[ORACLES_ENHANCED_FLOATING_PANELS][6];   /* the bar's block each shows whole, x, y, w, h, and where (w 0: none) */
+    int32_t floating_sources[ORACLES_ENHANCED_FLOATING_PANELS][7];   /* the bar's block each shows whole, x, y, w, h, where, and its scale (w 0: none) */
     unsigned floating_count;
     uint8_t floating_fade[10];
     int32_t floating_avoid[4][4];
