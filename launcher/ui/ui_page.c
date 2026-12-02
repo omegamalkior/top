@@ -617,7 +617,7 @@ void oracles_ui_display_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, Ora
         text(draw, st->row_note, &l.vsync_note, t.vsync_note, oracles_ui_rgba(NOTE_ITALIC, vsync_applied));
         wrapped(draw, st->row_text, &l.explanations[4], oracles_ui_rgba(NOTE, workers_applied));
         text(draw, st->row_note, &l.workers_note, t.workers_note, oracles_ui_rgba(NOTE_ITALIC, workers_applied));
-        for (int c = 0; c < 2; c++)
+        for (int c = 0; c < 3; c++)
             option(draw, st, lk, &l.core[c], 0, oracles_display_core_choices[c], NULL, c == nav->display.core, row == ORACLES_DISPLAY_CORE, accent,
                    CHOICE_OFF, core_applied);
         for (int c = 0; c < 2; c++)
@@ -760,7 +760,7 @@ int oracles_ui_display_hit(const OraclesHomeNav *nav, float x, float y, int *opt
         return -1;
     }
     if (t.advanced) {
-        for (int c = 0; c < 2; c++) if (inside(&l.core[c].box, x, y)) { *option = c; return ORACLES_DISPLAY_CORE; }
+        for (int c = 0; c < 3; c++) if (inside(&l.core[c].box, x, y)) { *option = c; return ORACLES_DISPLAY_CORE; }
         for (int c = 0; c < 2; c++) if (inside(&l.transitions[c].box, x, y)) { *option = c; return ORACLES_DISPLAY_TRANSITIONS; }
         for (int c = 0; c < 3; c++) if (inside(&l.vsync[c].box, x, y)) { *option = c; return ORACLES_DISPLAY_VSYNC; }
         for (int c = 0; c < 3; c++) if (inside(&l.workers[c].box, x, y)) { *option = c; return ORACLES_DISPLAY_WORKERS; }

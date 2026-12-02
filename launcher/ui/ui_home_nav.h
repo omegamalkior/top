@@ -319,7 +319,7 @@ typedef struct OraclesHomeDisplay {
     int window_chosen;          /* from the pause: Window was changed since the last store, which alone then stores it */
     int colour;                 /* colour correction */
     int vsync;                  /* 0 auto, 1 on, 2 off */
-    int core;                   /* 0 Accurate (SameBoy), 1 Fast (mGBA); in a game, the running game's, which does not change */
+    int core;                   /* 0 Accurate (SameBoy), 1 Fast (mGBA), 2 Gambatte; in a game, the running game's, which does not change */
     int workers;                /* the neighbour workers, the settings' ghosts=: 0 auto, 1, 2; in a game, the running game's */
     int scaling;                /* 0 Sharp, 1 Fill, the settings' scaling=; from a game too, where it applies at once */
     int camera;                 /* Camera: 0 Pixel, 1 Smooth, the settings' subpixel_camera=, -1 while it is absent (the platform's

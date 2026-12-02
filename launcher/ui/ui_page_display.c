@@ -31,8 +31,8 @@ const char *const oracles_display_hud_short[ORACLES_DISPLAY_HUDS] = { "Original"
 const char *const oracles_display_panels_choices[2] = { "Bar color", "Neutral" };
 const char *const oracles_display_margin_choices[ORACLES_DISPLAY_MARGINS] = { "Off", "Auto", "Small", "Large" };
 const char *const oracles_display_vsync_choices[3] = { "Auto", "On", "Off" };
-const char *const oracles_display_core_choices[2] = { "Accurate (SameBoy)", "Fast (mGBA)" };
-const char *const oracles_display_core_names[2] = { "Accurate", "Fast" };
+const char *const oracles_display_core_choices[3] = { "SameBoy", "mGBA", "Gambatte" };
+const char *const oracles_display_core_names[3] = { "Accurate", "Fast", "Gambatte" };
 const char *const oracles_display_scaling_choices[2] = { "Sharp", "Fill" };
 const char *const oracles_display_camera_choices[2] = { "Pixel", "Smooth" };
 const char *const oracles_display_quality_names[ORACLES_DISPLAY_QUALITIES + 1] = { "Low", "Medium", "High", "Max", "Custom" };
@@ -144,7 +144,7 @@ void oracles_display_quality_sets(int quality, char *out, size_t capacity)
 
 void oracles_display_quality_text(const OraclesHomeNav *nav, int short_form, char *out, size_t capacity)
 {
-    const int view = nav->display.view >= 0 && nav->display.view < 3 ? nav->display.view : 2, core = nav->display.core ? 1 : 0;
+    const int view = nav->display.view >= 0 && nav->display.view < 3 ? nav->display.view : 2, core = nav->display.core >= 0 && nav->display.core < 3 ? nav->display.core : 0;
     const int workers = nav->display.workers;
     char on[16];
     if (workers) snprintf(on, sizeof on, "at %d", workers);
@@ -628,7 +628,7 @@ const char *oracles_display_explanation(unsigned row)
 #else
         case ORACLES_DISPLAY_VSYNC: return "Auto: on at 60 Hz, and at 100 Hz or more.";
 #endif
-        case ORACLES_DISPLAY_CORE: return "Accurate: the reference. Fast: lighter, for small devices.";
+        case ORACLES_DISPLAY_CORE: return "SameBoy: accurate, the reference. mGBA: fast, lighter. Gambatte: accurate and light.";
         case ORACLES_DISPLAY_WORKERS:
             return "Rooms around you are prepared by background workers. Two fill the view faster after a warp or a load, using one more processor core.";
         case ORACLES_DISPLAY_SCALING: return "Sharp: whole steps, every pixel exact. Fill: the whole screen, pixels slightly softer.";
@@ -663,7 +663,7 @@ const char *oracles_display_hud_explanation(const OraclesHomeNav *nav, int four_
  * links, have no value, nor Quality, which the view, the core and the workers make (quality_set). */
 static OraclesHomeCommand display_set(OraclesHomeNav *nav, unsigned row, int value)
 {
-    static const int counts[ORACLES_DISPLAY_ROWS] = { ORACLES_PROFILES, 0, ORACLES_DISPLAY_WINDOWS, 3, ORACLES_DISPLAY_HUDS, 0, 2, 0, 2, 2, 3, 3, 2, 2, ORACLES_DISPLAY_MARGINS,
+    static const int counts[ORACLES_DISPLAY_ROWS] = { ORACLES_PROFILES, 0, ORACLES_DISPLAY_WINDOWS, 3, ORACLES_DISPLAY_HUDS, 0, 2, 0, 3, 2, 3, 3, 2, 2, ORACLES_DISPLAY_MARGINS,
                                                       2, 2, ORACLES_DISPLAY_TEXT_SIZES, 2, 0, 2, 2, 3, ORACLES_DISPLAY_FILTERS, 2 };
     int profile = (int)nav->display.profile;
     int *fields[ORACLES_DISPLAY_ROWS] = { &profile, NULL, &nav->display.window, &nav->display.view, &nav->display.hud, NULL,

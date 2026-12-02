@@ -85,7 +85,11 @@ static void field_word(int field, int value, char *out, size_t capacity)
 {
     switch (field) {
         case PROFILE: snprintf(out, capacity, "%s", oracles_profile_names[value]); break;
-        case CORE: snprintf(out, capacity, "%s", oracles_display_core_choices[value]); break;
+        case CORE: {
+            static const char *const cores[3] = { "Accurate (SameBoy)", "Fast (mGBA)", "Gambatte" };   /* as the notices name them */
+            snprintf(out, capacity, "%s", cores[value >= 0 && value < 3 ? value : 0]);
+            break;
+        }
         case TRANSITIONS: snprintf(out, capacity, "Continuous transitions %s", value ? "On" : "Off"); break;
         case TEXT: snprintf(out, capacity, "%s text", oracles_display_text_choices[value]); break;
         case BOX: snprintf(out, capacity, "%s text box", oracles_display_text_box_choices[value]); break;

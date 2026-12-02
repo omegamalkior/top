@@ -395,8 +395,8 @@ const char *oracles_display_hud_explanation(const OraclesHomeNav *nav, int four_
 #define ORACLES_DISPLAY_MARGINS 4
 extern const char *const oracles_display_margin_choices[ORACLES_DISPLAY_MARGINS];
 extern const char *const oracles_display_vsync_choices[3];
-extern const char *const oracles_display_core_choices[2];   /* "Accurate (SameBoy)", "Fast (mGBA)": an OraclesCoreKind */
-extern const char *const oracles_display_core_names[2];     /* "Accurate", "Fast" */
+extern const char *const oracles_display_core_choices[3];   /* "Accurate (SameBoy)", "Fast (mGBA)", "Gambatte": an OraclesCoreKind */
+extern const char *const oracles_display_core_names[3];     /* "Accurate", "Fast", "Gambatte" */
 /* The workers' choices: "Auto · 2" (the count Auto takes), "1", "2". */
 void oracles_display_workers_choice(const OraclesHomeNav *nav, int choice, char *out, size_t capacity);
 /* Display's section name: "Display", or "Display › Advanced", "Display › Picture" or "Display › Text" while those rows

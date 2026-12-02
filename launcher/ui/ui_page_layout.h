@@ -310,7 +310,7 @@ typedef struct OraclesUiDisplayLayout {
     OraclesUiWrapped view_explanation;
     OraclesUiOptionLayout transitions[2];
     OraclesUiWrapped explanations[9];
-    OraclesUiOptionLayout colour[2], vsync[3], core[2], workers[3], scaling[2];   /* each scaling with its size */
+    OraclesUiOptionLayout colour[2], vsync[3], core[3], workers[3], scaling[2];   /* each scaling with its size */
     OraclesUiOptionLayout hud[ORACLES_DISPLAY_HUDS];   /* 16:9 by their short names, 4:3 by their own */
     /* Panels: its two choices; in 16:9 its label before them on a line under HUD's choices, `panels_line` its highlight
      * (rows[ORACLES_DISPLAY_PANELS] the same box); in 4:3 a row of its own. */
