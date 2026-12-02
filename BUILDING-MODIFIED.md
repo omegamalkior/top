@@ -211,3 +211,17 @@ maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, 
 - `Gambatte-COPYING.txt` and `Gambatte-NOTICE.txt` go beside the executable (`launcher/CMakeLists.txt`).  Gambatte is
   GPL-2.0: a build with it, as distributed, is under the GPL version 2 as a whole; the rest of the source stays MIT.
 - Tests: `OraclesCoreOptions` gained its `gambatte` member, which the tests' initializers name.
+
+## Known differences and checks out of date
+
+- Gambatte, `render.verdict` on some faithful routes: on about 0.3% of frames (Link walking in under the status bar in
+  the intro, for one) the launcher's own picture of the frame, which the check compares with the core's, places the
+  sprites a few pixels from where Gambatte drew them: the objects it reads are of a slightly different moment than
+  the frame Gambatte drew.  SameBoy passes the same frames.  Gambatte's own picture is right; the Enhanced view may
+  show a sprite a few pixels off for such a frame.  Not fixed: it lies in when the core's frame events fall.
+- `enhanced.floating_blurb_frames`: the floating panels' new places (the rupees bottom left, the hotkeys top right)
+  change how many frames the era's blurb stands in a panel's place, so those exact counts in `routes/*/checks.tsv`
+  no longer hold, nor the run hashes pinned with them.  The blurb is never hidden (`floating_blurb_hidden=0` on every
+  row).  Pinning the new counts needs every affected route run again on SameBoy and mGBA.
+- `oracles-launcher-sdl-backend` counts the gamepads open; with a real controller plugged in it counts that one too
+  and fails.  It passes with the system's controller drivers turned off (`SDL_JOYSTICK_XINPUT=0` and the like).
