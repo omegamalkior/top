@@ -209,11 +209,13 @@ static void frame_begin(void *opaque, uint32_t frame)
 {
     session *s = opaque;
     if (s->view) {   /* the touch controls shown with the last frame: the bar floating keeps its panels clear of them */
+        /* Without a window the backend is the null one, not SDL's: no touch controls, no screen to scale for. */
+        const int sdl = !s->options->no_window;
         int32_t covered[4][4];
-        const unsigned count = oracles_sdl_backend_touch_covered(&s->backend, covered);
+        const unsigned count = sdl ? oracles_sdl_backend_touch_covered(&s->backend, covered) : 0u;
         oracles_enhanced_view_set_floating_avoid(s->view, (const int32_t (*)[4])covered, count);
         /* The near view's panels at half the game's scale where the screen shows it twice or more, laid out for it. */
-        oracles_enhanced_view_set_floating_screen(s->view, oracles_sdl_backend_picture_scale(&s->backend));
+        oracles_enhanced_view_set_floating_screen(s->view, sdl ? oracles_sdl_backend_picture_scale(&s->backend) : 0.0f);
     }
     /* The game started again for its savestate: loaded before the first frame, what changed said over the game; refused
      * after all, Display's choices put back as they were. */
