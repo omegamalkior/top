@@ -179,3 +179,35 @@ While B or A holds an item button's item for a moment, its floating tile shows t
 again (`oracles_item_hotkeys_lent`, `lent_own` in `OraclesEnhancedHotbar`).
 A floating tile draws no line under its item for a request waiting: the item buttons act within a frame, and the line
 only flickered.
+
+## A third core: Gambatte
+
+Display's Core has a third choice, Gambatte: libgambatte from gambatte-core
+(https://github.com/pokemon-speedrunning/gambatte-core, commit 5a41a68), the fork the Pokémon speedrunning community
+maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, `--core gambatte` on the command line.
+
+- `third_party/gambatte`: the library, with its changes for the launcher (`VERSION.md`; `gambatte.patch` is their
+  exact difference from that commit): hooks at every read, write and executed opcode, frames ended as SameBoy ends
+  them, its memory areas and a savestate for the launcher.  `third_party/CMakeLists.txt` builds it (C++11);
+  `config/gambatte.json` records the commit.
+- `engine/core/core_gambatte.cpp`: the core (`ORACLES_CORE_GAMBATTE` in `engine/core/core.h`, dispatched by
+  `core.c`); routes record it (`engine/session/route.c`), and its savestates load only on it
+  (`engine/session/state_refusal.c`, `launcher/session_state.c`).  The harness takes `--core gambatte` and `--gba`;
+  `tools/check_routes.py` knows the core.
+- RetroArch's Gambatte options that mean something here, in settings.txt (`launcher/settings.c`, applied in
+  `launcher/session.c`):
+  - `gambatte_colour=launcher|accurate|fast`: with colour correction on, the launcher's own correction, RetroArch's
+    "GBC" accurate one (Pokefan531's) or its fast one;
+  - `gambatte_frontlight=central|above|below`, for accurate;
+  - `gambatte_dark_filter=0..50`;
+  - `gambatte_opposing=off|on`: RetroArch's "Allow Opposing Directions";
+  - `gambatte_hardware=gbc|gba`: a Game Boy Advance, as RetroArch's GBA emulation (routes record it);
+  - `gambatte_blend=off|mix|ghosting|ghosting_fast`: RetroArch's Interframe Blending.
+  The others do not apply: the palettes and colorization of the original Game Boy (the Oracles are GBC games), the
+  link cable, rumble, turbo buttons (the launcher has its own turbo), the audio resampler (the launcher has its
+  own), Super Game Boy, and the boot loader (always the free CGB boot ROM the other cores use).
+- The launcher: `launcher/ui/ui_page_display.c`, `ui_page_display_layout.c`, `ui_page.c`, `ui_page_layout.h`,
+  `ui_page_nav.h`, `ui_home_nav.h`, `ui_page_cheats.c` (the credits), `launcher/main.c`.
+- `Gambatte-COPYING.txt` and `Gambatte-NOTICE.txt` go beside the executable (`launcher/CMakeLists.txt`).  Gambatte is
+  GPL-2.0: a build with it, as distributed, is under the GPL version 2 as a whole; the rest of the source stays MIT.
+- Tests: `OraclesCoreOptions` gained its `gambatte` member, which the tests' initializers name.
