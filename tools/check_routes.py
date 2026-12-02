@@ -188,7 +188,7 @@ MODE_FLAGS["enhanced-zoom"] = lambda w: MODE_FLAGS["enhanced"](w) + ["--zoom-out
 MODE_FLAGS["enhanced-zoom-threaded"] = lambda w: MODE_FLAGS["enhanced-threaded"](w) + ["--zoom-out"]
 SESSION_CORE = "joypad-bouncing-off"   # the header's `core` line of a route recorded since the core's joypad bouncing was cut
 HASHED_MODES = ("enhanced", "enhanced-zoom")   # the threaded ghost is not reproducible frame for frame
-CORES = ("sameboy", "mgba")
+CORES = ("sameboy", "mgba", "gambatte")
 
 
 def core_hashes(run_hash: str, row_core: str) -> dict:

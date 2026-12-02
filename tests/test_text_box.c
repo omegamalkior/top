@@ -644,7 +644,7 @@ static void test_program(OraclesCoreKind kind, OraclesGame game, int compact)
     const size_t size = 1024u * 1024u;
     uint8_t *rom = synthetic_rom(t, game, size);
     if (!rom) { failures++; return; }
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     free(rom);
     CHECK(core != NULL);
@@ -734,7 +734,7 @@ static void test_program_wide(OraclesCoreKind kind, OraclesGame game, int fixed)
     const size_t size = 1024u * 1024u;
     uint8_t *rom = synthetic_rom(t, game, size);
     if (!rom) { failures++; return; }
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     free(rom);
     CHECK(core != NULL);
@@ -886,7 +886,7 @@ static void test_fan_game(OraclesCoreKind kind)
     for (unsigned r = 0; r < 3u; r++) {
         uint8_t *rom = synthetic_rom(&oracles_guest_tables_ages, ORACLES_GAME_AGES, size);
         if (!rom) { failures++; return; }
-        const OraclesCoreOptions options = { 0, 0, kind, 0 };
+        const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
         OraclesCore *core = oracles_core_create(rom, size, &options);
         free(rom);
         CHECK(core != NULL);

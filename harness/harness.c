@@ -666,8 +666,9 @@ static int open_the_run(run *r, harness_options *o, uint8_t **rom_out, size_t *r
     }
     if (r->language && oracles_language_session_compose(r->language, &rom, &rom_size, error, sizeof error) != 0) { fprintf(stderr, "harness: %s\n", error); free(rom); return 1; }
     /* The core: --core's, else the one the route was recorded on. */
-    const OraclesCoreKind kind = o->core_given ? (OraclesCoreKind)o->core_kind : oracles_route_core_mgba(&r->route.header) ? ORACLES_CORE_MGBA : ORACLES_CORE_SAMEBOY;
-    const OraclesCoreOptions options = { o->sample_rate_hz, o->colour_correction, kind, 0 };   /* no audio unless asked: --sample-rate proves the state does not depend on it */
+    const OraclesCoreKind kind = o->core_given ? (OraclesCoreKind)o->core_kind : (OraclesCoreKind)oracles_route_core_kind(&r->route.header);
+    OraclesCoreOptions options = { o->sample_rate_hz, o->colour_correction, kind, 0, { 0 } };
+    options.gambatte.gba = o->gba || oracles_route_core_gba(&r->route.header);   /* no audio unless asked: --sample-rate proves the state does not depend on it */
     r->core = oracles_core_create(rom, rom_size, &options);
     r->profile = oracles_compat_find(&info);
     r->game = info.game;
@@ -885,6 +886,9 @@ static int arm_the_run(run *r, harness_options *o, uint8_t **rom_ref, size_t rom
         OraclesRouteHeader header = r->route.header;
         if (oracles_core_kind(r->core) == ORACLES_CORE_MGBA)
             snprintf(header.core, sizeof header.core, "%s,%s", ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF, ORACLES_ROUTE_CORE_MGBA);
+        else if (oracles_core_kind(r->core) == ORACLES_CORE_GAMBATTE)
+            snprintf(header.core, sizeof header.core, "%s,%s%s", ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF, ORACLES_ROUTE_CORE_GAMBATTE,
+                     o->gba || oracles_route_core_gba(&r->route.header) ? "," ORACLES_ROUTE_CORE_GBA : "");
         else
             snprintf(header.core, sizeof header.core, "%s", oracles_route_joypad_bouncing(&r->route.header) ? "" : ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF);
         r->hotkeys_live = oracles_hotkeys_live_start(r->guest, &o->hotkeys_live, &header, r->scene_walks_taken);

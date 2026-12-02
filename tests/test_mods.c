@@ -146,7 +146,7 @@ static void two_games_refused(void)
     image[0x143] = 0xc0; image[0x147] = 0x1b; image[0x148] = 0x08; image[0x149] = 0x03;
     image[0x100] = 0x00; image[0x101] = 0xc3; image[0x102] = 0x50; image[0x103] = 0x01;
     image[0x150] = 0x18; image[0x151] = 0xfe;   /* jr -2 */
-    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0 };
+    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, size, &options);
     free(image);
     CHECK(core != NULL);

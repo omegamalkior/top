@@ -10,13 +10,15 @@ OraclesCore *oracles_core_create(const uint8_t *rom, size_t rom_size, const Orac
 {
     if (!rom || rom_size < 0x8000u) return NULL;
     const OraclesCoreKind kind = options ? options->kind : ORACLES_CORE_SAMEBOY;
-    if (kind != ORACLES_CORE_SAMEBOY && kind != ORACLES_CORE_MGBA) return NULL;
+    if (kind != ORACLES_CORE_SAMEBOY && kind != ORACLES_CORE_MGBA && kind != ORACLES_CORE_GAMBATTE) return NULL;
     OraclesCore *core = calloc(1, sizeof *core);
     if (!core) return NULL;
     core->kind = kind;
-    core->ops = kind == ORACLES_CORE_MGBA ? &oracles_core_mgba_ops : &oracles_core_sameboy_ops;
+    core->ops = kind == ORACLES_CORE_MGBA ? &oracles_core_mgba_ops
+              : kind == ORACLES_CORE_GAMBATTE ? &oracles_core_gambatte_ops : &oracles_core_sameboy_ops;
     const int failed = kind == ORACLES_CORE_MGBA ? oracles_core_mgba_init(core, rom, rom_size, options)
-                                                 : oracles_core_sameboy_init(core, rom, rom_size, options);
+                     : kind == ORACLES_CORE_GAMBATTE ? oracles_core_gambatte_init(core, rom, rom_size, options)
+                     : oracles_core_sameboy_init(core, rom, rom_size, options);
     if (failed) { free(core); return NULL; }
     return core;
 }
@@ -44,6 +46,11 @@ void oracles_core_set_colour_correction(OraclesCore *core, int enabled)
 }
 
 int oracles_core_colour_correction(const OraclesCore *core) { return core->colour_correction; }
+
+void oracles_core_set_gambatte_options(OraclesCore *core, const OraclesGambatteOptions *options)
+{
+    if (core->kind == ORACLES_CORE_GAMBATTE && options) oracles_core_gambatte_set_options(core, options);
+}
 
 uint32_t oracles_core_convert_rgb555(const OraclesCore *core, uint16_t colour)
 {
@@ -156,7 +163,8 @@ const char *oracles_core_version(const OraclesCore *core) { return core->ops->ve
 
 const char *oracles_core_kind_version(OraclesCoreKind kind)
 {
-    return (kind == ORACLES_CORE_MGBA ? &oracles_core_mgba_ops : &oracles_core_sameboy_ops)->version;
+    return (kind == ORACLES_CORE_MGBA ? &oracles_core_mgba_ops
+            : kind == ORACLES_CORE_GAMBATTE ? &oracles_core_gambatte_ops : &oracles_core_sameboy_ops)->version;
 }
 
 uint8_t *oracles_core_memory(OraclesCore *core, OraclesCoreRegion region, size_t *size, uint16_t *bank)

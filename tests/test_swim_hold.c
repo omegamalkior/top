@@ -158,7 +158,7 @@ static void test_transaction(OraclesCoreKind kind, OraclesGame game)
     if (suit) emit_routine(rom, t, t->link_update_velocity_mermaid, ORACLES_GAME_DIRECTIONS, 0xc000);
     emit_routine(rom, t, t->link_update_flippers_state0, ORACLES_GAME_BUTTON_A, 0xc001);
 
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     free(rom);
     CHECK(core != NULL);

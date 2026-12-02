@@ -191,7 +191,7 @@ static void test_transaction(OraclesCoreKind kind, OraclesGame game)
     const size_t size = 1024u * 1024u;
     uint8_t *rom = synthetic_rom(t, game, size);
     if (!rom) { failures++; return; }
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     free(rom);
     CHECK(core != NULL);
@@ -259,7 +259,7 @@ static void test_refused(void)
     const size_t size = 1024u * 1024u;
     uint8_t *rom = synthetic_rom(&oracles_guest_tables_ages, ORACLES_GAME_AGES, size);
     if (!rom) { failures++; return; }
-    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0 };
+    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     free(rom);
     if (!core) { failures++; return; }

@@ -34,7 +34,7 @@ static const OraclesCompatProfile *profile_of(const OraclesGhost *g) { return or
 
 static void view_reads_its_half(const uint8_t *image, const OraclesCompatProfile *ages, const OraclesCompatProfile *seasons)
 {
-    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0 };
+    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     OraclesGuest *guest = core ? oracles_guest_attach(core, ages) : NULL;
     OraclesEnhancedView *v = guest ? oracles_enhanced_view_start(core, guest, image, IMAGE_SIZE) : NULL;
@@ -62,7 +62,7 @@ static void view_reads_its_half(const uint8_t *image, const OraclesCompatProfile
 
 static void second_lane_waits(const uint8_t *image, const OraclesCompatProfile *ages, const OraclesCompatProfile *seasons)
 {
-    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0 };
+    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     OraclesGuest *guest = core ? oracles_guest_attach(core, ages) : NULL;
     OraclesEnhancedView *v = guest ? oracles_enhanced_view_start(core, guest, image, IMAGE_SIZE) : NULL;

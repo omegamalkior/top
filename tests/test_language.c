@@ -853,7 +853,7 @@ static void test_transaction(uint8_t *image, OraclesCoreKind kind)
     uint8_t *flagged = image + ORACLES_IMAGE_LANGUAGE_BANK * 0x4000u;
     flagged += (flagged[ORACLES_LANGUAGE_INDEX_GROUPS + 16u] | flagged[ORACLES_LANGUAGE_INDEX_GROUPS + 17u] << 8) + 2u;
     *flagged |= ORACLES_LANGUAGE_LAID_OUT >> 8;
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, 2u * MIB, &options);
     CHECK(core != NULL);
     if (!core) return;
@@ -943,7 +943,7 @@ static void test_names(const uint8_t *composed, const char *code, OraclesCoreKin
         emit16(&at, 0xcd, calls[i].routine ? t->copy_text_characters_from_hl.addr : t->text_control_code_name.addr);
     }
     *at = 0x18; at[1] = (uint8_t)(loop - (at + 2)); at += 2;            /* jr loop */
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, 2u * MIB, &options);
     CHECK(core != NULL);
     const OraclesRomInfo info = { .game = ORACLES_GAME_AGES, .revision = ORACLES_ROM_REVISION_AGES_US, .known = 1 };

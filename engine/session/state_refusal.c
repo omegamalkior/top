@@ -29,9 +29,12 @@ int oracles_state_transitions_refusal(int taken_with_transitions, int enhanced, 
 }
 
 /* A core's name for the player, by its version's family ("sameboy-...", "mgba-..."), and the name --core takes. */
-static const char *core_label(const char *version) { return !strncmp(version, "mgba-", 5) ? "Fast (mGBA)" : "Accurate (SameBoy)"; }
-static const char *core_option(const char *version) { return !strncmp(version, "mgba-", 5) ? "mgba" : "sameboy"; }
-static const char *core_name(const char *version) { return !strncmp(version, "mgba-", 5) ? "Fast" : "Accurate"; }
+static const char *core_label(const char *version)
+{
+    return !strncmp(version, "mgba-", 5) ? "Fast (mGBA)" : !strncmp(version, "gambatte-", 9) ? "Gambatte" : "Accurate (SameBoy)";
+}
+static const char *core_option(const char *version) { return !strncmp(version, "mgba-", 5) ? "mgba" : !strncmp(version, "gambatte-", 9) ? "gambatte" : "sameboy"; }
+static const char *core_name(const char *version) { return !strncmp(version, "mgba-", 5) ? "Fast" : !strncmp(version, "gambatte-", 9) ? "Gambatte" : "Accurate"; }
 
 int oracles_state_core_refusal(const char *taken_on, const char *now, char *message, size_t message_capacity, char *detail, size_t detail_capacity)
 {

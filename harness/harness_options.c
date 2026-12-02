@@ -10,7 +10,7 @@
 
 int harness_usage(void)
 {
-    fprintf(stderr, "usage: oracles-harness --rom ROM [--patch PATCH.bps [--joined-rom ROM]] --route ROUTE [--frames N] [--hooks on|off] [--colour-correction on|off] [--colour-toggle-at FRAME] [--framed-toggle-at FRAME]... [--out FILE] [--corrupt-thread1-at FRAME] [--sample-rate HZ (0)] [--core sameboy|mgba]\n"
+    fprintf(stderr, "usage: oracles-harness --rom ROM [--patch PATCH.bps [--joined-rom ROM]] --route ROUTE [--frames N] [--hooks on|off] [--colour-correction on|off] [--colour-toggle-at FRAME] [--framed-toggle-at FRAME]... [--out FILE] [--corrupt-thread1-at FRAME] [--sample-rate HZ (0)] [--core sameboy|mgba|gambatte] [--gba]\n"
                     "                       [--frame-times FILE]   (each frame's phases in microseconds: core with its hooks, source, presentation, end with the Enhanced check)\n"
                     "                       [--sram-out FILE]   (the cartridge RAM at the end of the replay, raw, as a .sav: a save the game made on one core read on the other)\n"
                     "                       [--positions FILE]   (group, room and Link's position after every frame: tools/compare_positions.py compares the rooms of two of them, from two cores, to find where they part)\n"
@@ -94,8 +94,10 @@ int harness_parse_options(int argc, char **argv, harness_options *o)
             o->core_given = 1;
             if (!strcmp(name, "sameboy")) o->core_kind = ORACLES_CORE_SAMEBOY;
             else if (!strcmp(name, "mgba")) o->core_kind = ORACLES_CORE_MGBA;
+            else if (!strcmp(name, "gambatte")) o->core_kind = ORACLES_CORE_GAMBATTE;
             else return harness_usage();
         }
+        else if (!strcmp(argv[i], "--gba")) o->gba = 1;
         else if (!strcmp(argv[i], "--colour-toggle-at") && i + 1 < argc) o->colour_toggle_at = (uint32_t)strtoul(argv[++i], NULL, 10);
         else if (!strcmp(argv[i], "--framed-toggle-at") && i + 1 < argc) { if (o->framed_toggles >= 8u) return -1; o->framed_toggle[o->framed_toggles++] = (uint32_t)strtoul(argv[++i], NULL, 10); }
         else if (!strcmp(argv[i], "--corrupt-thread1-at") && i + 1 < argc) o->corrupt_at = (uint32_t)strtoul(argv[++i], NULL, 10);

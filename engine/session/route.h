@@ -66,6 +66,14 @@ int oracles_route_joypad_bouncing(const OraclesRouteHeader *header);
  * without it on SameBoy, the core it was recorded on, unless the replay names another. */
 #define ORACLES_ROUTE_CORE_MGBA "mgba"
 int oracles_route_core_mgba(const OraclesRouteHeader *header);
+/* A route recorded on Gambatte says `core joypad-bouncing-off,gambatte`, and `,gba` more when its hardware was a Game
+ * Boy Advance (Gambatte's option): it replays on Gambatte, on that hardware. */
+#define ORACLES_ROUTE_CORE_GAMBATTE "gambatte"
+#define ORACLES_ROUTE_CORE_GBA "gba"
+int oracles_route_core_gambatte(const OraclesRouteHeader *header);
+int oracles_route_core_gba(const OraclesRouteHeader *header);
+/* The core a route replays on: Gambatte's, mGBA's or SameBoy's. */
+int oracles_route_core_kind(const OraclesRouteHeader *header);
 
 typedef struct OraclesRouteEvent {
     uint32_t frame;

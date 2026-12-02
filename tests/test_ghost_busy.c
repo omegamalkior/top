@@ -61,7 +61,7 @@ static void request_refused_busy(const uint8_t *image, const OraclesCompatProfil
 
 static void view_waits_for_the_worker(const uint8_t *image, const OraclesCompatProfile *ages)
 {
-    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0 };
+    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     OraclesGuest *guest = core ? oracles_guest_attach(core, ages) : NULL;
     OraclesEnhancedView *v = guest ? oracles_enhanced_view_start(core, guest, image, IMAGE_SIZE) : NULL;

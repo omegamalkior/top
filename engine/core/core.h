@@ -32,8 +32,34 @@ enum {
 
 typedef enum OraclesCoreKind {
     ORACLES_CORE_SAMEBOY = 0,   /* the reference: accurate */
-    ORACLES_CORE_MGBA = 1       /* about seven times lighter, for small devices */
+    ORACLES_CORE_MGBA = 1,      /* about seven times lighter, for small devices */
+    ORACLES_CORE_GAMBATTE = 2   /* gambatte-core, the speedrunners' fork, with RetroArch's Gambatte options */
 } OraclesCoreKind;
+
+#define ORACLES_CORE_KINDS 3
+
+/* The options of RetroArch's Gambatte core (gambatte-libretro) that apply here; the Gambatte core alone reads them. */
+enum {
+    ORACLES_GAMBATTE_COLOUR_LAUNCHER = 0,   /* with colour correction on: the launcher's, as on the other cores */
+    ORACLES_GAMBATTE_COLOUR_ACCURATE = 1,   /* RetroArch's "accurate": Pokefan531's GBC colours */
+    ORACLES_GAMBATTE_COLOUR_FAST = 2        /* RetroArch's "fast": Gambatte's own */
+};
+enum { ORACLES_GAMBATTE_FRONTLIGHT_CENTRAL = 0, ORACLES_GAMBATTE_FRONTLIGHT_ABOVE = 1, ORACLES_GAMBATTE_FRONTLIGHT_BELOW = 2 };
+/* RetroArch's "Interframe Blending" (gambatte_mix_frames). */
+enum {
+    ORACLES_GAMBATTE_BLEND_OFF = 0,
+    ORACLES_GAMBATTE_BLEND_MIX = 1,             /* each frame half the one before ("Simple") */
+    ORACLES_GAMBATTE_BLEND_GHOSTING = 2,        /* the LCD's response over four frames ("LCD Ghosting (Accurate)") */
+    ORACLES_GAMBATTE_BLEND_GHOSTING_FAST = 3    /* a cheaper one over the whole past ("LCD Ghosting (Fast)") */
+};
+typedef struct OraclesGambatteOptions {
+    int colour_mode;      /* ORACLES_GAMBATTE_COLOUR_*, when colour correction is on */
+    int frontlight;       /* ORACLES_GAMBATTE_FRONTLIGHT_*, for the accurate mode */
+    int dark_filter;      /* 0 to 50, percent */
+    int allow_opposing;   /* 1: opposite directions held together reach the game both pressed */
+    int gba;              /* 1: the hardware is a Game Boy Advance, from power on */
+    int blend;            /* ORACLES_GAMBATTE_BLEND_*: the frames shown blended with those before */
+} OraclesGambatteOptions;
 
 typedef struct OraclesCoreOptions {
     /* Audio sample rate; 0 disables audio generation. */
@@ -45,6 +71,8 @@ typedef struct OraclesCoreOptions {
     OraclesCoreKind kind;
     /* 1: the frame is not drawn (the LCD's timing kept): a core never shown, the ghost, which reads the VRAM. */
     int no_video;
+    /* The Gambatte core's own options. */
+    OraclesGambatteOptions gambatte;
 } OraclesCoreOptions;
 
 typedef struct OraclesCore OraclesCore;
@@ -65,6 +93,8 @@ void oracles_core_set_keys(OraclesCore *core, unsigned key_mask);
 /* Switches the colour pipeline at any time; the next frame uses it. */
 void oracles_core_set_colour_correction(OraclesCore *core, int enabled);
 int oracles_core_colour_correction(const OraclesCore *core);
+/* The Gambatte core's options, changed at any time (the hardware only at power on); nothing on the other cores. */
+void oracles_core_set_gambatte_options(OraclesCore *core, const OraclesGambatteOptions *options);
 /* The pixel the core's palette encoder gives an RGB555 colour under the
  * active pipeline: the native renderer converts through it, so that its
  * image equals the core's whatever the player chose. */

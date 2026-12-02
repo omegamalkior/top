@@ -105,7 +105,7 @@ static void test_transaction(OraclesCoreKind kind, OraclesGame game, OraclesRomR
     emit16(&at, 0xea, 0xc001);                                                         /* ld ($c001),a */
     *at = 0xc9;                                                                        /* ret */
 
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     free(rom);
     CHECK(core != NULL);

@@ -2,12 +2,15 @@
 # The core behind its interface (core/core.h): each emulator is private to its implementation, and no other code sees
 # its headers.
 add_library(oracles_core STATIC
-    core/core.c core/core_sameboy.c core/core_mgba.c core/colour.c core/state.c core/cgb_boot_rom.c core/cgb_boot_rom_mgba.c core/rewind.c
+    core/core.c core/core_sameboy.c core/core_mgba.c core/core_gambatte.cpp core/colour.c core/state.c core/cgb_boot_rom.c core/cgb_boot_rom_mgba.c core/rewind.c
     rom/rom.c rom/sha1.c rom/bps.c rom/zip.c rom/save.c rom/graphics_patch.c)
 target_include_directories(oracles_core PUBLIC core rom)
 string(SUBSTRING ${ORACLES_MGBA_COMMIT} 0 8 ORACLES_MGBA_VERSION)
-target_compile_definitions(oracles_core PRIVATE ORACLES_SAMEBOY_VERSION="${ORACLES_SAMEBOY_VERSION}" ORACLES_MGBA_VERSION="${ORACLES_MGBA_VERSION}")
-target_link_libraries(oracles_core PRIVATE sameboy mgba)
+target_compile_definitions(oracles_core PRIVATE ORACLES_SAMEBOY_VERSION="${ORACLES_SAMEBOY_VERSION}" ORACLES_MGBA_VERSION="${ORACLES_MGBA_VERSION}"
+                           ORACLES_GAMBATTE_VERSION="${ORACLES_GAMBATTE_VERSION}")
+set_source_files_properties(core/core_gambatte.cpp PROPERTIES COMPILE_OPTIONS "-fno-exceptions;-fno-rtti")
+set_target_properties(oracles_core PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(oracles_core PRIVATE sameboy mgba gambatte)
 if(NOT WIN32)
     target_link_libraries(oracles_core PRIVATE m)   # colour.c
 endif()

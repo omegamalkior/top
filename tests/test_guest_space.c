@@ -82,7 +82,7 @@ static void run_hooks(OraclesCore *core, const OraclesCompatProfile *profile, un
 
 static void hooks_on(OraclesCoreKind kind, const uint8_t *image)
 {
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     CHECK(core != NULL);
     if (!core) return;
@@ -155,7 +155,7 @@ static void half_switch_on(OraclesCoreKind kind)
     uint8_t *image = make_switch_image();
     CHECK(image != NULL);
     if (!image) return;
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     const OraclesCompatProfile *half = combined_ages_profile();
     CHECK(core != NULL && half != NULL && oracles_compat_half_switch(half));
@@ -233,7 +233,7 @@ static void half_follow_on(OraclesCoreKind kind)
     uint8_t *image = make_switch_image();
     CHECK(image != NULL);
     if (!image) return;
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     const OraclesCompatProfile *ages = combined_ages_profile(), *seasons = oracles_compat_half(ages, 1);
     CHECK(core != NULL && ages != NULL && seasons != NULL && seasons != ages);
@@ -408,7 +408,7 @@ static void half_features_on(OraclesCoreKind kind)
     if (!image || !ages || !seasons) { free(image); return; }
     put_features(image, 0, oracles_compat_guest_tables(ages), 1);
     put_features(image, HALF, oracles_compat_guest_tables(seasons), 1);
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     CHECK(core != NULL);
     if (!core) { free(image); return; }
@@ -563,7 +563,7 @@ static void readers_on(const uint8_t *image_in)
     half.guest_tables = &tables;
     half.rom_bank_base = 0x100;
     half.sram_code_banks = 1u << 1;
-    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 1 };
+    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 1, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     CHECK(core != NULL);
     if (core) {
@@ -618,7 +618,7 @@ static void hotkeys_follow_on(OraclesCoreKind kind)
         const uint8_t call[] = { 0xcd, (uint8_t)target, (uint8_t)(target >> 8) };
         put(image, h * HALF, (OraclesGuestSym){ t->main_thread_start.bank, (uint16_t)(t->main_thread_start.addr + 6u) }, call, sizeof call);
     }
-    const OraclesCoreOptions options = { 0, 0, kind, 0 };
+    const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
     CHECK(core != NULL);
     if (!core) { free(image); return; }
@@ -718,7 +718,7 @@ static void text_follows_on(OraclesCoreKind kind)
         if (!image) return;
         put_index(image, 0, "en");
         if (both) put_index(image, 1, "fr");
-        const OraclesCoreOptions options = { 0, 0, kind, 0 };
+        const OraclesCoreOptions options = { 0, 0, kind, 0, { 0 } };
         OraclesCore *core = oracles_core_create(image, IMAGE_SIZE, &options);
         OraclesGuest *guest = core ? oracles_guest_attach(core, ages) : NULL;
         CHECK(guest != NULL);

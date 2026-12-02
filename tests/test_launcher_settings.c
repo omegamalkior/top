@@ -1659,6 +1659,10 @@ int main(int argc, char **argv)
     write_text(path, "core=gambatte\n");
     oracles_settings_defaults(&read_back);
     oracles_settings_load(&read_back);
+    CHECK(read_back.core == ORACLES_CORE_GAMBATTE && oracles_settings_core(&read_back) == ORACLES_CORE_GAMBATTE);
+    write_text(path, "core=higan\n");
+    oracles_settings_defaults(&read_back);
+    oracles_settings_load(&read_back);
     CHECK(read_back.core == -1 && oracles_settings_core(&read_back) == ORACLES_CORE_SAMEBOY);
     /* zoom-out is not a profile, and the per-game keys are not the launcher's: the defaults stay, the profile is written
      * back as it plays, and the per-game keys, which a later version may have, are kept as they were, unread. */

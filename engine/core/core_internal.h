@@ -77,5 +77,8 @@ int oracles_core_sameboy_init(OraclesCore *core, const uint8_t *rom, size_t rom_
 extern const OraclesCoreOps oracles_core_sameboy_ops;
 int oracles_core_mgba_init(OraclesCore *core, const uint8_t *rom, size_t rom_size, const OraclesCoreOptions *options);
 extern const OraclesCoreOps oracles_core_mgba_ops;
+int oracles_core_gambatte_init(OraclesCore *core, const uint8_t *rom, size_t rom_size, const OraclesCoreOptions *options);
+void oracles_core_gambatte_set_options(OraclesCore *core, const OraclesGambatteOptions *options);
+extern const OraclesCoreOps oracles_core_gambatte_ops;
 
 #endif

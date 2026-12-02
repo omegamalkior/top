@@ -112,7 +112,7 @@ static int heard_peak(size_t from, size_t count)
 
 static void check_host(const char *what, OraclesCoreKind kind, const uint8_t *rom, size_t size, int tone_peak, int menu, int cuts_sound)
 {
-    const OraclesCoreOptions options = { RATE, 0, kind, 0 };
+    const OraclesCoreOptions options = { RATE, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     oracles_host_backend backend;
     CHECK(core != NULL && oracles_null_backend_init(&backend));
@@ -148,7 +148,7 @@ static void check_host(const char *what, OraclesCoreKind kind, const uint8_t *ro
 
 static void check_core(OraclesCoreKind kind, const uint8_t *rom, size_t size)
 {
-    const OraclesCoreOptions options = { RATE, 0, kind, 0 };
+    const OraclesCoreOptions options = { RATE, 0, kind, 0, { 0 } };
     OraclesCore *core = oracles_core_create(rom, size, &options);
     CHECK(core != NULL);
     if (!core) return;

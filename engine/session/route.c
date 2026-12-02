@@ -278,12 +278,20 @@ int oracles_route_read(const char *path, OraclesRoute *route, char *error, size_
                 for (const char *p = route->header.core; *p;) {
                     const size_t length = strcspn(p, ",");
                     const int known = (length == strlen(ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF) && !memcmp(p, ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF, length))
-                                   || (length == strlen(ORACLES_ROUTE_CORE_MGBA) && !memcmp(p, ORACLES_ROUTE_CORE_MGBA, length));
+                                   || (length == strlen(ORACLES_ROUTE_CORE_MGBA) && !memcmp(p, ORACLES_ROUTE_CORE_MGBA, length))
+                                   || (length == strlen(ORACLES_ROUTE_CORE_GAMBATTE) && !memcmp(p, ORACLES_ROUTE_CORE_GAMBATTE, length))
+                                   || (length == strlen(ORACLES_ROUTE_CORE_GBA) && !memcmp(p, ORACLES_ROUTE_CORE_GBA, length));
                     if (!known) { set_error(error, error_capacity, "unknown core setting", number); goto fail; }
                     p += length + (p[length] == ',');
                 }
+                /* One core at most, and a GBA only on Gambatte. */
+                if ((oracles_route_core_mgba(&route->header) && oracles_route_core_gambatte(&route->header))
+                    || (oracles_route_core_gba(&route->header) && !oracles_route_core_gambatte(&route->header))) {
+                    set_error(error, error_capacity, "the core settings name two cores, or gba without gambatte", number);
+                    goto fail;
+                }
                 /* mGBA has no joypad bouncing: a route of it says so too, and one that does not is not of this format. */
-                if (oracles_route_core_mgba(&route->header) && oracles_route_joypad_bouncing(&route->header)) {
+                if ((oracles_route_core_mgba(&route->header) || oracles_route_core_gambatte(&route->header)) && oracles_route_joypad_bouncing(&route->header)) {
                     set_error(error, error_capacity, "a core of mgba needs joypad-bouncing-off", number);
                     goto fail;
                 }
@@ -433,6 +441,13 @@ int oracles_route_language_matches(const OraclesRouteHeader *header, const char 
 }
 int oracles_route_joypad_bouncing(const OraclesRouteHeader *header) { return !listed(header->core, ORACLES_ROUTE_CORE_JOYPAD_BOUNCING_OFF); }
 int oracles_route_core_mgba(const OraclesRouteHeader *header) { return listed(header->core, ORACLES_ROUTE_CORE_MGBA); }
+int oracles_route_core_gambatte(const OraclesRouteHeader *header) { return listed(header->core, ORACLES_ROUTE_CORE_GAMBATTE); }
+int oracles_route_core_gba(const OraclesRouteHeader *header) { return listed(header->core, ORACLES_ROUTE_CORE_GBA); }
+int oracles_route_core_kind(const OraclesRouteHeader *header)
+{
+    /* OraclesCoreKind's values (core.h), which this library does not include: Gambatte 2, mGBA 1, SameBoy 0. */
+    return oracles_route_core_gambatte(header) ? 2 : oracles_route_core_mgba(header) ? 1 : 0;
+}
 
 size_t oracles_route_actions_at(const OraclesRoute *route, uint32_t frame, size_t *first)
 {
