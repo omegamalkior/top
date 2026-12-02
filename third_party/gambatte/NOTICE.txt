@@ -1,0 +1,7 @@
+The Gambatte core of this build is libgambatte from gambatte-core
+(https://github.com/pokemon-speedrunning/gambatte-core, commit 5a41a68c25402421fb1983ddadc9faf2418ddb0f),
+by Sindre Aamås and contributors, under the GNU General Public License version 2 (Gambatte-COPYING.txt).
+Its source as built, with this build's changes to it (hooks for the launcher and the savestates it takes),
+is third_party/gambatte in the source of this build; VERSION.md there lists the changes, and gambatte.patch
+there is their exact difference from that commit.  Because the GPL covers the whole program it is linked
+into, this build as distributed is under the GPL version 2 as a whole.

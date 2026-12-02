@@ -97,7 +97,10 @@ public:
 		if (callbacksActive && readCallback_)
 			readCallback_(p, callbackCycleOffset(cc));
 
-		return p < 0x80 ? nontrivial_ff_read(p, cc) : ioamhram_[p + 0x100];
+		unsigned const value = p < 0x80 ? nontrivial_ff_read(p, cc) : ioamhram_[p + 0x100];
+		if (callbacksActive && oracles_.read)
+			oracles_.read(oracles_.ctx, 0xFF00 | p);
+		return value;
 	}
 
 	struct CDMapResult {
@@ -144,6 +147,16 @@ public:
 
 	template <bool peek, bool execute, bool opcode, bool callbacksActive>
 	unsigned read(unsigned p, unsigned long cc) {
+		unsigned const value = readImpl<peek, execute, opcode, callbacksActive>(p, cc);
+		if (!peek && execute && opcode)
+			oraclesOpcodeAddress_ = p;
+		if (!peek && callbacksActive && oracles_.read)
+			oracles_.read(oracles_.ctx, p);
+		return value;
+	}
+
+	template <bool peek, bool execute, bool opcode, bool callbacksActive>
+	unsigned readImpl(unsigned p, unsigned long cc) {
 		if (!peek && callbacksActive && !execute && readCallback_)
 			readCallback_(p, callbackCycleOffset(cc));
 		else if (!peek && callbacksActive && execute && opcode && execCallback_)
@@ -213,6 +226,9 @@ public:
 
 	template <bool poke, bool callbacksActive>
 	void write(unsigned p, unsigned data, unsigned long cc) {
+		if (!poke && callbacksActive && oracles_.write)
+			oraclesWrite(p, data, cc);
+
 		if (cart_.isMbc2() && (p >= mm_sram_begin && p < mm_wram_begin))
 			p &= 0xA1FF;
 
@@ -235,6 +251,9 @@ public:
 
 	template <bool callbacksActive>
 	void ff_write(unsigned p, unsigned data, unsigned long cc) {
+		if (callbacksActive && oracles_.write)
+			oraclesWrite(0xFF00 | p, data, cc);
+
 		if (p - 0x80u < 0x7Fu)
 			ioamhram_[p + 0x100] = data;
 		else
@@ -296,7 +315,18 @@ public:
 		cart_.setRemoteCallback(callback);
 	}
 
-	inline bool slowCallbacksActive() { return readCallback_ || writeCallback_ || execCallback_ || cdCallback_; }
+	inline bool slowCallbacksActive() {
+		return readCallback_ || writeCallback_ || execCallback_ || cdCallback_ || oracles_.read || oracles_.write || oracles_.exec;
+	}
+
+	/* The Oracles Project's additions. */
+	void setOraclesHooks(OraclesHooks const &hooks) { oracles_ = hooks; }
+	void oraclesExec(unsigned opcode) {
+		if (oracles_.exec)
+			oracles_.exec(oracles_.ctx, oraclesOpcodeAddress_, opcode);
+	}
+	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank);
+	void oraclesStop(unsigned long cc) { intreq_.setEventTime<intevent_end>(cc); }
 
 	void setEndtime(unsigned long cc, unsigned long inc);
 
@@ -410,6 +440,18 @@ private:
 	bool linkClockTrigger_;
 
 	unsigned long long totalSamplesEmitted_;
+
+	/* The Oracles Project: the hooks, and SameBoy's frames (in cycles of this instance's counter). */
+	OraclesHooks oracles_;
+	unsigned oraclesOpcodeAddress_;
+	unsigned long oraclesLastVblank_;
+	unsigned long oraclesLastScanned_;
+	bool oraclesScannedRecently_;
+	bool oraclesLcdTurnedOn_;
+	void oraclesWrite(unsigned p, unsigned data, unsigned long cc);
+	unsigned long oraclesBlit(unsigned long cc);
+	void oraclesLcdc(unsigned old, unsigned data, unsigned long cc);
+	void oraclesDecCycles(unsigned long &t, unsigned long dec) { t = t > dec ? t - dec : 0; }
 
 	void decEventCycles(IntEventId eventId, unsigned long dec);
 	void oamDmaInitSetup();

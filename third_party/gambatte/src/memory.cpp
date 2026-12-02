@@ -48,6 +48,11 @@ Memory::Memory(Interrupter const &interrupter)
 : getInput_(0)
 , divLastUpdate_(0)
 , lastOamDmaUpdate_(disabled_time)
+, oraclesOpcodeAddress_(0)
+, oraclesLastVblank_(0)
+, oraclesLastScanned_(0)
+, oraclesScannedRecently_(false)
+, oraclesLcdTurnedOn_(false)
 , lastCartBusUpdate_(0)
 , cartBusPullUpTime_(8)
 , lcd_(ioamhram_, 0, VideoInterruptRequester(intreq_))
@@ -70,6 +75,7 @@ Memory::Memory(Interrupter const &interrupter)
 {
 	intreq_.setEventTime<intevent_blit>(1l * lcd_vres * lcd_cycles_per_line);
 	intreq_.setEventTime<intevent_end>(0);
+	std::memset(&oracles_, 0, sizeof oracles_);
 }
 
 void Memory::setStatePtrs(SaveState &state) {
@@ -219,6 +225,11 @@ unsigned long Memory::event(unsigned long cc) {
 	if (lastOamDmaUpdate_ != disabled_time)
 		updateOamDma(cc);
 
+	/* The Oracles Project: a frame ends before the other events due at the same time, the vblank interrupt's among
+	 * them, as SameBoy ends it before the CPU takes that interrupt. */
+	if (oracles_.frame && intreq_.eventTime(intevent_blit) <= cc && intreq_.eventTime(intevent_blit) == intreq_.minEventTime())
+		return oraclesBlit(cc);
+
 	switch (intreq_.minEventId()) {
 	case intevent_unhalt:
 		if ((lcd_.hdmaIsEnabled() && lcd_.isHdmaPeriod(cc) && haltHdmaState_ == hdma_low)
@@ -241,6 +252,10 @@ unsigned long Memory::event(unsigned long cc) {
 
 		break;
 	case intevent_blit:
+		if (oracles_.frame) {
+			cc = oraclesBlit(cc);
+			break;
+		}
 		{
 			bool const lcden = ioamhram_[0x140] & lcdc_en;
 			unsigned long blitTime = intreq_.eventTime(intevent_blit);
@@ -350,6 +365,8 @@ unsigned long Memory::dma(unsigned long cc) {
 		unsigned const data = (src & -vrambank_size()) == mm_vram_begin || src >= mm_wram_mirror_begin
 			? cartBus(cc + 4) // cart bus seems to pull up sooner here? might be prefetch related
 			: read<false, false, false, false>(src, cc);
+		if (oracles_.read)
+			oracles_.read(oracles_.ctx, src);
 
 		cc += 2 + 2 * doubleSpeed;
 
@@ -525,6 +542,8 @@ unsigned long Memory::resetCounters(unsigned long cc) {
 	decEventCycles(intevent_blit, dec);
 	decEventCycles(intevent_end, dec);
 	decEventCycles(intevent_unhalt, dec);
+	oraclesDecCycles(oraclesLastVblank_, dec);
+	oraclesDecCycles(oraclesLastScanned_, dec);
 
 	unsigned long const oldCC = cc;
 	cc -= dec;
@@ -571,6 +590,8 @@ void Memory::updateOamDma(unsigned long const cc) {
 			startOamDma(lastOamDmaUpdate_);
 
 		if (oamDmaPos_ < oam_size) {
+			if (oracles_.read)
+				oracles_.read(oracles_.ctx, ioamhram_[0x146] * 0x100u + oamDmaPos_);
 			if (oamDmaSrc) ioamhram_[oamDmaPos_] = oamDmaSrc[oamDmaPos_];
 			else if (cart_.isHuC3()) ioamhram_[oamDmaPos_] = cart_.HuC3Read(oamDmaPos_, cc);
 			else ioamhram_[oamDmaPos_] = cart_.rtcRead();
@@ -1132,7 +1153,16 @@ void Memory::nontrivial_ff_write(unsigned const p, unsigned data, unsigned long 
 		psg_.waveRamWrite(p & 0xF, data);
 		break;
 	case 0x40:
-		if (ioamhram_[0x140] != data) {
+		if (oracles_.frame && ((ioamhram_[0x140] ^ data) & lcdc_en) && (data & lcdc_en)
+				&& cc - oraclesLastVblank_ > (10ul * lcd_cycles_per_line << isDoubleSpeed())) {
+			/* Turning the LCD on long after the last vblank ends a frame here, white, and the run with it. */
+			oraclesLastVblank_ = cc;
+			oracles_.frame(oracles_.ctx, 2, true);
+			intreq_.setEventTime<intevent_end>(cc);
+		}
+		if (oracles_.frame && ((ioamhram_[0x140] ^ data) & lcdc_en))
+			oraclesLcdc(ioamhram_[0x140], data, cc);
+		else if (ioamhram_[0x140] != data) {
 			if ((ioamhram_[0x140] ^ data) & lcdc_en) {
 				unsigned const stat = data & lcdc_en ? ioamhram_[0x141] : lcd_.getStat(ioamhram_[0x145], cc);
 				bool const hdmaEnabled = lcd_.hdmaIsEnabled();
@@ -1518,6 +1548,120 @@ int Memory::linkStatus(int which) {
 	return -1;
 }
 
+void Memory::oraclesWrite(unsigned const p, unsigned const data, unsigned long const cc) {
+	if (p - 0xFF40u < 0x2Cu) {
+		/* LY and STAT's mode, which this core computes when read, put where the hook reads them, then put back. */
+		unsigned char const ly = ioamhram_[0x144], stat = ioamhram_[0x141];
+		ioamhram_[0x144] = lcd_.getLyReg(cc);
+		ioamhram_[0x141] = (stat & ~3u) | (lcd_.getStat(ioamhram_[0x145], cc) & 3u);
+		oracles_.write(oracles_.ctx, p, data);
+		(void)ly;
+		ioamhram_[0x141] = stat;
+	} else
+		oracles_.write(oracles_.ctx, p, data);
+}
+
+/* The LCD turned on or off with the frame hook set (nontrivial_ff_write's own handling, then the frames scheduled as
+ * SameBoy schedules them: the first vblank of a scan where it falls, and the frames of a screen off one frame apart
+ * from the last vblank). */
+void Memory::oraclesLcdc(unsigned const old, unsigned const data, unsigned long const cc) {
+	unsigned const stat = data & lcdc_en ? ioamhram_[0x141] : lcd_.getStat(ioamhram_[0x145], cc);
+	bool const hdmaEnabled = lcd_.hdmaIsEnabled();
+
+	lcd_.lcdcChange(data, cc);
+	ioamhram_[0x144] = 0;
+	ioamhram_[0x141] &= 0xF8;
+
+	if (data & lcdc_en) {
+		if (ioamhram_[0x141] & lcdstat_lycirqen && ioamhram_[0x145] == 0 && !(stat & lcdstat_lycflag))
+			intreq_.flagIrq(2);
+
+		oraclesLcdTurnedOn_ = true;
+		intreq_.setEventTime<intevent_blit>(lcd_.nextMode1IrqTime());
+	} else {
+		ioamhram_[0x141] |= stat & lcdstat_lycflag;
+		unsigned long const next = oraclesLastVblank_ + (lcd_cycles_per_frame << isDoubleSpeed());
+		intreq_.setEventTime<intevent_blit>(next > cc ? next : cc);
+
+		if (hdmaEnabled)
+			flagHdmaReq(intreq_);
+	}
+
+	(void)old;
+	ioamhram_[0x140] = data;
+}
+
+/* The end of a frame with the frame hook set: its type and image as SameBoy gives them, then the run ends. */
+unsigned long Memory::oraclesBlit(unsigned long cc) {
+	bool const lcden = ioamhram_[0x140] & lcdc_en;
+	unsigned long const blitTime = intreq_.eventTime(intevent_blit);
+	unsigned long const repeatWithin = (144ul * lcd_cycles_per_line + 1820) << isDoubleSpeed();
+	bool const recent = oraclesScannedRecently_ && cc - oraclesLastScanned_ < repeatWithin;
+	int type = 0;
+	bool white = false;
+
+	if (!lcden) {
+		type = 1;
+		white = true;
+		oraclesScannedRecently_ = recent;
+	} else {
+		lcd_.updateScreen(false, cc, 0);
+		if (oraclesLcdTurnedOn_) {
+			oraclesLcdTurnedOn_ = false;
+			if (recent)
+				type = 3;
+			else
+				white = true;
+		}
+		oraclesLastScanned_ = cc;
+		oraclesScannedRecently_ = true;
+	}
+
+	oraclesLastVblank_ = cc;
+	{
+		/* LY and STAT's mode, which this core computes when read, put where the hook reads them; LY left there (only
+		 * written otherwise), STAT put back (its reads add the mode to it). */
+		unsigned char const stat = ioamhram_[0x141];
+		ioamhram_[0x144] = lcd_.getLyReg(cc);
+		ioamhram_[0x141] = (stat & ~3u) | (lcd_.getStat(ioamhram_[0x145], cc) & 3u);
+		oracles_.frame(oracles_.ctx, type, white);
+		ioamhram_[0x141] = stat;
+	}
+
+	/* The run ends here, before the events due now (the vblank interrupt among them): the next run takes them first. */
+	intreq_.setEventTime<intevent_blit>(disabled_time);
+	intreq_.setEventTime<intevent_end>(disabled_time);
+
+	blanklcd_ = false;
+	intreq_.setEventTime<intevent_blit>(blitTime + (lcd_cycles_per_frame << isDoubleSpeed()));
+	return cc;
+}
+
+unsigned char *Memory::oraclesArea(int const which, std::size_t *const size, unsigned *const bank) {
+	unsigned char *data = 0;
+	std::size_t length = 0;
+	unsigned current = 0;
+	switch (which) {
+	case 0: { int l = 0; unsigned char *d = 0; cart_.getMemoryArea(2, &d, &l); data = d; length = l; current = cart_.getAddrBank(0xD000); } break;
+	case 1: data = cart_.vramdata(); length = 2 * vrambank_size(); current = cart_.getAddrBank(0x8000); break;
+	case 2: data = ioamhram_; length = 0xA0; break;
+	case 3: data = ioamhram_ + 0x180; length = 0x7F; break;
+	case 4: data = ioamhram_ + 0x100; length = 0x80; break;
+	case 5: { int l = 0; unsigned char *d = 0; cart_.getMemoryArea(1, &d, &l); data = d; length = l; current = cart_.getAddrBank(0x4000); } break;
+	case 6: { int l = 0; unsigned char *d = 0; cart_.getMemoryArea(3, &d, &l); data = l ? d : 0; length = l; current = cart_.getAddrBank(0xA000); } break;
+	case 7: data = lcd_.oraclesBgpData(); length = 0x40; break;
+	case 8: data = lcd_.oraclesObjpData(); length = 0x40; break;
+	default: break;
+	}
+	if (!data)
+		length = 0, current = 0;
+	if (size)
+		*size = length;
+	if (bank)
+		*bank = current;
+	return data;
+}
+
 SYNCFUNC(Memory) {
 	SSS(cart_);
 	SSS(sgb_);
@@ -1540,4 +1684,9 @@ SYNCFUNC(Memory) {
 	NSS(linked_);
 	NSS(linkClockTrigger_);
 	NSS(totalSamplesEmitted_);
+	NSS(oraclesOpcodeAddress_);
+	NSS(oraclesLastVblank_);
+	NSS(oraclesLastScanned_);
+	NSS(oraclesScannedRecently_);
+	NSS(oraclesLcdTurnedOn_);
 }

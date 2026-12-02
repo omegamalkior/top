@@ -1,0 +1,426 @@
+diff -ruN a/include/gambatte.h b/include/gambatte.h
+--- a/include/gambatte.h
++++ b/include/gambatte.h
+@@ -49,6 +49,18 @@
+ 	eCDLog_Flags_Data = 4,
+ };
+ 
++/* The Oracles Project: hooks with a context, one set per instance.  read: after each read of the bus by the CPU or a
++ * DMA transfer; write: before each write by the CPU; exec: when the CPU takes an opcode to run it, after its read;
++ * frame: at the end of each frame, cut as SameBoy cuts them (type: 0 normal, 1 LCD off, 2 artificial, 3 repeat; white:
++ * the frame shows a white screen, not the one drawn).  Any may be null. */
++struct OraclesHooks {
++	void *ctx;
++	void (*read)(void *ctx, unsigned address);
++	void (*write)(void *ctx, unsigned address, unsigned value);
++	void (*exec)(void *ctx, unsigned pc, unsigned opcode);
++	void (*frame)(void *ctx, int type, bool white);
++};
++
+ class GB {
+ public:
+ 	GB();
+@@ -448,6 +460,16 @@
+ 
+ 	template<bool isReader>void SyncState(NewState *ns);
+ 
++	/* The Oracles Project's additions. */
++	void setOraclesHooks(OraclesHooks const &hooks);
++	unsigned oraclesSp() const;
++	/* which: 0 WRAM, 1 VRAM, 2 OAM, 3 HRAM, 4 IO, 5 ROM, 6 cartridge RAM, 7 BG palettes, 8 OBJ palettes (raw bytes). */
++	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank);
++	unsigned char oraclesPeek(unsigned short address);
++	std::size_t oraclesStateSize();
++	bool oraclesSaveState(char *data, std::size_t size);
++	bool oraclesLoadState(char const *data, std::size_t size);
++
+ private:
+ 	struct Priv;
+ 	Priv *const p_;
+diff -ruN a/src/cpu.cpp b/src/cpu.cpp
+--- a/src/cpu.cpp
++++ b/src/cpu.cpp
+@@ -579,6 +579,9 @@
+ 				prefetched_ = false;
+ 			}
+ 
++			if (callbacksActive)
++				mem_.oraclesExec(opcode);
++
+ 			switch (opcode) {
+ 			case 0x00:
+ 				break;
+diff -ruN a/src/cpu.h b/src/cpu.h
+--- a/src/cpu.h
++++ b/src/cpu.h
+@@ -80,6 +80,9 @@
+ 		mem_.setCDCallback(cdc);
+ 	}
+ 
++	void setOraclesHooks(OraclesHooks const &hooks) { mem_.setOraclesHooks(hooks); }
++	unsigned oraclesSp() const { return sp; }
++	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank) { return mem_.oraclesArea(which, size, bank); }
+ 	void setTraceCallback(void (*callback)(void *)) {
+ 		traceCallback_ = callback;
+ 	}
+diff -ruN a/src/gambatte.cpp b/src/gambatte.cpp
+--- a/src/gambatte.cpp
++++ b/src/gambatte.cpp
+@@ -528,6 +528,32 @@
+ 	p_->cpu.setSpeedupFlags(flags);
+ }
+ 
++void GB::setOraclesHooks(OraclesHooks const &hooks) { p_->cpu.setOraclesHooks(hooks); }
++
++unsigned GB::oraclesSp() const { return p_->cpu.oraclesSp(); }
++
++unsigned char *GB::oraclesArea(int which, std::size_t *size, unsigned *bank) { return p_->cpu.oraclesArea(which, size, bank); }
++
++unsigned char GB::oraclesPeek(unsigned short address) { return p_->cpu.externalRead(address); }
++
++std::size_t GB::oraclesStateSize() {
++	NewStateDummy dummy;
++	SyncState<false>(&dummy);
++	return dummy.GetLength();
++}
++
++bool GB::oraclesSaveState(char *data, std::size_t size) {
++	NewStateExternalBuffer saver(data, size);
++	SyncState<false>(&saver);
++	return !saver.Overflow() && std::size_t(saver.GetLength()) == size;
++}
++
++bool GB::oraclesLoadState(char const *data, std::size_t size) {
++	NewStateExternalBuffer loader(const_cast<char *>(data), size);
++	SyncState<true>(&loader);
++	return !loader.Overflow() && std::size_t(loader.GetLength()) == size;
++}
++
+ SYNCFUNC(GB) {
+ 	SSS(p_->cpu);
+ 	NSS(p_->loadflags);
+diff -ruN a/src/memory.cpp b/src/memory.cpp
+--- a/src/memory.cpp
++++ b/src/memory.cpp
+@@ -48,6 +48,11 @@
+ : getInput_(0)
+ , divLastUpdate_(0)
+ , lastOamDmaUpdate_(disabled_time)
++, oraclesOpcodeAddress_(0)
++, oraclesLastVblank_(0)
++, oraclesLastScanned_(0)
++, oraclesScannedRecently_(false)
++, oraclesLcdTurnedOn_(false)
+ , lastCartBusUpdate_(0)
+ , cartBusPullUpTime_(8)
+ , lcd_(ioamhram_, 0, VideoInterruptRequester(intreq_))
+@@ -70,6 +75,7 @@
+ {
+ 	intreq_.setEventTime<intevent_blit>(1l * lcd_vres * lcd_cycles_per_line);
+ 	intreq_.setEventTime<intevent_end>(0);
++	std::memset(&oracles_, 0, sizeof oracles_);
+ }
+ 
+ void Memory::setStatePtrs(SaveState &state) {
+@@ -219,6 +225,11 @@
+ 	if (lastOamDmaUpdate_ != disabled_time)
+ 		updateOamDma(cc);
+ 
++	/* The Oracles Project: a frame ends before the other events due at the same time, the vblank interrupt's among
++	 * them, as SameBoy ends it before the CPU takes that interrupt. */
++	if (oracles_.frame && intreq_.eventTime(intevent_blit) <= cc && intreq_.eventTime(intevent_blit) == intreq_.minEventTime())
++		return oraclesBlit(cc);
++
+ 	switch (intreq_.minEventId()) {
+ 	case intevent_unhalt:
+ 		if ((lcd_.hdmaIsEnabled() && lcd_.isHdmaPeriod(cc) && haltHdmaState_ == hdma_low)
+@@ -241,6 +252,10 @@
+ 
+ 		break;
+ 	case intevent_blit:
++		if (oracles_.frame) {
++			cc = oraclesBlit(cc);
++			break;
++		}
+ 		{
+ 			bool const lcden = ioamhram_[0x140] & lcdc_en;
+ 			unsigned long blitTime = intreq_.eventTime(intevent_blit);
+@@ -350,6 +365,8 @@
+ 		unsigned const data = (src & -vrambank_size()) == mm_vram_begin || src >= mm_wram_mirror_begin
+ 			? cartBus(cc + 4) // cart bus seems to pull up sooner here? might be prefetch related
+ 			: read<false, false, false, false>(src, cc);
++		if (oracles_.read)
++			oracles_.read(oracles_.ctx, src);
+ 
+ 		cc += 2 + 2 * doubleSpeed;
+ 
+@@ -525,6 +542,8 @@
+ 	decEventCycles(intevent_blit, dec);
+ 	decEventCycles(intevent_end, dec);
+ 	decEventCycles(intevent_unhalt, dec);
++	oraclesDecCycles(oraclesLastVblank_, dec);
++	oraclesDecCycles(oraclesLastScanned_, dec);
+ 
+ 	unsigned long const oldCC = cc;
+ 	cc -= dec;
+@@ -571,6 +590,8 @@
+ 			startOamDma(lastOamDmaUpdate_);
+ 
+ 		if (oamDmaPos_ < oam_size) {
++			if (oracles_.read)
++				oracles_.read(oracles_.ctx, ioamhram_[0x146] * 0x100u + oamDmaPos_);
+ 			if (oamDmaSrc) ioamhram_[oamDmaPos_] = oamDmaSrc[oamDmaPos_];
+ 			else if (cart_.isHuC3()) ioamhram_[oamDmaPos_] = cart_.HuC3Read(oamDmaPos_, cc);
+ 			else ioamhram_[oamDmaPos_] = cart_.rtcRead();
+@@ -1132,7 +1153,16 @@
+ 		psg_.waveRamWrite(p & 0xF, data);
+ 		break;
+ 	case 0x40:
+-		if (ioamhram_[0x140] != data) {
++		if (oracles_.frame && ((ioamhram_[0x140] ^ data) & lcdc_en) && (data & lcdc_en)
++				&& cc - oraclesLastVblank_ > (10ul * lcd_cycles_per_line << isDoubleSpeed())) {
++			/* Turning the LCD on long after the last vblank ends a frame here, white, and the run with it. */
++			oraclesLastVblank_ = cc;
++			oracles_.frame(oracles_.ctx, 2, true);
++			intreq_.setEventTime<intevent_end>(cc);
++		}
++		if (oracles_.frame && ((ioamhram_[0x140] ^ data) & lcdc_en))
++			oraclesLcdc(ioamhram_[0x140], data, cc);
++		else if (ioamhram_[0x140] != data) {
+ 			if ((ioamhram_[0x140] ^ data) & lcdc_en) {
+ 				unsigned const stat = data & lcdc_en ? ioamhram_[0x141] : lcd_.getStat(ioamhram_[0x145], cc);
+ 				bool const hdmaEnabled = lcd_.hdmaIsEnabled();
+@@ -1518,6 +1548,120 @@
+ 	return -1;
+ }
+ 
++void Memory::oraclesWrite(unsigned const p, unsigned const data, unsigned long const cc) {
++	if (p - 0xFF40u < 0x2Cu) {
++		/* LY and STAT's mode, which this core computes when read, put where the hook reads them, then put back. */
++		unsigned char const ly = ioamhram_[0x144], stat = ioamhram_[0x141];
++		ioamhram_[0x144] = lcd_.getLyReg(cc);
++		ioamhram_[0x141] = (stat & ~3u) | (lcd_.getStat(ioamhram_[0x145], cc) & 3u);
++		oracles_.write(oracles_.ctx, p, data);
++		(void)ly;
++		ioamhram_[0x141] = stat;
++	} else
++		oracles_.write(oracles_.ctx, p, data);
++}
++
++/* The LCD turned on or off with the frame hook set (nontrivial_ff_write's own handling, then the frames scheduled as
++ * SameBoy schedules them: the first vblank of a scan where it falls, and the frames of a screen off one frame apart
++ * from the last vblank). */
++void Memory::oraclesLcdc(unsigned const old, unsigned const data, unsigned long const cc) {
++	unsigned const stat = data & lcdc_en ? ioamhram_[0x141] : lcd_.getStat(ioamhram_[0x145], cc);
++	bool const hdmaEnabled = lcd_.hdmaIsEnabled();
++
++	lcd_.lcdcChange(data, cc);
++	ioamhram_[0x144] = 0;
++	ioamhram_[0x141] &= 0xF8;
++
++	if (data & lcdc_en) {
++		if (ioamhram_[0x141] & lcdstat_lycirqen && ioamhram_[0x145] == 0 && !(stat & lcdstat_lycflag))
++			intreq_.flagIrq(2);
++
++		oraclesLcdTurnedOn_ = true;
++		intreq_.setEventTime<intevent_blit>(lcd_.nextMode1IrqTime());
++	} else {
++		ioamhram_[0x141] |= stat & lcdstat_lycflag;
++		unsigned long const next = oraclesLastVblank_ + (lcd_cycles_per_frame << isDoubleSpeed());
++		intreq_.setEventTime<intevent_blit>(next > cc ? next : cc);
++
++		if (hdmaEnabled)
++			flagHdmaReq(intreq_);
++	}
++
++	(void)old;
++	ioamhram_[0x140] = data;
++}
++
++/* The end of a frame with the frame hook set: its type and image as SameBoy gives them, then the run ends. */
++unsigned long Memory::oraclesBlit(unsigned long cc) {
++	bool const lcden = ioamhram_[0x140] & lcdc_en;
++	unsigned long const blitTime = intreq_.eventTime(intevent_blit);
++	unsigned long const repeatWithin = (144ul * lcd_cycles_per_line + 1820) << isDoubleSpeed();
++	bool const recent = oraclesScannedRecently_ && cc - oraclesLastScanned_ < repeatWithin;
++	int type = 0;
++	bool white = false;
++
++	if (!lcden) {
++		type = 1;
++		white = true;
++		oraclesScannedRecently_ = recent;
++	} else {
++		lcd_.updateScreen(false, cc, 0);
++		if (oraclesLcdTurnedOn_) {
++			oraclesLcdTurnedOn_ = false;
++			if (recent)
++				type = 3;
++			else
++				white = true;
++		}
++		oraclesLastScanned_ = cc;
++		oraclesScannedRecently_ = true;
++	}
++
++	oraclesLastVblank_ = cc;
++	{
++		/* LY and STAT's mode, which this core computes when read, put where the hook reads them; LY left there (only
++		 * written otherwise), STAT put back (its reads add the mode to it). */
++		unsigned char const stat = ioamhram_[0x141];
++		ioamhram_[0x144] = lcd_.getLyReg(cc);
++		ioamhram_[0x141] = (stat & ~3u) | (lcd_.getStat(ioamhram_[0x145], cc) & 3u);
++		oracles_.frame(oracles_.ctx, type, white);
++		ioamhram_[0x141] = stat;
++	}
++
++	/* The run ends here, before the events due now (the vblank interrupt among them): the next run takes them first. */
++	intreq_.setEventTime<intevent_blit>(disabled_time);
++	intreq_.setEventTime<intevent_end>(disabled_time);
++
++	blanklcd_ = false;
++	intreq_.setEventTime<intevent_blit>(blitTime + (lcd_cycles_per_frame << isDoubleSpeed()));
++	return cc;
++}
++
++unsigned char *Memory::oraclesArea(int const which, std::size_t *const size, unsigned *const bank) {
++	unsigned char *data = 0;
++	std::size_t length = 0;
++	unsigned current = 0;
++	switch (which) {
++	case 0: { int l = 0; unsigned char *d = 0; cart_.getMemoryArea(2, &d, &l); data = d; length = l; current = cart_.getAddrBank(0xD000); } break;
++	case 1: data = cart_.vramdata(); length = 2 * vrambank_size(); current = cart_.getAddrBank(0x8000); break;
++	case 2: data = ioamhram_; length = 0xA0; break;
++	case 3: data = ioamhram_ + 0x180; length = 0x7F; break;
++	case 4: data = ioamhram_ + 0x100; length = 0x80; break;
++	case 5: { int l = 0; unsigned char *d = 0; cart_.getMemoryArea(1, &d, &l); data = d; length = l; current = cart_.getAddrBank(0x4000); } break;
++	case 6: { int l = 0; unsigned char *d = 0; cart_.getMemoryArea(3, &d, &l); data = l ? d : 0; length = l; current = cart_.getAddrBank(0xA000); } break;
++	case 7: data = lcd_.oraclesBgpData(); length = 0x40; break;
++	case 8: data = lcd_.oraclesObjpData(); length = 0x40; break;
++	default: break;
++	}
++	if (!data)
++		length = 0, current = 0;
++	if (size)
++		*size = length;
++	if (bank)
++		*bank = current;
++	return data;
++}
++
+ SYNCFUNC(Memory) {
+ 	SSS(cart_);
+ 	SSS(sgb_);
+@@ -1540,4 +1684,9 @@
+ 	NSS(linked_);
+ 	NSS(linkClockTrigger_);
+ 	NSS(totalSamplesEmitted_);
++	NSS(oraclesOpcodeAddress_);
++	NSS(oraclesLastVblank_);
++	NSS(oraclesLastScanned_);
++	NSS(oraclesScannedRecently_);
++	NSS(oraclesLcdTurnedOn_);
+ }
+diff -ruN a/src/memory.h b/src/memory.h
+--- a/src/memory.h
++++ b/src/memory.h
+@@ -97,7 +97,10 @@
+ 		if (callbacksActive && readCallback_)
+ 			readCallback_(p, callbackCycleOffset(cc));
+ 
+-		return p < 0x80 ? nontrivial_ff_read(p, cc) : ioamhram_[p + 0x100];
++		unsigned const value = p < 0x80 ? nontrivial_ff_read(p, cc) : ioamhram_[p + 0x100];
++		if (callbacksActive && oracles_.read)
++			oracles_.read(oracles_.ctx, 0xFF00 | p);
++		return value;
+ 	}
+ 
+ 	struct CDMapResult {
+@@ -144,6 +147,16 @@
+ 
+ 	template <bool peek, bool execute, bool opcode, bool callbacksActive>
+ 	unsigned read(unsigned p, unsigned long cc) {
++		unsigned const value = readImpl<peek, execute, opcode, callbacksActive>(p, cc);
++		if (!peek && execute && opcode)
++			oraclesOpcodeAddress_ = p;
++		if (!peek && callbacksActive && oracles_.read)
++			oracles_.read(oracles_.ctx, p);
++		return value;
++	}
++
++	template <bool peek, bool execute, bool opcode, bool callbacksActive>
++	unsigned readImpl(unsigned p, unsigned long cc) {
+ 		if (!peek && callbacksActive && !execute && readCallback_)
+ 			readCallback_(p, callbackCycleOffset(cc));
+ 		else if (!peek && callbacksActive && execute && opcode && execCallback_)
+@@ -213,6 +226,9 @@
+ 
+ 	template <bool poke, bool callbacksActive>
+ 	void write(unsigned p, unsigned data, unsigned long cc) {
++		if (!poke && callbacksActive && oracles_.write)
++			oraclesWrite(p, data, cc);
++
+ 		if (cart_.isMbc2() && (p >= mm_sram_begin && p < mm_wram_begin))
+ 			p &= 0xA1FF;
+ 
+@@ -235,6 +251,9 @@
+ 
+ 	template <bool callbacksActive>
+ 	void ff_write(unsigned p, unsigned data, unsigned long cc) {
++		if (callbacksActive && oracles_.write)
++			oraclesWrite(0xFF00 | p, data, cc);
++
+ 		if (p - 0x80u < 0x7Fu)
+ 			ioamhram_[p + 0x100] = data;
+ 		else
+@@ -296,7 +315,18 @@
+ 		cart_.setRemoteCallback(callback);
+ 	}
+ 
+-	inline bool slowCallbacksActive() { return readCallback_ || writeCallback_ || execCallback_ || cdCallback_; }
++	inline bool slowCallbacksActive() {
++		return readCallback_ || writeCallback_ || execCallback_ || cdCallback_ || oracles_.read || oracles_.write || oracles_.exec;
++	}
++
++	/* The Oracles Project's additions. */
++	void setOraclesHooks(OraclesHooks const &hooks) { oracles_ = hooks; }
++	void oraclesExec(unsigned opcode) {
++		if (oracles_.exec)
++			oracles_.exec(oracles_.ctx, oraclesOpcodeAddress_, opcode);
++	}
++	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank);
++	void oraclesStop(unsigned long cc) { intreq_.setEventTime<intevent_end>(cc); }
+ 
+ 	void setEndtime(unsigned long cc, unsigned long inc);
+ 
+@@ -411,6 +441,18 @@
+ 
+ 	unsigned long long totalSamplesEmitted_;
+ 
++	/* The Oracles Project: the hooks, and SameBoy's frames (in cycles of this instance's counter). */
++	OraclesHooks oracles_;
++	unsigned oraclesOpcodeAddress_;
++	unsigned long oraclesLastVblank_;
++	unsigned long oraclesLastScanned_;
++	bool oraclesScannedRecently_;
++	bool oraclesLcdTurnedOn_;
++	void oraclesWrite(unsigned p, unsigned data, unsigned long cc);
++	unsigned long oraclesBlit(unsigned long cc);
++	void oraclesLcdc(unsigned old, unsigned data, unsigned long cc);
++	void oraclesDecCycles(unsigned long &t, unsigned long dec) { t = t > dec ? t - dec : 0; }
++
+ 	void decEventCycles(IntEventId eventId, unsigned long dec);
+ 	void oamDmaInitSetup();
+ 	void updateOamDma(unsigned long cycleCounter);
+diff -ruN a/src/video.h b/src/video.h
+--- a/src/video.h
++++ b/src/video.h
+@@ -163,6 +163,8 @@
+ 	template<bool isReader>void SyncState(NewState *ns);
+ 
+ 	unsigned long *bgPalette() { return ppu_.bgPalette(); }
++	unsigned char *oraclesBgpData() { return bgpData_; }
++	unsigned char *oraclesObjpData() { return objpData_; }
+ 	unsigned long *spPalette() { return ppu_.spPalette(); }
+ 
+ 	void setScanlineCallback(void (*callback)(), int sl) { scanlinecallback = callback; scanlinecallbacksl = sl; }

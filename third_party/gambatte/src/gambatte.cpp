@@ -528,6 +528,32 @@ void GB::setSpeedupFlags(unsigned flags) {
 	p_->cpu.setSpeedupFlags(flags);
 }
 
+void GB::setOraclesHooks(OraclesHooks const &hooks) { p_->cpu.setOraclesHooks(hooks); }
+
+unsigned GB::oraclesSp() const { return p_->cpu.oraclesSp(); }
+
+unsigned char *GB::oraclesArea(int which, std::size_t *size, unsigned *bank) { return p_->cpu.oraclesArea(which, size, bank); }
+
+unsigned char GB::oraclesPeek(unsigned short address) { return p_->cpu.externalRead(address); }
+
+std::size_t GB::oraclesStateSize() {
+	NewStateDummy dummy;
+	SyncState<false>(&dummy);
+	return dummy.GetLength();
+}
+
+bool GB::oraclesSaveState(char *data, std::size_t size) {
+	NewStateExternalBuffer saver(data, size);
+	SyncState<false>(&saver);
+	return !saver.Overflow() && std::size_t(saver.GetLength()) == size;
+}
+
+bool GB::oraclesLoadState(char const *data, std::size_t size) {
+	NewStateExternalBuffer loader(const_cast<char *>(data), size);
+	SyncState<true>(&loader);
+	return !loader.Overflow() && std::size_t(loader.GetLength()) == size;
+}
+
 SYNCFUNC(GB) {
 	SSS(p_->cpu);
 	NSS(p_->loadflags);

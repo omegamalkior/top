@@ -120,3 +120,33 @@ if(ORACLES_RETROACHIEVEMENTS OR BUILD_TESTING)
         target_link_libraries(rcheevos PUBLIC m)   # fmod, in its values
     endif()
 endif()
+
+# ---- gambatte-core (pokemon-speedrunning), vendored with The Oracles Project's patch (third_party/gambatte/VERSION.md) --
+# GPL-2.0: a build that has it is distributed under the GPL-2.0 as a whole (third_party/gambatte/COPYING).
+set(GAMBATTE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/gambatte)
+add_library(gambatte STATIC
+    ${GAMBATTE_DIR}/src/bitmap_font.cpp ${GAMBATTE_DIR}/src/cpu.cpp ${GAMBATTE_DIR}/src/gambatte.cpp ${GAMBATTE_DIR}/src/initstate.cpp
+    ${GAMBATTE_DIR}/src/interrupter.cpp ${GAMBATTE_DIR}/src/interruptrequester.cpp ${GAMBATTE_DIR}/src/loadres.cpp ${GAMBATTE_DIR}/src/memory.cpp
+    ${GAMBATTE_DIR}/src/newstate.cpp ${GAMBATTE_DIR}/src/sound.cpp ${GAMBATTE_DIR}/src/state_osd_elements.cpp ${GAMBATTE_DIR}/src/statesaver.cpp
+    ${GAMBATTE_DIR}/src/tima.cpp ${GAMBATTE_DIR}/src/video.cpp
+    ${GAMBATTE_DIR}/src/mem/camera.cpp ${GAMBATTE_DIR}/src/mem/cartridge.cpp ${GAMBATTE_DIR}/src/mem/huc3_chip.cpp ${GAMBATTE_DIR}/src/mem/infrared.cpp
+    ${GAMBATTE_DIR}/src/mem/memptrs.cpp ${GAMBATTE_DIR}/src/mem/pakinfo.cpp ${GAMBATTE_DIR}/src/mem/remote.cpp ${GAMBATTE_DIR}/src/mem/rtc.cpp
+    ${GAMBATTE_DIR}/src/mem/sgb.cpp ${GAMBATTE_DIR}/src/mem/time.cpp
+    ${GAMBATTE_DIR}/src/mem/mbc/huc1.cpp ${GAMBATTE_DIR}/src/mem/mbc/huc3.cpp ${GAMBATTE_DIR}/src/mem/mbc/m161.cpp ${GAMBATTE_DIR}/src/mem/mbc/mbc0.cpp
+    ${GAMBATTE_DIR}/src/mem/mbc/mbc1.cpp ${GAMBATTE_DIR}/src/mem/mbc/mbc2.cpp ${GAMBATTE_DIR}/src/mem/mbc/mbc3.cpp ${GAMBATTE_DIR}/src/mem/mbc/mbc5.cpp
+    ${GAMBATTE_DIR}/src/mem/mbc/mmm01.cpp ${GAMBATTE_DIR}/src/mem/mbc/pocket_camera.cpp ${GAMBATTE_DIR}/src/mem/mbc/wisdom_tree.cpp
+    ${GAMBATTE_DIR}/src/mem/snes_spc/dsp.cpp ${GAMBATTE_DIR}/src/mem/snes_spc/SNES_SPC.cpp ${GAMBATTE_DIR}/src/mem/snes_spc/SNES_SPC_misc.cpp
+    ${GAMBATTE_DIR}/src/mem/snes_spc/SNES_SPC_state.cpp ${GAMBATTE_DIR}/src/mem/snes_spc/spc.cpp ${GAMBATTE_DIR}/src/mem/snes_spc/SPC_DSP.cpp
+    ${GAMBATTE_DIR}/src/mem/snes_spc/SPC_Filter.cpp
+    ${GAMBATTE_DIR}/src/sound/channel1.cpp ${GAMBATTE_DIR}/src/sound/channel2.cpp ${GAMBATTE_DIR}/src/sound/channel3.cpp ${GAMBATTE_DIR}/src/sound/channel4.cpp
+    ${GAMBATTE_DIR}/src/sound/duty_unit.cpp ${GAMBATTE_DIR}/src/sound/envelope_unit.cpp ${GAMBATTE_DIR}/src/sound/length_counter.cpp
+    ${GAMBATTE_DIR}/src/video/ly_counter.cpp ${GAMBATTE_DIR}/src/video/lyc_irq.cpp ${GAMBATTE_DIR}/src/video/next_m0_time.cpp
+    ${GAMBATTE_DIR}/src/video/ppu.cpp ${GAMBATTE_DIR}/src/video/sprite_mapper.cpp
+    ${GAMBATTE_DIR}/src/file/file.cpp ${GAMBATTE_DIR}/src/file/crc32.cpp)
+target_include_directories(gambatte SYSTEM PUBLIC ${GAMBATTE_DIR}/include)
+target_include_directories(gambatte PRIVATE ${GAMBATTE_DIR}/src ${GAMBATTE_DIR}/common)
+target_compile_definitions(gambatte PUBLIC HAVE_STDINT_H)
+set_target_properties(gambatte PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+if(NOT MSVC)
+    target_compile_options(gambatte PRIVATE -w -fno-exceptions -fno-rtti)
+endif()

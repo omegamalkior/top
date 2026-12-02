@@ -49,6 +49,18 @@ enum eCDLog_Flags {
 	eCDLog_Flags_Data = 4,
 };
 
+/* The Oracles Project: hooks with a context, one set per instance.  read: after each read of the bus by the CPU or a
+ * DMA transfer; write: before each write by the CPU; exec: when the CPU takes an opcode to run it, after its read;
+ * frame: at the end of each frame, cut as SameBoy cuts them (type: 0 normal, 1 LCD off, 2 artificial, 3 repeat; white:
+ * the frame shows a white screen, not the one drawn).  Any may be null. */
+struct OraclesHooks {
+	void *ctx;
+	void (*read)(void *ctx, unsigned address);
+	void (*write)(void *ctx, unsigned address, unsigned value);
+	void (*exec)(void *ctx, unsigned pc, unsigned opcode);
+	void (*frame)(void *ctx, int type, bool white);
+};
+
 class GB {
 public:
 	GB();
@@ -447,6 +459,16 @@ public:
 	void setSpeedupFlags(unsigned flags);
 
 	template<bool isReader>void SyncState(NewState *ns);
+
+	/* The Oracles Project's additions. */
+	void setOraclesHooks(OraclesHooks const &hooks);
+	unsigned oraclesSp() const;
+	/* which: 0 WRAM, 1 VRAM, 2 OAM, 3 HRAM, 4 IO, 5 ROM, 6 cartridge RAM, 7 BG palettes, 8 OBJ palettes (raw bytes). */
+	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank);
+	unsigned char oraclesPeek(unsigned short address);
+	std::size_t oraclesStateSize();
+	bool oraclesSaveState(char *data, std::size_t size);
+	bool oraclesLoadState(char const *data, std::size_t size);
 
 private:
 	struct Priv;

@@ -163,6 +163,8 @@ public:
 	template<bool isReader>void SyncState(NewState *ns);
 
 	unsigned long *bgPalette() { return ppu_.bgPalette(); }
+	unsigned char *oraclesBgpData() { return bgpData_; }
+	unsigned char *oraclesObjpData() { return objpData_; }
 	unsigned long *spPalette() { return ppu_.spPalette(); }
 
 	void setScanlineCallback(void (*callback)(), int sl) { scanlinecallback = callback; scanlinecallbacksl = sl; }

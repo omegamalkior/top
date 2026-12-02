@@ -579,6 +579,9 @@ void CPU::process(unsigned long const cycles) {
 				prefetched_ = false;
 			}
 
+			if (callbacksActive)
+				mem_.oraclesExec(opcode);
+
 			switch (opcode) {
 			case 0x00:
 				break;

@@ -80,6 +80,9 @@ public:
 		mem_.setCDCallback(cdc);
 	}
 
+	void setOraclesHooks(OraclesHooks const &hooks) { mem_.setOraclesHooks(hooks); }
+	unsigned oraclesSp() const { return sp; }
+	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank) { return mem_.oraclesArea(which, size, bank); }
 	void setTraceCallback(void (*callback)(void *)) {
 		traceCallback_ = callback;
 	}

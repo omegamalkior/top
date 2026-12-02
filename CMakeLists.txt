@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.19)
-project(the-oracles-project LANGUAGES C)
+project(the-oracles-project LANGUAGES C CXX)
 # The update check asks with NSURLSession on macOS (launcher/macos/update_fetch.m).
 if(APPLE)
     enable_language(OBJC)
@@ -21,6 +21,10 @@ string(JSON ORACLES_SAMEBOY_VERSION GET ${ORACLES_SAMEBOY_JSON} version)
 # mGBA's pinned commit has one source too, config/mgba.json.
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/config/mgba.json ORACLES_MGBA_JSON)
 string(JSON ORACLES_MGBA_COMMIT GET ${ORACLES_MGBA_JSON} commit)
+# gambatte-core's pinned commit, config/gambatte.json (third_party/gambatte/VERSION.md).
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/config/gambatte.json ORACLES_GAMBATTE_JSON)
+string(JSON ORACLES_GAMBATTE_COMMIT GET ${ORACLES_GAMBATTE_JSON} commit)
+string(SUBSTRING ${ORACLES_GAMBATTE_COMMIT} 0 8 ORACLES_GAMBATTE_VERSION)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -42,10 +46,10 @@ if(ANDROID)
 else()
     set(ORACLES_DEFAULT_CORE_FOR_PLATFORM sameboy)
 endif()
-set(ORACLES_DEFAULT_CORE ${ORACLES_DEFAULT_CORE_FOR_PLATFORM} CACHE STRING "The core the launcher's games run on until the player chooses one: sameboy or mgba")
-set_property(CACHE ORACLES_DEFAULT_CORE PROPERTY STRINGS sameboy mgba)
-if(NOT ORACLES_DEFAULT_CORE MATCHES "^(sameboy|mgba)$")
-    message(FATAL_ERROR "ORACLES_DEFAULT_CORE is sameboy or mgba, not ${ORACLES_DEFAULT_CORE}")
+set(ORACLES_DEFAULT_CORE ${ORACLES_DEFAULT_CORE_FOR_PLATFORM} CACHE STRING "The core the launcher's games run on until the player chooses one: sameboy, mgba or gambatte")
+set_property(CACHE ORACLES_DEFAULT_CORE PROPERTY STRINGS sameboy mgba gambatte)
+if(NOT ORACLES_DEFAULT_CORE MATCHES "^(sameboy|mgba|gambatte)$")
+    message(FATAL_ERROR "ORACLES_DEFAULT_CORE is sameboy, mgba or gambatte, not ${ORACLES_DEFAULT_CORE}")
 endif()
 
 function(oracles_set_warnings target)
