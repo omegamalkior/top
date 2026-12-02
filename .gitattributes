@@ -11,3 +11,4 @@ third_party/rcheevos/** -whitespace -text
 *.ttf binary
 # A mod's identity hashes its Lua files (engine/mods/mod.c): LF in every checkout, as the routes that name it expect.
 *.lua text eol=lf
+third_party/gambatte/** -whitespace
