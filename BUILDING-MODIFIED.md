@@ -280,3 +280,9 @@ the animal was drawn cut along the line: his sprites are a block of several, and
 (`companion_build`), draws under the status bar's rows those of his entries that stand there (his head above a
 room's top line, `companion_entry`), and draws the ones the game does not write at all, past the screen's bottom or
 right edge (`companion_outside`), into Link's sub-pixel layer when he is ridden.
+- What Link holds out is drawn the same way (the weapon item, the items' object 6: the sword, a rod): swung across a
+  room's right or bottom line, where portals and doors stand, the blade has no OAM entry (x $a8 or more) and was
+  not shown at all.  Its fields are a frame ahead of the OAM on screen and a swing changes pose every few frames, so
+  the sprites drawn are those built the frame before, at their place in the world; taken from the same frame, the
+  blade showed twice for a frame.  Checked on a savestate in Subrosia, Link on a room's right line swinging right:
+  no blade before, the whole swing after.  Not checked: the bottom and left lines, a rod, the spin.

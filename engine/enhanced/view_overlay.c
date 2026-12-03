@@ -199,22 +199,32 @@ int oracles_enhanced_view_link_drawn(const OraclesEnhancedView *v, int *x, int *
  * row has no entry, and the band showed him cut along the line.  His sprites are built from his fields as the game
  * would write them, and placed where the frame on screen has him: by the offset of one of them the OAM holds from the
  * place his fields give it (the OAM a frame or two behind them), else as Link's built ones are.  `with_link`: he stands
- * at Link's place, ridden, and what is made of him goes to Link's layer with the rest of him (view_phase.c). */
+ * at Link's place, ridden, and what is made of him goes to Link's layer with the rest of him (view_phase.c).
+ *
+ * So is what Link holds out (the weapon item, the items' object 6: the sword, a rod, the shield): swung across a
+ * room's right or bottom line, or far enough past its left one, the blade has no entry at all and was not shown; it
+ * goes to Link's layer always, being his.  Its fields are a frame ahead of the OAM on screen, and a swing changes its
+ * pose from one frame to the next: what is drawn is what was built the frame before, at the place in the world it was
+ * built for, else the blade showed twice, the pose before in the core's image and the next one past the line. */
+#define WEAPON_ITEM 6u
 typedef struct companion_sprites {
     OraclesObjectSprite sprites[ORACLES_OBJECT_SPRITES_MAX];
     int count, dx, dy, with_link;
+    int32_t world_x, world_y;   /* the weapon's: the world's place of the game's screen it was built on */
 } companion_sprites;
 
-static void companion_build(OraclesEnhancedView *v, const uint8_t *oam, unsigned height, companion_sprites *c)
+static void companion_build(OraclesEnhancedView *v, const uint8_t *oam, unsigned height, unsigned index, companion_sprites *c)
 {
     const OraclesEnhancedObservation *ob = &v->observation;
-    const uint8_t *companion = oracles_guest_object(v->guest, 1, 0), *link = oracles_guest_object(v->guest, 0, 0);
+    const uint8_t *companion = oracles_guest_object(v->guest, index, 0), *link = oracles_guest_object(v->guest, 0, 0);
     c->count = 0;
     if (!companion || !link || !v->rom || height != 16u || !ob->playing || ob->cutscene) return;
     const int built = oracles_object_sprites_build(v->guest, companion, v->rom, v->rom_size, c->sprites, ORACLES_OBJECT_SPRITES_MAX);
     if (built <= 0) return;
     int found = 0, best = 0;
-    for (int i = 0; i < built; i++) {
+    /* The weapon's is not looked for in the OAM: a swing's poses share their tiles 8 px apart, and the pose before,
+     * which the OAM still holds, was taken for this one moved. */
+    for (int i = 0; i < built && index != WEAPON_ITEM; i++) {
         const OraclesObjectSprite *s = &c->sprites[i];
         if (s->effect != ORACLES_SPRITE_OWN || !s->in_window) continue;
         for (unsigned k = 0; k < 40u; k++) {
@@ -228,12 +238,14 @@ static void companion_build(OraclesEnhancedView *v, const uint8_t *oam, unsigned
     }
     if (!found) {
         const OraclesGuestTables *t = oracles_guest_tables(v->guest);
-        c->dx = ob->world.origin_x + (int16_t)oracles_guest_read16(v->guest, t->camera_x) - ob->window_left - ob->link_step_x;
-        c->dy = ob->world.origin_y + (int16_t)oracles_guest_read16(v->guest, t->camera_y) - ob->window_top - ob->link_step_y;
+        c->world_x = ob->world.origin_x + (int16_t)oracles_guest_read16(v->guest, t->camera_x);
+        c->world_y = ob->world.origin_y + (int16_t)oracles_guest_read16(v->guest, t->camera_y);
+        c->dx = c->world_x - ob->window_left - ob->link_step_x;
+        c->dy = c->world_y - ob->window_top - ob->link_step_y;
     }
     const int32_t px = (int32_t)(companion[ORACLES_OBJ_XH] << 8 | companion[ORACLES_OBJ_X]) - (int32_t)(link[ORACLES_OBJ_XH] << 8 | link[ORACLES_OBJ_X]);
     const int32_t py = (int32_t)(companion[ORACLES_OBJ_YH] << 8 | companion[ORACLES_OBJ_Y]) - (int32_t)(link[ORACLES_OBJ_YH] << 8 | link[ORACLES_OBJ_Y]);
-    c->with_link = px > -256 && px < 256 && py > -256 && py < 256;
+    c->with_link = index == WEAPON_ITEM || (px > -256 && px < 256 && py > -256 && py < 256);
     c->count = built;
 }
 
@@ -287,8 +299,13 @@ void ev_overlay_edge_sprites(OraclesEnhancedView *v, int32_t camera_x, int32_t c
     edge_sprite entries[41];
     unsigned count = 0;
     int link_present = 0, link_shown = 0, left_line = -1, on_line = 0;
-    static companion_sprites companion;
-    companion_build(v, oam, height, &companion);
+    static companion_sprites companion, weapon, weapon_next;
+    companion_build(v, oam, height, 1u, &companion);
+    weapon = weapon_next;   /* the frame before's, which the OAM on screen is of */
+    weapon.dx = weapon.world_x - ob->window_left;
+    weapon.dy = weapon.world_y - ob->window_top;
+    companion_build(v, oam, height, WEAPON_ITEM, &weapon_next);
+    if (!weapon_next.count) weapon.count = 0;   /* put away: nothing of it is left on screen to go with */
     for (unsigned i = 0; i < 40u; i++) {
         if (oam[i * 4] == 0) continue;
         const edge_sprite probe = { oam[i * 4], oam[i * 4 + 1], oam[i * 4 + 2], oam[i * 4 + 3] };
@@ -340,12 +357,13 @@ void ev_overlay_edge_sprites(OraclesEnhancedView *v, int32_t camera_x, int32_t c
         /* The lines under the status bar: the bar's own sprites (the item
          * icons) live there, so only Link's sprite, walking up past the
          * room's top, is drawn into the world above the room. */
-        /* So is the companion's, his head above the room's top line. */
-        const int link_entry = sy < 0 && (link_column(v, &entries[i]) >= 0 || companion_entry(&companion, &entries[i]));
+        /* So is the companion's, his head above the room's top line, and the weapon's, held up there. */
+        const int link_entry = sy < 0 && (link_column(v, &entries[i]) >= 0 || companion_entry(&companion, &entries[i]) || companion_entry(&weapon, &entries[i]));
         draw_sprite_outside(v, sx, sy, entries[i].tile, entries[i].attr, height, link_entry ? ROWS_ALL : ROWS_BELOW_BAR, camera_x, camera_y,
                             (unsigned)i == rebuilt || i == left_line);
     }
     companion_outside(v, &companion, height, camera_x, camera_y);
+    companion_outside(v, &weapon, height, camera_x, camera_y);
     if (left_line >= 0) {
         if (on_line) v->link_left_line_frames++;
         /* In the water his layer takes that column too, as it takes a rebuilt one: his halves at one fraction. */
