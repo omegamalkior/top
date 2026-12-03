@@ -21,6 +21,8 @@ extern "C" {
 
 #define ORACLES_HOST_DEFAULT_CATCH_UP_FRAMES 8u
 #define ORACLES_HOST_MAX_CATCH_UP_FRAMES 3600u
+/* The states the rewind goes back each frame it is held (oracles_host_run_config's on_rewind): three times the game's speed. */
+#define ORACLES_HOST_REWIND_STATES 3
 
 typedef enum oracles_host_event_type {
     ORACLES_HOST_EVENT_QUIT = 1,
@@ -187,9 +189,10 @@ typedef struct oracles_host_run_config {
     void *on_command_opaque;
     /* The speeds a player holds (the backend's speed): 1 when this run takes them.
      * Turbo: every other frame is played but neither shown nor heard nor waited for, so the game goes twice as fast.
-     * Rewind: before each frame on_rewind(opaque, 1) puts the game one state back (1 when it did; the frame then played
-     * from it is shown, not heard); once the player lets go, on_rewind(opaque, 0) says the game goes forward again.
-     * Without on_rewind the rewind does nothing. */
+     * Rewind: before each frame on_rewind(opaque, ORACLES_HOST_REWIND_STATES) puts the game that many states back, or
+     * as far as it can (1 when it went back at all; the frame then played from it is shown, its sound backwards); once
+     * the player lets go, on_rewind(opaque, 0) says the game goes forward again.  Without on_rewind the rewind does
+     * nothing. */
     int speeds;
     int (*on_rewind)(void *opaque, int back);
     void *rewind_opaque;

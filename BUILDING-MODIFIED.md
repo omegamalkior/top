@@ -93,8 +93,9 @@ with fifteen changes. `oracles-qol-changes.patch` at the top of this tree is the
     3600 frames (a minute), only the latest whole and the others as what differs from the one after (new files
     `engine/core/rewind.c`, `rewind.h`, `tests/test_rewind.c`: about 90 KiB plus a few hundred bytes to a few KiB a
     frame); each frame held, the state before is loaded as a savestate of the same session is and the frame played
-    from it is shown, without sound (Rewind in `launcher/session_state.c`).  Enhanced shows the framed game
-    meanwhile, as F3 does, and the wide world again once let go.  `rewind=on|off` in settings.txt, on by default.
+    from it is shown, without sound (Rewind in `launcher/session_state.c`).  Enhanced stays on the wide world
+    meanwhile (see "The rewind three times as fast, in the wide world" below).  `rewind=on|off` in settings.txt, on by
+    default.
     A trigger that is the menu's (`menu_pad=lefttrigger` or `righttrigger`) stays the menu's.  Neither in a game
     started with --rom, nor while a route is replayed or recorded.
 
@@ -157,6 +158,19 @@ of the executable's own (`oracles_user_dir` in `launcher/portable.c`): the game 
 Turbo shows two frames in five (item 14's "twice as fast" is now two and a half times); the rewind goes back three
 states in two frames and plays each frame's sound backwards, without the fade in a load starts
 (`engine/host/host.c`, `oracles_core_audio_unfaded`).
+
+## The rewind three times as fast, in the wide world
+
+The rewind goes back three states each frame held (`ORACLES_HOST_REWIND_STATES` in `engine/host/oracles_host.h`): the
+host asks for the three at once, and the session steps the history back three times and loads the last state alone
+(`oracles_session_rewind` in `launcher/session_state.c`), so the cost is one load a frame as before.  Each shown frame's
+sound is still played backwards.
+
+Enhanced no longer turns to the framed game while it rewinds.  Each rewind load goes through
+`oracles_enhanced_view_rewind_state` (`engine/enhanced/view_state.c`), which is the state load except that the rooms
+drawn around and the coarse list are kept: the per-room reads and the coarse list judge them against the game loaded,
+as after any frame played (`ev_invalidate_by_reads`), so a room the rewind changed is drawn again and the others stay.
+Before, every load threw the whole cache away and the band was black around the room until the player let go.
 
 ## B pressed while an item button's item is still on it
 

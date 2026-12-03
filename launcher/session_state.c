@@ -402,9 +402,9 @@ int oracles_session_load_switch_state(session *s, char *message, size_t capacity
  * player holds the rewind (the host's on_rewind): each frame the state before is loaded, as a savestate of this very
  * session is, and the frame played from it is shown, so the game is seen running backwards.
  *
- * Enhanced shows the framed game while it rewinds, as F3 does: each load makes the view forget the rooms it drew
- * around, which it could not draw again a frame later.  Let go, the wide world comes back and the rooms are drawn
- * again, as after F7.  Not while a route is replayed or recorded, which a state loaded would end. */
+ * Enhanced stays on the wide world while it rewinds: the rooms drawn around are kept through each load
+ * (oracles_enhanced_view_rewind_state), those the rewind changed drawn again.  Not while a route is replayed or
+ * recorded, which a state loaded would end. */
 #define REWIND_STATES (60u * 60u)                 /* a minute of frames */
 #define REWIND_BYTES ((size_t)192u * 1024u * 1024u)
 
@@ -434,25 +434,27 @@ void oracles_session_rewind_capture(session *s)
     if (oracles_rewind_push(s->rewind, data, size) != 0) fprintf(stderr, "oracles: rewind: out of memory, its history starts again\n");
 }
 
-/* The host's on_rewind: with `back`, the game one state back (1 when it is; 0 with nothing kept, the game then plays
- * on); without, the player let go. */
+/* The host's on_rewind: with `back`, the game that many states back, or to the oldest kept, the last of them alone
+ * loaded (1 when it is; 0 with nothing kept, the game then plays on); without, the player let go. */
 int oracles_session_rewind(void *opaque, int back)
 {
     session *s = opaque;
     if (!back) {
         if (!s->rewinding) return 0;
         s->rewinding = 0;
-        /* The wide world again, where the rewind framed it. */
-        if (s->rewind_framed && s->view && oracles_enhanced_view_framed_only(s->view)) oracles_enhanced_view_toggle(s->view);
-        s->rewind_framed = 0;
         fprintf(stderr, "oracles: rewind: %u frames gone back; the game goes on from there\n", s->rewound);
         return 0;
     }
     if (!s->rewind || s->playing || s->recording || s->state_restart) return 0;
     size_t size = 0;
     int oldest = 0;
-    const uint8_t *state = oracles_rewind_back(s->rewind, &size, &oldest);
-    if (!state) return 0;
+    const uint8_t *state = NULL;
+    unsigned gone = 0;
+    for (int b = 0; b < back && !oldest; b++) {
+        state = oracles_rewind_back(s->rewind, &size, &oldest);
+        if (!state) return 0;
+        if (!oldest) gone++;
+    }
     uint8_t *host_state = NULL;
     size_t host_state_size = 0;
     char error[320];
@@ -465,11 +467,10 @@ int oracles_session_rewind(void *opaque, int back)
     if (!s->rewinding) {
         s->rewinding = 1;
         s->rewound = 0;
-        if (s->view && !oracles_enhanced_view_framed_only(s->view)) { oracles_enhanced_view_toggle(s->view); s->rewind_framed = 1; }
     }
-    if (!oldest) s->rewound++;
+    s->rewound += gone;
     state_loaded(s, state, size, 1);
-    if (host_state && s->view) oracles_enhanced_view_load_state(s->view, host_state, host_state_size);
+    if (host_state && s->view) oracles_enhanced_view_rewind_state(s->view, host_state, host_state_size);
     free(host_state);
     return 1;
 }

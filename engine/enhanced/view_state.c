@@ -290,21 +290,25 @@ void ev_half_forget(OraclesEnhancedView *v)
     ev_hidden_forget(v);
 }
 
-/* A state loaded: the rooms the view had made, the tints and the darkness it kept are taken again from it. */
-static void forget_rooms_at_load(OraclesEnhancedView *v)
+/* A state loaded: the rooms the view had made, the tints and the darkness it kept are taken again from it.  A rewind's
+ * state, a frame or two before the one shown, keeps the rooms made and the coarse list: each is judged against the game
+ * as it is now, as after a frame played (ev_invalidate_by_reads), and what the rewind undid goes alone. */
+static void forget_rooms_at_load(OraclesEnhancedView *v, int keep_rooms)
 {
     v->scroll_loaded = 0;   /* the scroll the state was saved in, its own record (oracles_enhanced_view_load_scroll_state) */
     oracles_enhanced_tint_forget(v->tint_memories);   /* a scene's tint is taken afresh */
     v->transition_mix = 0;
-    ev_invalidate_all(v);
-    v->coarse_len = 0;   /* the coarse list is taken again from the state loaded */
+    if (!keep_rooms) {
+        ev_invalidate_all(v);
+        v->coarse_len = 0;   /* the coarse list is taken again from the state loaded */
+    }
     v->black_loaded = 1;   /* the band fills again (view_black.c) */
     v->since_load = 1;
     v->load_frame = v->frame;
     ev_hidden_forget(v);   /* the rooms the state loaded keeps dark are shown so at once */
 }
 
-int oracles_enhanced_view_load_state(OraclesEnhancedView *v, const uint8_t *data, size_t size)
+static int load_state(OraclesEnhancedView *v, const uint8_t *data, size_t size, int keep_rooms)
 {
     if (oracles_guest_half_passage(v->guest)) {   /* nothing of the view to take up: the core's image until the game is in play */
         v->passage_loaded = 1;
@@ -385,8 +389,18 @@ int oracles_enhanced_view_load_state(OraclesEnhancedView *v, const uint8_t *data
         for (unsigned b = 0; b < 4u; b++) { cols |= (uint32_t)loop[4 + b] << (8u * b); rows |= (uint32_t)loop[8 + b] << (8u * b); }
         v->observer.loop_cols = (int32_t)cols; v->observer.loop_rows = (int32_t)rows; v->observer.loop_epoch = v->observer.epoch;
     }
-    forget_rooms_at_load(v);
+    forget_rooms_at_load(v, keep_rooms);
     return 0;
+}
+
+int oracles_enhanced_view_load_state(OraclesEnhancedView *v, const uint8_t *data, size_t size)
+{
+    return load_state(v, data, size, 0);
+}
+
+int oracles_enhanced_view_rewind_state(OraclesEnhancedView *v, const uint8_t *data, size_t size)
+{
+    return load_state(v, data, size, 1);
 }
 
 int oracles_enhanced_view_state_other_width(const OraclesEnhancedView *v, const uint8_t *data, size_t size)
@@ -412,5 +426,5 @@ void oracles_enhanced_view_load_state_other_width(OraclesEnhancedView *v)
     v->observer.band_width = band_width;
     v->observer.band_height = band_height;
     forget_frames(v);
-    forget_rooms_at_load(v);
+    forget_rooms_at_load(v, 0);
 }

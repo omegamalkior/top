@@ -91,7 +91,6 @@ typedef struct session {
     char switch_path[PATH_MAX_LENGTH + 16];   /* <save>.state.switch: the game carried to another surface (auto_display.h) */
     OraclesRewind *rewind;      /* the last minute's states, a player's game (session_state.c's Rewind); NULL without */
     int rewinding;              /* the player holds the rewind: the frames played are those gone back to, and are not kept */
-    int rewind_framed;          /* the rewind put Enhanced on the framed game, to put back */
     unsigned rewound;           /* the frames gone back in this rewind */
     int auto_load;              /* the savestate is to be loaded at once (the launcher skipped); auto_load_done once tried */
     int auto_load_done;

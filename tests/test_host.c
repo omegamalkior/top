@@ -314,7 +314,7 @@ static int (*speed_base_audio)(void *, const oracles_host_audio_chunk *);
 static int held_speed(void *opaque) { (void)opaque; const int frame = speed_calls++; return frame >= speed_from && frame < speed_to ? speed_held : 0; }
 static int counted_present(void *opaque, const oracles_host_video_frame *frame) { speed_presents++; return speed_base_present(opaque, frame); }
 static int counted_audio(void *opaque, const oracles_host_audio_chunk *chunk) { speed_chunks++; return speed_base_audio(opaque, chunk); }
-static int on_rewind(void *opaque, int back) { (void)opaque; if (back) { rewind_backs++; return rewind_has_states; } rewind_ends++; return 0; }
+static int on_rewind(void *opaque, int back) { (void)opaque; if (back) { rewind_backs += back; return rewind_has_states; } rewind_ends++; return 0; }
 
 static void speeds_run(oracles_host_backend *backend, OraclesCore *core, int speeds, int held, int from, int to, int with_rewind, oracles_host_run_report *report)
 {
@@ -356,16 +356,16 @@ static void speeds(OraclesCore *core)
     /* A run that does not take the speeds: the triggers do nothing. */
     speeds_run(&backend, core, 0, 1, 0, 1000, 1, &report);
     CHECK(speed_presents == 100 && speed_calls == 0);
-    /* Rewind for the frames 30 to 50: asked to go back three times in two of them, each shown and heard, and told once
+    /* Rewind for the frames 30 to 50: asked to go back three states in each of them, each shown and heard, and told once
      * that the player let go. */
     rewind_has_states = 1;
     speeds_run(&backend, core, 1, -1, 30, 50, 1, &report);
-    CHECK(report.frames_presented == 100 && speed_presents == 100 && rewind_backs == 30 && rewind_ends == 1);
+    CHECK(report.frames_presented == 100 && speed_presents == 100 && rewind_backs == 60 && rewind_ends == 1);
     CHECK(speed_chunks <= 101 * (chunks_a_frame + 1) && speed_chunks >= 99 * chunks_a_frame);
     /* With nothing kept to go back to, the game plays on, heard, and nothing ends. */
     rewind_has_states = 0;
     speeds_run(&backend, core, 1, -1, 30, 50, 1, &report);
-    CHECK(speed_presents == 100 && rewind_backs == 20 && rewind_ends == 0 && speed_chunks >= 99 * chunks_a_frame);
+    CHECK(speed_presents == 100 && rewind_backs == 60 && rewind_ends == 0 && speed_chunks >= 99 * chunks_a_frame);
     /* Without a rewind (a session that keeps no states): the left trigger does nothing. */
     speeds_run(&backend, core, 1, -1, 30, 50, 0, &report);
     CHECK(speed_presents == 100 && rewind_backs == 0 && speed_chunks >= 99 * chunks_a_frame);

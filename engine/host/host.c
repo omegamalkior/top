@@ -234,7 +234,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
     uint64_t budget_ns = 0;
     unsigned buttons = 0;
     int started = 0, quit = 0;
-    unsigned turbo_phase = 0, rewind_phase = 0;   /* turbo's frame of five; the rewind's frame of two */
+    unsigned turbo_phase = 0;   /* turbo's frame of five */
     int rewinding = 0, turbo_skip = 0;   /* the speeds held (config->speeds): going back; turbo's frame in between */
     int result = ORACLES_HOST_BACKEND_FAILED;
     static int16_t audio_chunk[AUDIO_CHUNK_SAMPLES];
@@ -389,17 +389,16 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
          * turbo plays one frame in two unseen, unheard and unwaited. */
         const int speed = config->speeds && backend->speed ? backend->speed(backend->opaque) : 0;
         int unheard = 0, unseen = 0;
-        /* The rewind goes back three states in two frames (one and a half times the game's speed), and is heard: each
-         * frame's sound backwards, without the fade in a load starts.  Turbo shows two frames in five (two and a half
+        /* The rewind goes back three states a frame (three times the game's speed), and is heard: each frame's sound
+         * backwards, without the fade in a load starts.  Turbo shows two frames in five (two and a half
          * times the speed), the three between unseen, unheard and unwaited. */
         int backwards = 0;
-        if (speed < 0 && config->on_rewind && config->on_rewind(config->rewind_opaque, 1)) {
+        if (speed < 0 && config->on_rewind && config->on_rewind(config->rewind_opaque, ORACLES_HOST_REWIND_STATES)) {
             rewinding = 1;
-            if (rewind_phase++ & 1u) config->on_rewind(config->rewind_opaque, 1);
             oracles_core_audio_unfaded(config->core);
             backwards = 1;
         }
-        else if (rewinding) { rewinding = 0; rewind_phase = 0; config->on_rewind(config->rewind_opaque, 0); }
+        else if (rewinding) { rewinding = 0; config->on_rewind(config->rewind_opaque, 0); }
         if (speed > 0 && !rewinding) { turbo_skip = !(turbo_phase == 0u || turbo_phase == 2u); turbo_phase = (turbo_phase + 1u) % 5u; if (turbo_skip) unheard = unseen = 1; }
         else { turbo_skip = 0; turbo_phase = 0; }
         const uint64_t frame_started_ns = (pacing || watching || (config->measure_frames && backend->monotonic_ns)) ? backend->monotonic_ns(backend->opaque) : 0;
