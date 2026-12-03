@@ -470,7 +470,14 @@ int oracles_session_rewind(void *opaque, int back)
     }
     s->rewound += gone;
     state_loaded(s, state, size, 1);
-    if (host_state && s->view) oracles_enhanced_view_rewind_state(s->view, host_state, host_state_size);
+    if (host_state && s->view && oracles_enhanced_view_rewind_state(s->view, host_state, host_state_size) == 0
+        && !oracles_enhanced_view_half_passage(s->view)) {
+        /* Taken in a scroll: the view goes on from the room left, as a savestate's load does, rather than framed. */
+        const uint8_t *scroll = NULL;
+        size_t scroll_size = 0;
+        if (oracles_state_view_scroll_state(state, size, &scroll, &scroll_size) == 0 && scroll_size)
+            oracles_enhanced_view_load_scroll_state(s->view, scroll, scroll_size);
+    }
     free(host_state);
     return 1;
 }

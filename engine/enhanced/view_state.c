@@ -377,10 +377,18 @@ static int load_state(OraclesEnhancedView *v, const uint8_t *data, size_t size, 
      * reference room is rebuilt from the guest at the next frame. */
     if (state.last_ordinal_present) v->frame = (uint32_t)(state.last_ordinal + 1u);
     const unsigned map_width = v->observer.map_width, band_width = v->observer.band_width, band_height = v->observer.band_height;
+    const OraclesEnhancedObserver before = v->observer;
     memset(&v->observer, 0, sizeof v->observer);
     v->observer.map_width = map_width;
     v->observer.band_width = band_width;
     v->observer.band_height = band_height;
+    if (keep_rooms) {
+        /* A rewind's: Link's last real place a frame or two later, where a state of him parked or warping (a fall, a
+         * cutscene's entry) holds him, as in play, rather than the view framed until he moves. */
+        v->observer.have_held = before.have_held;
+        v->observer.held_x = before.held_x; v->observer.held_y = before.held_y;
+        v->observer.held_group = before.held_group; v->observer.held_room = before.held_room;
+    }
     v->observer.epoch = state.epoch / 8u;
     forget_frames(v);
     if (have_loops) {
