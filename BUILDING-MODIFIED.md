@@ -159,6 +159,14 @@ Turbo shows two frames in five (item 14's "twice as fast" is now two and a half 
 states in two frames and plays each frame's sound backwards, without the fade in a load starts
 (`engine/host/host.c`, `oracles_core_audio_unfaded`).
 
+## More options in the pause menu
+
+The pause menu has a More options item above Quit to launcher: the home screen's page, opened on New Link sprite,
+Escape or B back to the pause (`ORACLES_HOME_ITEM_MORE` in `launcher/ui/ui_home_nav.c`, the page's Back in
+`launcher/ui/ui_page_options.c`, its clicks and wheel in `launcher/pause.c`).  A change is written to `settings.txt`
+at once (`store` in `launcher/home_games.c`) and used by the next game started.  The item is left out of the narrow
+menu.
+
 ## The notices at the top, the Link sprite's option named
 
 With the status bar floating, the reminder and the notices over a game ("State saved") are drawn two lines from the

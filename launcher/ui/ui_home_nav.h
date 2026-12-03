@@ -61,7 +61,8 @@ typedef enum OraclesHomeItemId {
     ORACLES_HOME_ITEM_SAVE_STATE,
     ORACLES_HOME_ITEM_LOAD_STATE,
     ORACLES_HOME_ITEM_ACHIEVEMENTS,   /* a build with RetroAchievements: their page, in the pause the session's list (ui_achievements.h) */
-    ORACLES_HOME_ITEM_QUIT_GAME
+    ORACLES_HOME_ITEM_QUIT_GAME,
+    ORACLES_HOME_ITEM_MORE            /* the pause's More options (ui_page_nav.h), opened on New Link sprite */
 } OraclesHomeItemId;
 
 typedef enum OraclesHomeAction {
@@ -157,7 +158,7 @@ typedef enum OraclesProfile {
 } OraclesProfile;
 
 
-#define ORACLES_HOME_MAX_ITEMS 8
+#define ORACLES_HOME_MAX_ITEMS 9
 #define ORACLES_HOME_MAX_HINTS 5
 #define ORACLES_HOME_STATE_LENGTH 64
 

@@ -185,7 +185,12 @@ OraclesHomeCommand oracles_options_act(OraclesHomeNav *nav, OraclesHomeAction ac
         case ORACLES_HOME_RIGHT:
         case ORACLES_HOME_OK: return step_value(nav, row, 1);
         case ORACLES_HOME_BACK:
-            /* Back to Settings, on More options. */
+            /* Back to the pause's menu, or to Settings, on More options. */
+            if (nav->in_game) {
+                nav->screen = ORACLES_SCREEN_PAUSE;
+                oracles_home_focus_item(nav, ORACLES_HOME_ITEM_MORE);
+                return ORACLES_HOME_STAY;
+            }
             nav->screen = ORACLES_SCREEN_ABOUT;
             nav->row = oracles_about_rows(nav) - 2u;
             return ORACLES_HOME_STAY;

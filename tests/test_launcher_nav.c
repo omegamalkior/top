@@ -829,6 +829,33 @@ static void more_options(void)
     CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_HOME && oracles_home_version_focused(&nav));
 }
 
+/* The pause's More options: shown once the settings filled the page's values, opened on the New Link sprite row, back
+ * to the pause on its item; left out of a narrow menu and of a nav without the values. */
+static void more_options_in_game(void)
+{
+    OraclesHomeNav nav;
+    OraclesHomeItem items[ORACLES_HOME_MAX_ITEMS];
+    oracles_home_init(&nav);
+    oracles_home_pause(&nav, ORACLES_HOME_GAME_SEASONS, ORACLES_PROFILE_ENHANCED, 0);
+    const unsigned before = oracles_home_items(&nav, items);
+    for (unsigned i = 0; i < before; i++) CHECK(items[i].id != ORACLES_HOME_ITEM_MORE);
+    nav.more[ORACLES_OPTION_SOUND_DELAY] = 40;
+    nav.more[ORACLES_OPTION_GRAPHICS_PATCH] = 1;
+    const unsigned n = oracles_home_items(&nav, items);
+    CHECK(n == before + 1u && n <= ORACLES_HOME_MAX_ITEMS);
+    CHECK(items[n - 2u].id == ORACLES_HOME_ITEM_MORE && items[n - 1u].id == ORACLES_HOME_ITEM_QUIT_GAME);
+    oracles_home_focus_item(&nav, ORACLES_HOME_ITEM_MORE);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_OPTIONS && nav.row == ORACLES_OPTION_GRAPHICS_PATCH);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_GRAPHICS_PATCH] == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_PAUSE);
+    oracles_home_items(&nav, items);
+    CHECK(items[nav.focus].id == ORACLES_HOME_ITEM_MORE);
+    oracles_home_pause(&nav, ORACLES_HOME_GAME_SEASONS, ORACLES_PROFILE_ENHANCED, 1);
+    nav.more[ORACLES_OPTION_SOUND_DELAY] = 40;
+    const unsigned narrow = oracles_home_items(&nav, items);
+    for (unsigned i = 0; i < narrow; i++) CHECK(items[i].id != ORACLES_HOME_ITEM_MORE);
+}
+
 int main(void)
 {
     if (!oracles_ui_fonts_load()) { fprintf(stderr, "FAIL the embedded fonts do not load\n"); return 1; }
@@ -843,6 +870,7 @@ int main(void)
     windows_refused();
     update_notice();
     more_options();
+    more_options_in_game();
     portable_row();
     if (failures) { fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     printf("launcher navigation: entries, fan games, disabled items and going back behave as expected\n");

@@ -174,6 +174,9 @@ unsigned oracles_home_items(const OraclesHomeNav *nav, OraclesHomeItem items[ORA
         /* The session's own: the reduced menu keeps it too. */
         if (nav->achievements.active) items[n++] = item(ORACLES_HOME_ITEM_ACHIEVEMENTS, "Achievements", NULL, 0, NULL);
 #endif
+        /* More options, the launcher's page, for the next game started: with the settings, not in the reduced menu, and
+         * only for a nav filled from the settings (its sound delay never 0), which alone can show and store them. */
+        if (!nav->narrow && nav->more[ORACLES_OPTION_SOUND_DELAY]) items[n++] = item(ORACLES_HOME_ITEM_MORE, oracles_about_more_label, NULL, 0, NULL);
         items[n++] = item(ORACLES_HOME_ITEM_QUIT_GAME, "Quit to launcher", NULL, 0, NULL);
         return n;
     }
@@ -451,6 +454,7 @@ static OraclesHomeCommand activate(OraclesHomeNav *nav, const OraclesHomeItem *i
         case ORACLES_HOME_ITEM_CONTROLS: oracles_controls_open(nav); return ORACLES_HOME_STAY;
         case ORACLES_HOME_ITEM_MODS: nav->screen = ORACLES_SCREEN_MODS; nav->row = 0; return ORACLES_HOME_STAY;
         case ORACLES_HOME_ITEM_CHEATS: nav->screen = ORACLES_SCREEN_CHEATS; nav->row = 0; return ORACLES_HOME_STAY;
+        case ORACLES_HOME_ITEM_MORE: oracles_options_open(nav); nav->row = ORACLES_OPTION_GRAPHICS_PATCH; return ORACLES_HOME_STAY;
         case ORACLES_HOME_ITEM_RESUME: return ORACLES_HOME_RESUME;
         case ORACLES_HOME_ITEM_SAVE_STATE: return ORACLES_HOME_SAVE_STATE;
         case ORACLES_HOME_ITEM_LOAD_STATE: return ORACLES_HOME_LOAD_STATE;

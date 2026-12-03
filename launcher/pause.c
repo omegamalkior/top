@@ -627,7 +627,8 @@ static void pointer(pause_loop *p, float x, float y, int click)
         return;
     } else if (hit.kind == ORACLES_UI_HIT_ROW) {
         if (!click) { if (hit.index != p->nav.row) { p->nav.row = hit.index; changed(p); } return; }
-        c = p->nav.screen == ORACLES_SCREEN_CHEATS ? oracles_cheats_click(&p->nav, hit.index, hit.option) : oracles_display_click(&p->nav, hit.index, hit.option);
+        c = p->nav.screen == ORACLES_SCREEN_CHEATS ? oracles_cheats_click(&p->nav, hit.index, hit.option)
+            : p->nav.screen == ORACLES_SCREEN_OPTIONS ? oracles_options_click(&p->nav, hit.index, hit.option) : oracles_display_click(&p->nav, hit.index, hit.option);
     } else if (hit.kind == ORACLES_UI_HIT_ITEM) {
         if (!click) { if (hit.index != oracles_home_focus(&p->nav)) { oracles_home_hover(&p->nav, hit.index); changed(p); } return; }
         c = oracles_home_click(&p->nav, hit.index);
@@ -699,6 +700,11 @@ static void handle(pause_loop *p, const SDL_Event *e)
 #endif
             break;
         case SDL_EVENT_MOUSE_WHEEL:
+            /* More options: a notch, the four options before or after. */
+            if (p->nav.screen == ORACLES_SCREEN_OPTIONS && e->wheel.y != 0.0f) {
+                if (oracles_options_scroll(&p->nav, e->wheel.y > 0.0f ? -1 : 1)) changed(p);
+                break;
+            }
             if (display_scrolls(p) && e->wheel.y != 0.0f) {
                 const float before = p->nav.display_scroll;
                 p->nav.display_scroll = oracles_ui_display_scrolled(&p->nav, e->wheel.y > 0.0f ? -DISPLAY_WHEEL_STEP : DISPLAY_WHEEL_STEP);
