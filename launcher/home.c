@@ -502,6 +502,7 @@ static void pointer(home_app *app, float x, float y, int click)
                                      : app->nav.screen == ORACLES_SCREEN_MODS ? oracles_mods_click(&app->nav, hit.index)
                                      : app->nav.screen == ORACLES_SCREEN_CHEATS ? oracles_cheats_click(&app->nav, hit.index, hit.option)
                                      : app->nav.screen == ORACLES_SCREEN_ABOUT ? oracles_about_click(&app->nav, hit.index, hit.option)
+                                     : app->nav.screen == ORACLES_SCREEN_OPTIONS ? oracles_options_click(&app->nav, hit.index, hit.option)
                                                                               : oracles_display_click(&app->nav, hit.index, hit.option);
         changed(app);
         command(app, c);

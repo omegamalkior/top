@@ -625,7 +625,8 @@ static void update_notice(void)
     /* Settings' Update check: left, right and OK turn it off and on, kept at once; off, the notice goes, the button
      * taking its place; a click on On or Off sets it. */
     CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT);
-    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 1 && nav.update_check);   /* Licences */
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 1 && nav.update_check);   /* More options */
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 2 && nav.update_check);   /* Licences */
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 0 && nav.update_check);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && !nav.update_check);
     /* No game chosen in the list: the host writes the change all the same, unlike a game's file or folder. */
@@ -635,7 +636,7 @@ static void update_notice(void)
     CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && nav.update_check);
     CHECK(oracles_about_click(&nav, 0, 1) == ORACLES_HOME_STORE && !nav.update_check);
     CHECK(oracles_about_click(&nav, 0, 1) == ORACLES_HOME_STAY && oracles_about_click(&nav, 0, -1) == ORACLES_HOME_STAY && !nav.update_check);
-    CHECK(oracles_about_click(&nav, 1, 1) == ORACLES_HOME_STAY && nav.row == 1 && !nav.update_check);   /* no Portable mode here: Licences */
+    CHECK(oracles_about_click(&nav, 1, 1) == ORACLES_HOME_STAY && nav.row == 1 && !nav.update_check);   /* no Portable mode here: More options, whose button alone opens */
     CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_HOME && !oracles_home_update_shown(&nav)
           && oracles_home_focus(&nav) == 5 && oracles_home_version_focused(&nav));
     CHECK(oracles_about_click(&nav, 0, 0) == ORACLES_HOME_STORE && nav.update_check && oracles_home_update_shown(&nav));
@@ -666,11 +667,11 @@ static void portable_row(void)
     nav.games[0].usable = 1;
     OraclesTone tone;
     nav.focus = 7;
-    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT && oracles_about_rows(&nav) == 2);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT && oracles_about_rows(&nav) == 3);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 1 && !oracles_about_portable_status(&nav, &tone));
-    CHECK(oracles_about_row_kind(&nav, 1) == ORACLES_ABOUT_ROW_LICENCES && oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 0);
+    CHECK(oracles_about_row_kind(&nav, 1) == ORACLES_ABOUT_ROW_MORE && oracles_about_row_kind(&nav, 2) == ORACLES_ABOUT_ROW_LICENCES && oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 0);
     nav.portable_shown = 1;
-    CHECK(oracles_about_rows(&nav) == 3 && !oracles_about_portable_status(&nav, &tone) && !oracles_about_portable_hint_shown(&nav));
+    CHECK(oracles_about_rows(&nav) == 4 && !oracles_about_portable_status(&nav, &tone) && !oracles_about_portable_hint_shown(&nav));
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == ORACLES_ABOUT_ROW_PORTABLE);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_PORTABLE && nav.portable_wanted == 1 && !nav.portable);
     CHECK(!strcmp(oracles_about_portable_status(&nav, &tone), "Copying\xe2\x80\xa6") && tone == ORACLES_TONE_NONE);
@@ -704,16 +705,122 @@ static void portable_row(void)
     CHECK(!strncmp(oracles_about_portable_status(&nav, &tone), "The game folder cannot be written in", 36) && tone == ORACLES_TONE_ERROR);
     nav.portable_status = ORACLES_PORTABLE_STATUS_FAILED;
     CHECK(!strcmp(oracles_about_portable_status(&nav, &tone), "The settings could not be copied: nothing changed.") && tone == ORACLES_TONE_ERROR);
-    /* Up and down wrap between the two rows and Licences; Update check's keys are its own. */
+    /* Up and down wrap between the two rows, More options and Licences; Update check's keys are its own. */
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && oracles_about_row_kind(&nav, nav.row) == ORACLES_ABOUT_ROW_MORE);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && oracles_about_row_kind(&nav, nav.row) == ORACLES_ABOUT_ROW_LICENCES);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == ORACLES_ABOUT_ROW_UPDATE);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && !nav.update_check && !nav.portable);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 3);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 2);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_ABOUT_ROW_PORTABLE);
     /* Back: the message goes with the page. */
     CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_HOME && oracles_home_version_focused(&nav));
     CHECK(nav.portable_status == ORACLES_PORTABLE_STATUS_NONE);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT && nav.row == 0);
+}
+
+/* More options: opened from Settings' row by OK, right or a click on its button, never by left or a click beside it;
+ * up and down go through the sixteen options, around, four shown at a time; an option of two values turns with left,
+ * right and OK, and a click sets the one clicked; one of more steps on with right, OK and a click on Change, back with
+ * left, around, a click on its value doing nothing; a value between two of the page's is shown as it is and steps onto
+ * its neighbour; each change asks for the settings to be written, none without one; Back returns to Settings, on its
+ * row. */
+static void more_options(void)
+{
+    OraclesHomeNav nav;
+    char cells[2][ORACLES_OPTION_NAME];
+    oracles_home_init(&nav);
+    nav.games[0].usable = 1;
+    nav.portable_shown = 1;
+    nav.focus = 7;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT);
+    nav.row = 2;
+    CHECK(oracles_about_row_kind(&nav, 2) == ORACLES_ABOUT_ROW_MORE);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT);
+    CHECK(oracles_about_click(&nav, 2, -1) == ORACLES_HOME_STAY && oracles_about_click(&nav, 2, 0) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT);
+    CHECK(oracles_about_click(&nav, 2, 2) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_OPTIONS && nav.row == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT && nav.row == 2);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_OPTIONS);
+    oracles_home_act(&nav, ORACLES_HOME_BACK);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_OPTIONS && nav.row == 0);
+    /* As the settings of a first opening hold them. */
+    nav.more[ORACLES_OPTION_SKIP_LAUNCHER] = nav.skip_launcher = 1;
+    nav.more[ORACLES_OPTION_LOAD_STATE] = nav.load_state_at_launch = 1;
+    nav.more[ORACLES_OPTION_CAMERA] = 2;
+    nav.more[ORACLES_OPTION_SOUND_DELAY] = 70;
+    /* Around, and the four shown. */
+    CHECK(ORACLES_OPTIONS == 16 && oracles_options_top(&nav) == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTIONS - 1 && oracles_options_top(&nav) == 12);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 0);
+    for (unsigned i = 1; i < ORACLES_OPTIONS; i++) {
+        CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == i && oracles_options_top(&nav) == i - i % 4u);
+        CHECK(oracles_options_label(i)[0] && oracles_options_explanation(i)[0] && oracles_options_help(i)[0] && oracles_options_help_note(i)[0]);
+    }
+    oracles_home_act(&nav, ORACLES_HOME_DOWN);
+    /* Two values: Skip the launcher, which the home screen reads. */
+    CHECK(oracles_options_two(ORACLES_OPTION_SKIP_LAUNCHER) && oracles_options_cells(&nav, ORACLES_OPTION_SKIP_LAUNCHER, cells) == 1);
+    CHECK(!strcmp(cells[0], "Off") && !strcmp(cells[1], "On"));
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && !nav.more[ORACLES_OPTION_SKIP_LAUNCHER] && !nav.skip_launcher);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && nav.skip_launcher == 1);
+    CHECK(oracles_options_click(&nav, 0, 1) == ORACLES_HOME_STAY && oracles_options_click(&nav, 0, -1) == ORACLES_HOME_STAY && nav.skip_launcher == 1);
+    CHECK(oracles_options_click(&nav, 0, 0) == ORACLES_HOME_STORE && !nav.skip_launcher && oracles_options_cells(&nav, 0, cells) == 0);
+    CHECK(oracles_options_click(&nav, ORACLES_OPTION_LOAD_STATE, 0) == ORACLES_HOME_STORE && !nav.load_state_at_launch && nav.row == ORACLES_OPTION_LOAD_STATE);
+    /* The camera's two are 1 and 2. */
+    CHECK(oracles_options_click(&nav, ORACLES_OPTION_CAMERA, 0) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_CAMERA] == 1);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_CAMERA] == 2);
+    /* More than two: the sound's delay, its value and Change. */
+    nav.row = ORACLES_OPTION_SOUND_DELAY;
+    CHECK(!oracles_options_two(nav.row) && oracles_options_cells(&nav, nav.row, cells) == 0 && !strcmp(cells[0], "70 ms") && !strcmp(cells[1], "Change"));
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_SOUND_DELAY] == 20);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_SOUND_DELAY] == 70);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_SOUND_DELAY] == 60);
+    CHECK(oracles_options_click(&nav, ORACLES_OPTION_SOUND_DELAY, 0) == ORACLES_HOME_STAY && nav.more[ORACLES_OPTION_SOUND_DELAY] == 60);
+    CHECK(oracles_options_click(&nav, ORACLES_OPTION_SOUND_DELAY, 1) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_SOUND_DELAY] == 70);
+    /* settings.txt's 37: shown as it is, and onto its neighbours. */
+    nav.more[ORACLES_OPTION_SOUND_DELAY] = 37;
+    oracles_options_cells(&nav, ORACLES_OPTION_SOUND_DELAY, cells);
+    CHECK(!strcmp(cells[0], "37 ms"));
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_SOUND_DELAY] == 40);
+    nav.more[ORACLES_OPTION_SOUND_DELAY] = 37;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_SOUND_DELAY] == 30);
+    nav.more[ORACLES_OPTION_GAMBATTE_DARK_FILTER] = 12;
+    oracles_options_cells(&nav, ORACLES_OPTION_GAMBATTE_DARK_FILTER, cells);
+    CHECK(!strcmp(cells[0], "12%") && oracles_options_click(&nav, ORACLES_OPTION_GAMBATTE_DARK_FILTER, 1) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_GAMBATTE_DARK_FILTER] == 15);
+    /* Every option comes back to its value after as many steps as it has values, each one named. */
+    for (unsigned i = 0; i < ORACLES_OPTIONS; i++) {
+        unsigned count;
+        const char *const *names = oracles_options_names(i, &count);
+        const int first = nav.more[i];
+        nav.row = i;
+        CHECK(names && count >= 2u && (count == 2u) == oracles_options_two(i));
+        for (unsigned step = 0; step < count; step++) {
+            CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && (nav.more[i] != first) == (step + 1u < count));
+            oracles_options_cells(&nav, i, cells);
+            CHECK(cells[0][0] && cells[1][0]);
+        }
+    }
+    /* The layout: the four shown, each its two cells in its row, in both shapes; the value's frame keeps its place as it changes. */
+    for (int shape = 0; shape < 2; shape++) {
+        const OraclesUiLayout layout = shape ? ORACLES_UI_LAYOUT_4_3 : ORACLES_UI_LAYOUT_16_9;
+        for (unsigned top = 0; top < ORACLES_OPTIONS; top += 4u) {
+            OraclesUiCheatsLayout l, other;
+            nav.row = top;
+            oracles_ui_layout_options(layout, &nav, &l);
+            for (unsigned r = 0; r < 4u; r++) {
+                CHECK(l.rows[r].w > 0.0f && l.labels[r].w > 0.0f && l.choices[r][0].box.w > 0.0f && l.choices[r][1].box.x >= l.choices[r][0].box.x + l.choices[r][0].box.w);
+                CHECK(l.choices[r][0].name.x >= l.choices[r][0].box.x && l.choices[r][0].name.x + l.choices[r][0].name.w <= l.choices[r][0].box.x + l.choices[r][0].box.w);
+                if (r) CHECK(l.rows[r].y >= l.rows[r - 1u].y + l.rows[r - 1u].h);
+                if (!shape) CHECK(l.explanations[r].count >= 1u && l.explanations[r].count <= 2u);
+                oracles_options_click(&nav, top + r, 1);
+            }
+            nav.row = top;
+            oracles_ui_layout_options(layout, &nav, &other);
+            for (unsigned r = 0; r < 4u; r++)
+                CHECK(other.choices[r][0].box.x == l.choices[r][0].box.x && other.choices[r][0].box.w == l.choices[r][0].box.w && other.rows[r].h == l.rows[r].h);
+        }
+    }
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT && oracles_about_row_kind(&nav, nav.row) == ORACLES_ABOUT_ROW_MORE);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_HOME && oracles_home_version_focused(&nav));
 }
 
 int main(void)
@@ -729,6 +836,7 @@ int main(void)
     display_in_game();
     windows_refused();
     update_notice();
+    more_options();
     portable_row();
     if (failures) { fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     printf("launcher navigation: entries, fan games, disabled items and going back behave as expected\n");

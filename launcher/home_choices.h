@@ -23,6 +23,9 @@ void oracles_home_resolve_menu_pad(oracles_settings *settings);
  * visited --unvisited-rooms gave (display->unvisited_fixed) are never stored either, nor from the pause a window not
  * chosen (display->window_chosen). */
 void oracles_home_store_display(const OraclesHomeDisplay *display, int in_game, oracles_settings *prefs);
+/* More options' values (ORACLES_OPTION_*) from the settings, and into them. */
+void oracles_home_inspect_options(const oracles_settings *settings, int more[ORACLES_OPTIONS]);
+void oracles_home_store_options(const int more[ORACLES_OPTIONS], oracles_settings *prefs);
 void oracles_home_store_controls(const OraclesHomeControls *c, oracles_settings *settings);
 /* What the profile of a game's own image does not qualify (OraclesHomeGame's refuses), by its revision: the image a fan
  * game's patch is made to give, built or not. */

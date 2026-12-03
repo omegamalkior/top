@@ -255,3 +255,43 @@ void oracles_home_game_window(const oracles_settings *settings, int window_scale
         *fullscreen = oracles_display_one_size_for(&display, (int)surface.width, (int)surface.height);
     }
 }
+
+void oracles_home_inspect_options(const oracles_settings *s, int more[ORACLES_OPTIONS])
+{
+    more[ORACLES_OPTION_SKIP_LAUNCHER] = s->skip_launcher != 0;
+    more[ORACLES_OPTION_LOAD_STATE] = s->load_state_at_launch != 0;
+    more[ORACLES_OPTION_PAUSE_UNFOCUSED] = s->pause_on_focus_loss != 0;
+    more[ORACLES_OPTION_REWIND] = s->rewind != 0;
+    more[ORACLES_OPTION_ASPECT] = s->aspect;
+    more[ORACLES_OPTION_CAMERA] = s->camera == 1 ? 1 : 2;
+    more[ORACLES_OPTION_GRAPHICS_PATCH] = s->graphics_patch != 0;
+    more[ORACLES_OPTION_LINK_PHASE] = s->link_phase != 0;
+    more[ORACLES_OPTION_SOUND_DELAY] = s->sound_delay_ms;
+    more[ORACLES_OPTION_GAMBATTE_RESAMPLER] = s->gambatte_resampler;
+    more[ORACLES_OPTION_GAMBATTE_COLOUR] = s->gambatte_colour;
+    more[ORACLES_OPTION_GAMBATTE_FRONTLIGHT] = s->gambatte_frontlight;
+    more[ORACLES_OPTION_GAMBATTE_DARK_FILTER] = s->gambatte_dark_filter;
+    more[ORACLES_OPTION_GAMBATTE_BLEND] = s->gambatte_blend;
+    more[ORACLES_OPTION_GAMBATTE_HARDWARE] = s->gambatte_hardware != 0;
+    more[ORACLES_OPTION_GAMBATTE_OPPOSING] = s->gambatte_opposing != 0;
+}
+
+void oracles_home_store_options(const int more[ORACLES_OPTIONS], oracles_settings *s)
+{
+    s->skip_launcher = more[ORACLES_OPTION_SKIP_LAUNCHER];
+    s->load_state_at_launch = more[ORACLES_OPTION_LOAD_STATE];
+    s->pause_on_focus_loss = more[ORACLES_OPTION_PAUSE_UNFOCUSED];
+    s->rewind = more[ORACLES_OPTION_REWIND];
+    s->aspect = more[ORACLES_OPTION_ASPECT];
+    s->camera = more[ORACLES_OPTION_CAMERA];
+    s->graphics_patch = more[ORACLES_OPTION_GRAPHICS_PATCH];
+    s->link_phase = more[ORACLES_OPTION_LINK_PHASE];
+    s->sound_delay_ms = more[ORACLES_OPTION_SOUND_DELAY];
+    s->gambatte_resampler = more[ORACLES_OPTION_GAMBATTE_RESAMPLER];
+    s->gambatte_colour = more[ORACLES_OPTION_GAMBATTE_COLOUR];
+    s->gambatte_frontlight = more[ORACLES_OPTION_GAMBATTE_FRONTLIGHT];
+    s->gambatte_dark_filter = more[ORACLES_OPTION_GAMBATTE_DARK_FILTER];
+    s->gambatte_blend = more[ORACLES_OPTION_GAMBATTE_BLEND];
+    s->gambatte_hardware = more[ORACLES_OPTION_GAMBATTE_HARDWARE];
+    s->gambatte_opposing = more[ORACLES_OPTION_GAMBATTE_OPPOSING];
+}

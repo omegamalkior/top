@@ -264,11 +264,11 @@ static void settings(OraclesUiLayout layout, const char *frame)
     nav.focus = oracles_home_items(&nav, items);
     CHECK(oracles_home_version_focused(&nav));
     CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT && nav.row == 0);
-    CHECK(oracles_about_rows(&nav) == 3 && oracles_about_row_kind(&nav, 2) == ORACLES_ABOUT_ROW_LICENCES);
+    CHECK(oracles_about_rows(&nav) == 4 && oracles_about_row_kind(&nav, 2) == ORACLES_ABOUT_ROW_MORE && oracles_about_row_kind(&nav, 3) == ORACLES_ABOUT_ROW_LICENCES);
     oracles_home_input(&nav, ORACLES_INPUT_KEYBOARD);
     if (layout == ORACLES_UI_LAYOUT_4_3) {
         CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY);
-        CHECK(nav.row == 2);
+        CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 3);
     }
     OraclesUiCheatsLayout l;
     oracles_ui_layout_about(layout, &nav, "v1.5.0", "thibautbus/top", &l);
@@ -280,7 +280,11 @@ static void settings(OraclesUiLayout layout, const char *frame)
     layout_box(frame, "update on", &l.choices[0][0].box);
     layout_box(frame, "update off", &l.choices[0][1].box);
     layout_line(frame, "portable label", &l.labels[1]);
-    CHECK(l.rows[2].w == 0.0f && b->shown);
+    /* More options, an action: its label, its button at the right of its row in 16:9, from the values' column in 4:3. */
+    CHECK(l.rows[2].w > 0.0f && l.labels[2].w > 0.0f && l.actions[2].w > 0.0f && l.choices[2][0].box.w == 0.0f);
+    CHECK(l.rows[2].y >= l.rows[1].y + l.rows[1].h && l.action_boxes[2].y >= l.rows[2].y && l.action_boxes[2].y + l.action_boxes[2].h <= l.rows[2].y + l.rows[2].h);
+    CHECK(b->rule.y >= l.rows[2].y + l.rows[2].h);
+    CHECK(l.rows[3].w == 0.0f && b->shown);
     CHECK(!strcmp(b->title_text, "The Oracles Project v1.5.0"));
     layout_near(frame, "about", "y", b->rule.y);
     layout_near(frame, "about", "x", b->rule.x);
@@ -334,11 +338,11 @@ static void licences(void)
     oracles_home_init(&nav);
     nav.games[0].usable = 1;
     nav.screen = ORACLES_SCREEN_ABOUT;
-    CHECK(oracles_about_rows(&nav) == 2 && oracles_about_row_kind(&nav, 1) == ORACLES_ABOUT_ROW_LICENCES);
-    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 1);
+    CHECK(oracles_about_rows(&nav) == 3 && oracles_about_row_kind(&nav, 1) == ORACLES_ABOUT_ROW_MORE && oracles_about_row_kind(&nav, 2) == ORACLES_ABOUT_ROW_LICENCES);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 2);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_OPEN_LICENCES && oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_OPEN_LICENCES);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STAY && nav.update_check);
-    CHECK(oracles_about_click(&nav, 1, -1) == ORACLES_HOME_STAY && oracles_about_click(&nav, 1, 2) == ORACLES_HOME_OPEN_LICENCES);
+    CHECK(oracles_about_click(&nav, 2, -1) == ORACLES_HOME_STAY && oracles_about_click(&nav, 2, 2) == ORACLES_HOME_OPEN_LICENCES);
     CHECK(oracles_about_click(&nav, 0, 2) == ORACLES_HOME_STAY && nav.update_check);
     CHECK(!oracles_home_command_needs_game(ORACLES_HOME_OPEN_LICENCES));
     CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_HOME && oracles_home_version_focused(&nav));

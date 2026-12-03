@@ -93,13 +93,19 @@ const char oracles_about_portable_hint[] = "Your games and their saves stay wher
 const char oracles_about_block_label[] = "About";
 const char oracles_about_product[] = "The Oracles Project";
 const char oracles_about_source[] = "Source and player\xe2\x80\x99s guide: github.com/";
-const char oracles_about_credits[] = "Accurate core: SameBoy, by Lior Halphon. Fast core: mGBA, by Vicki Pfau. Gambatte, by Sindre Aamås.";
+const char oracles_about_credits[] = "Cores: SameBoy, Lior Halphon; mGBA, Vicki Pfau; Gambatte, Sindre Aamås.";
 const char oracles_about_licences_label[] = "Licenses";
 const char oracles_about_licences_line[] = "The full list: launcher, cores, libraries and fonts.";
 const char oracles_about_licences_help[] = "Every license: launcher, cores, libraries, fonts.";
 const char oracles_about_licences_help_note[] = "Opens the full list in your browser.";
 
-unsigned oracles_about_rows(const OraclesHomeNav *nav) { return 2u + (nav->portable_shown != 0); }
+const char oracles_about_more_label[] = "More options";
+const char oracles_about_more_action[] = "Open";
+const char oracles_about_more_explanation[] = "Skipping the launcher, rewind, the sound's delay, the Gambatte core's options, and the rest of settings.txt.";
+const char oracles_about_more_help[] = "Skipping the launcher, rewind, the sound's delay…";
+const char oracles_about_more_help_note[] = "And the Gambatte core's options.";
+
+unsigned oracles_about_rows(const OraclesHomeNav *nav) { return 3u + (nav->portable_shown != 0); }
 
 const char *oracles_about_portable_hint_shown(const OraclesHomeNav *nav)
 {
@@ -163,6 +169,10 @@ OraclesHomeCommand oracles_about_act(OraclesHomeNav *nav, OraclesHomeAction acti
         case ORACLES_HOME_OK:
             if (kind == ORACLES_ABOUT_ROW_PORTABLE) return set_portable(nav, !nav->portable);
             if (kind == ORACLES_ABOUT_ROW_UPDATE) return set_update_check(nav, !nav->update_check);
+            if (kind == ORACLES_ABOUT_ROW_MORE) {   /* More options: right and OK */
+                if (action != ORACLES_HOME_LEFT) { oracles_options_open(nav); nav->portable_status = ORACLES_PORTABLE_STATUS_NONE; }
+                return ORACLES_HOME_STAY;
+            }
             return action == ORACLES_HOME_LEFT ? ORACLES_HOME_STAY : ORACLES_HOME_OPEN_LICENCES;   /* Licences: right and OK */
         case ORACLES_HOME_BACK: {
             /* Back to the home screen, on the Settings button; the switch's status goes with the page. */
@@ -182,6 +192,10 @@ OraclesHomeCommand oracles_about_click(OraclesHomeNav *nav, unsigned row, int op
     nav->row = row;
     const unsigned kind = oracles_about_row_kind(nav, row);
     if (kind == ORACLES_ABOUT_ROW_LICENCES) return option == 2 ? ORACLES_HOME_OPEN_LICENCES : ORACLES_HOME_STAY;
+    if (kind == ORACLES_ABOUT_ROW_MORE) {
+        if (option == 2) { oracles_options_open(nav); nav->portable_status = ORACLES_PORTABLE_STATUS_NONE; }
+        return ORACLES_HOME_STAY;
+    }
     if (option < 0 || option > 1) return ORACLES_HOME_STAY;
     return kind == ORACLES_ABOUT_ROW_PORTABLE ? set_portable(nav, option == 1) : set_update_check(nav, option == 0);
 }
@@ -509,7 +523,8 @@ void oracles_ui_layout_cheats(OraclesUiLayout layout, const OraclesHomeNav *nav,
 unsigned oracles_about_row_kind(const OraclesHomeNav *nav, unsigned row)
 {
     if (row == 0u) return ORACLES_ABOUT_ROW_UPDATE;
-    return row == ORACLES_ABOUT_ROW_PORTABLE && nav->portable_shown ? ORACLES_ABOUT_ROW_PORTABLE : ORACLES_ABOUT_ROW_LICENCES;
+    if (row == ORACLES_ABOUT_ROW_PORTABLE && nav->portable_shown) return ORACLES_ABOUT_ROW_PORTABLE;
+    return row + 1u >= oracles_about_rows(nav) ? ORACLES_ABOUT_ROW_LICENCES : ORACLES_ABOUT_ROW_MORE;
 }
 
 /* Settings' About block: 16:9's 20 under the rows (the panel's gap and 6), its rule, 16 under it the label padded 14 at
@@ -588,9 +603,11 @@ void oracles_ui_layout_about(OraclesUiLayout layout, const OraclesHomeNav *nav, 
     page.title = four_three ? oracles_about_product : "Project";
     page.note = "";
     page.rows = rows;
-    page.help = highlighted == ORACLES_ABOUT_ROW_PORTABLE ? oracles_about_portable_help : highlighted == ORACLES_ABOUT_ROW_LICENCES ? oracles_about_licences_help : oracles_about_help;
+    page.help = highlighted == ORACLES_ABOUT_ROW_PORTABLE ? oracles_about_portable_help : highlighted == ORACLES_ABOUT_ROW_LICENCES ? oracles_about_licences_help
+                : highlighted == ORACLES_ABOUT_ROW_MORE ? oracles_about_more_help : oracles_about_help;
     page.help_note = highlighted == ORACLES_ABOUT_ROW_PORTABLE ? oracles_about_portable_help_note
-                     : highlighted == ORACLES_ABOUT_ROW_LICENCES ? oracles_about_licences_help_note : oracles_about_help_note;
+                     : highlighted == ORACLES_ABOUT_ROW_LICENCES ? oracles_about_licences_help_note
+                     : highlighted == ORACLES_ABOUT_ROW_MORE ? oracles_about_more_help_note : oracles_about_help_note;
     page.hint = oracles_about_portable_hint_shown(nav);
     page.status = oracles_about_portable_status(nav, &tone);
     page.extras_row = ORACLES_ABOUT_ROW_PORTABLE;
@@ -601,6 +618,11 @@ void oracles_ui_layout_about(OraclesUiLayout layout, const OraclesHomeNav *nav, 
             page.labels[r] = oracles_about_label;
             page.choices[r] = oracles_about_choices;
             snprintf(page.explanations[r], sizeof page.explanations[r], "%s", oracles_about_explanation);
+        } else if (kind == ORACLES_ABOUT_ROW_MORE) {
+            page.labels[r] = oracles_about_more_label;
+            page.kinds[r] = ORACLES_UI_LIST_ACTION;
+            page.actions[r] = oracles_about_more_action;
+            snprintf(page.explanations[r], sizeof page.explanations[r], "%s", oracles_about_more_explanation);
         } else {
             page.labels[r] = oracles_about_portable_label;
             page.choices[r] = oracles_about_portable_choices;
@@ -613,4 +635,55 @@ void oracles_ui_layout_about(OraclesUiLayout layout, const OraclesHomeNav *nav, 
     snprintf(out->about.source_text, sizeof out->about.source_text, "%s%s", oracles_about_source, repository ? repository : "");
     if (four_three) about_block_4_3(out);
     else about_block_16_9(out);
+}
+
+/* ---- More options ---------------------------------------------------------------------------------------------- */
+
+/* More options, as Cheats: the four options shown.  An option of more than two values is laid out with its widest
+ * name, so that the row keeps its shape as the value changes, and its value centred in that frame. */
+void oracles_ui_layout_options(OraclesUiLayout layout, const OraclesHomeNav *nav, OraclesUiCheatsLayout *out)
+{
+    const int four_three = layout == ORACLES_UI_LAYOUT_4_3;
+    const OraclesUiTextStyle *style = four_three ? &oracles_ui_row_button_4_3 : &oracles_ui_choice;
+    const unsigned top = oracles_options_top(nav), row = nav->row < ORACLES_OPTIONS ? nav->row : 0u;
+    const char *names[ORACLES_OPTIONS_SHOWN][2];
+    char cells[ORACLES_OPTIONS_SHOWN][2][ORACLES_OPTION_NAME];
+    char note[ORACLES_HOME_TEXT_LENGTH];
+    OraclesUiListPage page;
+    memset(&page, 0, sizeof page);
+    page.section = "More options";
+    page.over = four_three ? NULL : "The Oracles";
+    page.title = four_three ? oracles_about_product : "Project";
+    snprintf(note, sizeof note, four_three ? "Page %u of %u. Up and down go through them all." : "Page %u of %u: up and down go through them all. Each change is kept at once.",
+             top / ORACLES_OPTIONS_SHOWN + 1u, (ORACLES_OPTIONS + ORACLES_OPTIONS_SHOWN - 1u) / ORACLES_OPTIONS_SHOWN);
+    page.note = note;
+    page.rows = ORACLES_OPTIONS - top < ORACLES_OPTIONS_SHOWN ? ORACLES_OPTIONS - top : ORACLES_OPTIONS_SHOWN;
+    page.help = oracles_options_help(row);
+    page.help_note = oracles_options_help_note(row);
+    page.extras_row = ORACLES_UI_LIST_ROWS;
+    page.centred = 1;
+    for (unsigned r = 0; r < page.rows; r++) {
+        oracles_options_cells(nav, top + r, cells[r]);
+        names[r][0] = cells[r][0];
+        names[r][1] = cells[r][1];
+        if (!oracles_options_two(top + r)) {
+            unsigned count;
+            const char *const *all = oracles_options_names(top + r, &count);
+            float most = oracles_ui_text_width(style, cells[r][0]);
+            for (unsigned i = 0; i < count; i++) {
+                const float w = oracles_ui_text_width(style, all[i]);
+                if (w > most) { most = w; names[r][0] = all[i]; }
+            }
+        }
+        page.labels[r] = oracles_options_label(top + r);
+        page.choices[r] = names[r];
+        snprintf(page.explanations[r], sizeof page.explanations[r], "%s", oracles_options_explanation(top + r));
+    }
+    oracles_ui_layout_list(layout, &page, out);
+    for (unsigned r = 0; r < page.rows; r++) {
+        OraclesUiOptionLayout *o = &out->choices[r][0];
+        const float w = oracles_ui_text_width(style, cells[r][0]);
+        o->name.x = o->box.x + (o->box.w - w) * 0.5f;
+        o->name.w = w;
+    }
 }

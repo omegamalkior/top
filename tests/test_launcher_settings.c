@@ -153,6 +153,51 @@ static void hotkeys_of_1_4_0(const char *path)
 
 /* RetroAchievements' Unlock sound, achievements_sound=: on by default and then not written, off written and read back,
  * spaces and capitals as meant; a build without them keeps the line as it was, a key it does not know. */
+/* More options' values: from the settings and back into them, each one written to settings.txt and read again as the
+ * page set it; a page opened and left writes what was there; a nav never filled from the settings is not for store. */
+static void more_options(const char *path)
+{
+    static const char *const lines[] = {
+        "skip_launcher=off\n", "load_state_at_launch=off\n", "pause_on_focus_loss=off\n", "rewind=off\n", "aspect=4:3\n", "camera=1\n",
+        "graphics_patch=off\n", "link_phase=1\n", "sound_delay=40\n", "gambatte_resampler=sinc\n", "gambatte_colour=fast\n", "gambatte_frontlight=below\n",
+        "gambatte_dark_filter=25\n", "gambatte_blend=ghosting\n", "gambatte_hardware=gba\n", "gambatte_opposing=on\n",
+    };
+    static const int set[ORACLES_OPTIONS] = { 0, 0, 0, 0, ORACLES_ASPECT_4_3, 1, 0, 1, 40, ORACLES_GAMBATTE_RESAMPLER_SINC, ORACLES_GAMBATTE_COLOUR_FAST,
+                                              ORACLES_GAMBATTE_FRONTLIGHT_BELOW, 25, ORACLES_GAMBATTE_BLEND_GHOSTING, 1, 1 };
+    oracles_settings s, before;
+    OraclesHomeNav nav;
+    oracles_settings_defaults(&s);
+    snprintf(s.path, sizeof s.path, "%s", path);
+    oracles_home_init(&nav);
+    oracles_home_inspect_options(&s, nav.more);
+    CHECK(nav.more[ORACLES_OPTION_SKIP_LAUNCHER] == 1 && nav.more[ORACLES_OPTION_LOAD_STATE] == 1 && nav.more[ORACLES_OPTION_PAUSE_UNFOCUSED] == 1
+          && nav.more[ORACLES_OPTION_REWIND] == 1 && nav.more[ORACLES_OPTION_ASPECT] == ORACLES_ASPECT_AUTO && nav.more[ORACLES_OPTION_CAMERA] == 2
+          && nav.more[ORACLES_OPTION_GRAPHICS_PATCH] == 1 && nav.more[ORACLES_OPTION_LINK_PHASE] == 0 && nav.more[ORACLES_OPTION_SOUND_DELAY] == 70
+          && nav.more[ORACLES_OPTION_GAMBATTE_RESAMPLER] == ORACLES_GAMBATTE_RESAMPLER_BOX && nav.more[ORACLES_OPTION_GAMBATTE_DARK_FILTER] == 0);
+    /* Stored unchanged: the settings as they were. */
+    before = s;
+    oracles_home_store_options(nav.more, &s);
+    CHECK(!memcmp(&before, &s, sizeof s));
+    /* Each option stepped with the page's own keys until it holds the value wanted, then written and read back. */
+    nav.screen = ORACLES_SCREEN_OPTIONS;
+    for (unsigned i = 0; i < ORACLES_OPTIONS; i++) {
+        nav.row = i;
+        for (int step = 0; step < 16 && nav.more[i] != set[i]; step++) CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE);
+        CHECK(nav.more[i] == set[i]);
+    }
+    oracles_home_store_options(nav.more, &s);
+    CHECK(oracles_settings_store(&s) == 1);
+    for (unsigned i = 0; i < ORACLES_OPTIONS; i++) CHECK(file_has_line(path, lines[i]));
+    oracles_settings_defaults(&s);
+    snprintf(s.path, sizeof s.path, "%s", path);
+    oracles_settings_load(&s);
+    CHECK(s.unknown[0] == 0);
+    memset(nav.more, 0, sizeof nav.more);
+    oracles_home_inspect_options(&s, nav.more);
+    for (unsigned i = 0; i < ORACLES_OPTIONS; i++) CHECK(nav.more[i] == set[i]);
+    CHECK(!s.skip_launcher && !s.rewind && s.camera == 1 && s.sound_delay_ms == 40 && s.gambatte_blend == ORACLES_GAMBATTE_BLEND_GHOSTING && s.gambatte_hardware == 1);
+}
+
 static void achievements_sound_line(const char *path)
 {
     oracles_settings s;
@@ -1047,6 +1092,7 @@ int main(int argc, char **argv)
 {
     if (argc < 2) { fprintf(stderr, "usage: oracles-test-launcher-settings TEMPORARY_FILE\n"); return 2; }
     const char *path = argv[1];
+    more_options(path);
     fan_cheats();
     portable_row();
     profile_refusals();

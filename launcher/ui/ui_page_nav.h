@@ -576,8 +576,9 @@ OraclesHomeCommand oracles_cheats_click(OraclesHomeNav *nav, unsigned row, int o
 /* Settings' second row, where the portable mode can be (nav->portable_shown): Portable mode, Off or On; under it, while
  * On with games outside the launcher's folder, the hint that they stay there, and the status of the last switch,
  * "Copying…" while it runs, the page then taking no input, Back included.  The About block's Licences comes last. */
-enum { ORACLES_ABOUT_ROW_UPDATE, ORACLES_ABOUT_ROW_PORTABLE, ORACLES_ABOUT_ROW_LICENCES, ORACLES_ABOUT_ROWS };
-/* What Settings' `row` is: ORACLES_ABOUT_ROW_UPDATE, _PORTABLE where it can be, and last _LICENCES. */
+enum { ORACLES_ABOUT_ROW_UPDATE, ORACLES_ABOUT_ROW_PORTABLE, ORACLES_ABOUT_ROW_LICENCES, ORACLES_ABOUT_ROW_MORE, ORACLES_ABOUT_ROWS };
+/* What Settings' `row` is: ORACLES_ABOUT_ROW_UPDATE, _PORTABLE where it can be, _MORE (More options, an action: OK,
+ * right or a click on it opens the page below), and last _LICENCES. */
 unsigned oracles_about_row_kind(const OraclesHomeNav *nav, unsigned row);
 typedef enum OraclesHomePortableStatus {
     ORACLES_PORTABLE_STATUS_NONE,
@@ -588,6 +589,33 @@ typedef enum OraclesHomePortableStatus {
     ORACLES_PORTABLE_STATUS_READ_ONLY,       /* the game folder cannot be written in: nothing changed */
     ORACLES_PORTABLE_STATUS_FAILED           /* the copy failed: nothing changed */
 } OraclesHomePortableStatus;
+extern const char oracles_about_more_label[], oracles_about_more_action[];   /* "More options", "Open" */
+extern const char oracles_about_more_explanation[], oracles_about_more_help[], oracles_about_more_help_note[];
+
+/* ---- More options -----------------------------------------------------------------
+ *
+ * The settings that had a line in settings.txt and no place in a menu (ORACLES_OPTION_*, nav->more), opened from Settings'
+ * More options and laid out as Cheats, four rows shown at a time: `nav->row` is the option highlighted, and the rows
+ * shown are its four (oracles_options_top).  An option of two values shows both, the one on framed; one of more shows its
+ * value and Change.  Up and down move through every option, around; left and right step the value back and on, OK on;
+ * a click on a choice sets it, on Change steps on.  A value settings.txt holds between two of the page's is shown as it
+ * is and steps onto its neighbour.  Each change is kept at once (ORACLES_HOME_STORE).  Back returns to Settings, on More
+ * options. */
+#define ORACLES_OPTION_NAME 32
+extern const char oracles_options_change[];                      /* "Change" */
+void oracles_options_open(OraclesHomeNav *nav);
+OraclesHomeCommand oracles_options_act(OraclesHomeNav *nav, OraclesHomeAction action);
+OraclesHomeCommand oracles_options_click(OraclesHomeNav *nav, unsigned row, int option);
+unsigned oracles_options_top(const OraclesHomeNav *nav);          /* the first of the four options shown */
+const char *oracles_options_label(unsigned option);
+const char *oracles_options_explanation(unsigned option);        /* 16:9's, beside the choices */
+const char *oracles_options_help(unsigned option);               /* 4:3's, under the rows, and its note */
+const char *oracles_options_help_note(unsigned option);
+int oracles_options_two(unsigned option);                        /* two values, both shown */
+const char *const *oracles_options_names(unsigned option, unsigned *count);   /* its values' names */
+/* The option's two cells and the index of the one framed, -1 for none: its two values, or its value and Change. */
+int oracles_options_cells(const OraclesHomeNav *nav, unsigned option, char cells[2][ORACLES_OPTION_NAME]);
+
 extern const char oracles_about_portable_label[];               /* "Portable mode" */
 extern const char *const oracles_about_portable_choices[2];      /* "Off", "On" */
 extern const char oracles_about_portable_explanation[];         /* 16:9's, beside the choices */

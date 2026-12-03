@@ -254,3 +254,14 @@ maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, 
   row).  Pinning the new counts needs every affected route run again on SameBoy and mGBA.
 - `oracles-launcher-sdl-backend` counts the gamepads open; with a real controller plugged in it counts that one too
   and fails.  It passes with the system's controller drivers turned off (`SDL_JOYSTICK_XINPUT=0` and the like).
+
+## Every setting in the launcher: Settings › More options
+
+The settings this fork added (the Gambatte core's options, the sound's delay) and the ones upstream keeps in
+`settings.txt` alone (skipping the launcher, loading the savestate at launch, pausing in the background, rewind, the
+view's shape, the camera's profile, the graphics patch, Link in phase) can all be changed in the launcher: the home
+screen's Settings button, then More options. Sixteen options, four per page; up and down go through them, left and
+right change the highlighted one, and each change is written to `settings.txt` at once. The code is
+`launcher/ui/ui_page_options.c` (the options and their keys), `oracles_ui_layout_options` in
+`launcher/ui/ui_page_cheats.c` (the layout, the launcher's own list page), and `oracles_home_inspect_options` /
+`oracles_home_store_options` in `launcher/home_choices.c` (to and from the settings).

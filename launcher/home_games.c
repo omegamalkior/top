@@ -639,6 +639,7 @@ static void refresh(void *opaque, OraclesHomeNav *nav, struct SDL_Window *window
     achievements_state(games, nav);
 #endif
     nav->skip_launcher = games->settings->skip_launcher;
+    oracles_home_inspect_options(games->settings, nav->more);
     nav->load_state_at_launch = games->settings->load_state_at_launch;
     nav->cheats_changed = 0;
     oracles_home_inspect_controls(games->settings, &nav->controls);
@@ -673,6 +674,8 @@ static void store(void *opaque, const OraclesHomeNav *nav)
     oracles_home_store_controls(&nav->controls, prefs);
     oracles_home_store_display(&nav->display, nav->in_game, prefs);
     prefs->update_check = nav->update_check;   /* Settings': the next launch asks, or not */
+    /* More options', the home screen's page; a nav never filled from the settings (its delay 0) writes none. */
+    if (!nav->in_game && nav->more[ORACLES_OPTION_SOUND_DELAY]) oracles_home_store_options(nav->more, prefs);
 #ifdef ORACLES_RETROACHIEVEMENTS
     /* RetroAchievements', On only once an account is in; with the offline answers, kept in memory alone. */
     oracles_achievements_store(nav, achievements_offline(games), &prefs->achievements, &games->achievements_on);

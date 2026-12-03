@@ -977,6 +977,11 @@ void oracles_ui_about_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, Oracl
     for (unsigned r = 0; r + 1u < places; r++) {
         highlight(draw, lk, &l.rows[r], r == row);
         wrapped(draw, st->row_text, &l.explanations[r], oracles_ui_rgb(NOTE));
+        if (oracles_about_row_kind(nav, r) == ORACLES_ABOUT_ROW_MORE) {
+            text(draw, st->row_label, &l.labels[r], oracles_about_more_label, oracles_ui_rgb(LABEL));
+            action(draw, st, &l.actions[r], &l.action_dots[r], oracles_about_more_action, r == row, accent);
+            continue;
+        }
         const int portable = oracles_about_row_kind(nav, r) == ORACLES_ABOUT_ROW_PORTABLE;
         const int chosen = portable ? nav->portable != 0 : nav->update_check == 0;   /* the index of the choice on */
         text(draw, st->row_label, &l.labels[r], portable ? oracles_about_portable_label : oracles_about_label, oracles_ui_rgb(LABEL));
@@ -1002,11 +1007,53 @@ int oracles_ui_about_hit(const OraclesHomeNav *nav, float x, float y, int *optio
     *option = -1;
     if (nav->portable_status == ORACLES_PORTABLE_STATUS_COPYING) return -1;   /* the page takes no input meanwhile */
     const int places = (int)oracles_about_rows(nav);
-    for (int r = 0; r + 1 < places; r++)
+    for (int r = 0; r + 1 < places; r++) {
+        if (oracles_about_row_kind(nav, (unsigned)r) == ORACLES_ABOUT_ROW_MORE) {
+            if (inside(&l.action_boxes[r], x, y)) { *option = 2; return r; }
+            continue;
+        }
         for (int c = 0; c < 2; c++) if (inside(&l.choices[r][c].box, x, y)) { *option = c; return r; }
+    }
     for (int r = 0; r + 1 < places; r++) if (inside(&l.rows[r], x, y)) return r;
     if (inside(&l.about.link, x, y)) { *option = 2; return places - 1; }
     if (inside(&l.about.row, x, y)) return places - 1;
+    return -1;
+}
+
+/* ---- More options ---------------------------------------------------------------------------------------------- */
+
+void oracles_ui_options_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, OraclesUiColor accent)
+{
+    const OraclesUiPageStyles *st = oracles_ui_page_styles(nav->layout);
+    const look *lk = look_of(nav->layout);
+    const int four_three = nav->layout == ORACLES_UI_LAYOUT_4_3;
+    OraclesUiCheatsLayout l;
+    oracles_ui_layout_options(nav->layout, nav, &l);
+    const unsigned top = oracles_options_top(nav), row = nav->row < ORACLES_OPTIONS ? nav->row : 0u;
+    head(draw, st, &l.head, "More options", four_three ? NULL : "The Oracles", NULL, accent);
+    wrapped(draw, four_three ? st->page_note : st->row_text, &l.note, oracles_ui_rgb(four_three ? NOTE_ITALIC : NOTE));
+    panel(draw, &l.panel);
+    for (unsigned r = 0; r < ORACLES_OPTIONS_SHOWN && top + r < ORACLES_OPTIONS; r++) {
+        char cells[2][ORACLES_OPTION_NAME];
+        const int on = oracles_options_cells(nav, top + r, cells);
+        highlight(draw, lk, &l.rows[r], top + r == row);
+        text(draw, st->row_label, &l.labels[r], oracles_options_label(top + r), oracles_ui_rgb(LABEL));
+        wrapped(draw, st->row_text, &l.explanations[r], oracles_ui_rgb(NOTE));
+        for (int c = 0; c < 2; c++) option(draw, st, lk, &l.choices[r][c], 0, cells[c], NULL, c == on, top + r == row, accent, CHOICE_OFF, 1.0f);
+    }
+    text(draw, st->help, &l.help, l.help_text, oracles_ui_rgb(HELP));
+    text(draw, st->help_note, &l.help_note, l.help_note_text, oracles_ui_rgb(NOTE_ITALIC));
+}
+
+int oracles_ui_options_hit(const OraclesHomeNav *nav, float x, float y, int *option)
+{
+    OraclesUiCheatsLayout l;
+    oracles_ui_layout_options(nav->layout, nav, &l);
+    const int top = (int)oracles_options_top(nav);
+    *option = -1;
+    for (int r = 0; r < (int)ORACLES_OPTIONS_SHOWN && top + r < ORACLES_OPTIONS; r++)
+        for (int c = 0; c < 2; c++) if (inside(&l.choices[r][c].box, x, y)) { *option = c; return top + r; }
+    for (int r = 0; r < (int)ORACLES_OPTIONS_SHOWN && top + r < ORACLES_OPTIONS; r++) if (inside(&l.rows[r], x, y)) return top + r;
     return -1;
 }
 

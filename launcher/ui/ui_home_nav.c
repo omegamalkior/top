@@ -525,6 +525,7 @@ OraclesHomeCommand oracles_home_act(OraclesHomeNav *nav, OraclesHomeAction actio
     if (nav->screen == ORACLES_SCREEN_MODS) return oracles_mods_act(nav, action);
     if (nav->screen == ORACLES_SCREEN_CHEATS) return oracles_cheats_act(nav, action);
     if (nav->screen == ORACLES_SCREEN_ABOUT) return oracles_about_act(nav, action);
+    if (nav->screen == ORACLES_SCREEN_OPTIONS) return oracles_options_act(nav, action);
 #ifdef ORACLES_RETROACHIEVEMENTS
     if (nav->screen == ORACLES_SCREEN_ACHIEVEMENTS) return oracles_achievements_act(nav, action);
     if (nav->screen == ORACLES_SCREEN_ACHIEVEMENTS_LIST) return oracles_achievements_list_act(nav, action);

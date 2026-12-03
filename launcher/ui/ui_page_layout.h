@@ -519,6 +519,8 @@ typedef struct OraclesUiListPage {
 void oracles_ui_layout_list(OraclesUiLayout layout, const OraclesUiListPage *page, OraclesUiCheatsLayout *out);
 
 void oracles_ui_layout_cheats(OraclesUiLayout layout, const OraclesHomeNav *nav, OraclesUiCheatsLayout *out);
+/* More options (ui_page_nav.h), laid out as Cheats: the four options shown, each its two cells. */
+void oracles_ui_layout_options(OraclesUiLayout layout, const OraclesHomeNav *nav, OraclesUiCheatsLayout *out);
 /* Settings (ui_page_nav.h), laid out as Cheats with its rows and no note, then its About block: in 16:9 in the panel, 20
  * under the rows, its label in the labels' column and the rest in a highlight beside it; in 4:3 under the help, 16
  * under it, the whole block the highlight.  `version` ("v1.5.0") after the product's name, `repository` ("thibautbus/top")

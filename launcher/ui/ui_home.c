@@ -446,6 +446,8 @@ int oracles_ui_home_draw(OraclesUiDraw *draw, OraclesUiHome *home, const Oracles
         oracles_ui_cheats_draw(draw, nav, accent);
     } else if (nav->screen == ORACLES_SCREEN_ABOUT) {
         oracles_ui_about_draw(draw, nav, accent);
+    } else if (nav->screen == ORACLES_SCREEN_OPTIONS) {
+        oracles_ui_options_draw(draw, nav, accent);
 #ifdef ORACLES_RETROACHIEVEMENTS
     } else if (nav->screen == ORACLES_SCREEN_ACHIEVEMENTS) {
         oracles_ui_achievements_page_draw(draw, nav, accent, now_ms);
@@ -554,7 +556,8 @@ OraclesUiHomeHit oracles_ui_home_hit(const OraclesHomeNav *nav, float x, float y
         const int row = nav->screen == ORACLES_SCREEN_GAME ? oracles_ui_page_hit(nav, x, y, &hit.option)
                         : nav->screen == ORACLES_SCREEN_MODS ? oracles_ui_mods_hit(nav, x, y)
                         : nav->screen == ORACLES_SCREEN_CHEATS ? oracles_ui_cheats_hit(nav, x, y, &hit.option)
-                        : nav->screen == ORACLES_SCREEN_ABOUT ? oracles_ui_about_hit(nav, x, y, &hit.option) : oracles_ui_display_hit(nav, x, y, &hit.option);
+                        : nav->screen == ORACLES_SCREEN_ABOUT ? oracles_ui_about_hit(nav, x, y, &hit.option)
+                        : nav->screen == ORACLES_SCREEN_OPTIONS ? oracles_ui_options_hit(nav, x, y, &hit.option) : oracles_ui_display_hit(nav, x, y, &hit.option);
         if (row >= 0) { hit.kind = ORACLES_UI_HIT_ROW; hit.index = (unsigned)row; }
         return hit;
     }

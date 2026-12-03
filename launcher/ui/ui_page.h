@@ -31,5 +31,8 @@ int oracles_ui_cheats_hit(const OraclesHomeNav *nav, float x, float y, int *opti
 /* Settings, and its row under a point of it (0), or -1, and its first (0) or second (1) choice under it, or Licences' line (2), or -1. */
 void oracles_ui_about_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, OraclesUiColor accent);
 int oracles_ui_about_hit(const OraclesHomeNav *nav, float x, float y, int *option);
+/* More options (ui_page_nav.h): its four options shown; the option under the pointer, -1 for none, `option` the cell. */
+void oracles_ui_options_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, OraclesUiColor accent);
+int oracles_ui_options_hit(const OraclesHomeNav *nav, float x, float y, int *option);
 
 #endif
