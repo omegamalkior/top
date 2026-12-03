@@ -159,6 +159,15 @@ Turbo shows two frames in five (item 14's "twice as fast" is now two and a half 
 states in two frames and plays each frame's sound backwards, without the fade in a load starts
 (`engine/host/host.c`, `oracles_core_audio_unfaded`).
 
+## A lag frame keeps the wide world
+
+An item hotkey (the Feather's, on a moving platform of a side-view room) can make the game take a frame more for its
+logic: that frame is drawn again with the scroll registers of the frame before while the camera has moved a pixel, and
+the off-camera rule framed it, a flash of the framed core with its status bar.  `framed_area` in
+`engine/enhanced/view_mode.c` now keeps in the band a frame drawn with the registers of the last agreeing frame (kept in the rewind's record too), three
+frames in a row at most and eight pixels from the camera at most; a cutscene's pan, which writes other registers,
+is framed as before.
+
 ## More options in the pause menu
 
 The pause menu has a More options item above Quit to launcher: the home screen's page, opened on New Link sprite,

@@ -73,7 +73,7 @@ static int line_scroll_shifts(OraclesEnhancedView *v, int16_t shift[ORACLES_ENHA
  * spot.  Without a scroll write in the journal (the LCD off, a reload of
  * the tile map, the journal consumed by the native renderer) the frame
  * cannot be judged and is taken as agreeing. */
-static int area_drawn_off_camera(OraclesEnhancedView *v)
+static int area_scroll(OraclesEnhancedView *v, int *out_scx, int *out_scy)
 {
     size_t count = 0;
     const OraclesGuestRegWrite *j = oracles_guest_journal(v->guest, &count);
@@ -88,10 +88,24 @@ static int area_drawn_off_camera(OraclesEnhancedView *v)
             if (j[i].reg == IO_SCY) scy = j[i].value;
         }
     if (scx < 0 || scy < 0) return 0;
-    const OraclesEnhancedObservation *ob = &v->observation;
-    const unsigned dx = (unsigned)(scx - ob->drawn_camera_x - ob->drawn_offset_x) & 0xffu;
-    const unsigned dy = (unsigned)(scy - ob->drawn_camera_y - ob->drawn_offset_y + (int)ORACLES_ENHANCED_HUD_HEIGHT) & 0xffu;
-    return dx != 0 || dy != 0;
+    *out_scx = scx;
+    *out_scy = scy;
+    return 1;
+}
+
+/* The scroll registers the camera and offsets the frame was drawn with ask for. */
+static void area_scroll_expected(const OraclesEnhancedObservation *ob, int *scx, int *scy)
+{
+    *scx = (ob->drawn_camera_x + ob->drawn_offset_x) & 0xff;
+    *scy = (ob->drawn_camera_y + ob->drawn_offset_y - (int)ORACLES_ENHANCED_HUD_HEIGHT) & 0xff;
+}
+
+static int area_drawn_off_camera(OraclesEnhancedView *v)
+{
+    int scx, scy, expected_x, expected_y;
+    if (!area_scroll(v, &scx, &scy)) return 0;
+    area_scroll_expected(&v->observation, &expected_x, &expected_y);
+    return scx != expected_x || scy != expected_y;
 }
 
 /* Whether the status bar is off the screen: the game splits the screen below
@@ -155,9 +169,29 @@ static int framed_frame_menus(OraclesEnhancedView *v)
 }
 
 /* The game area drawn elsewhere than its camera, counted: the frames it frames. */
+/* A frame the game did not finish its logic for in time (a lag frame: an item taken out, its graphics loaded) is
+ * drawn again with the registers of the frame before, while the camera the observer reads has moved on (a platform
+ * carrying Link, the room scrolling under him): the registers are those the last agreeing frame asked for, a few
+ * pixels from the camera's, for a frame or two.  That is the room, a frame late, not a cutscene's pan: it stays in
+ * the band, or the framed core would flash for that one frame. */
+#define LAG_FRAMES 3u   /* frames in a row drawn with the registers of the last agreeing one */
+#define LAG_REACH 8     /* pixels the camera moves meanwhile, at most */
 static int framed_area(OraclesEnhancedView *v)
 {
-    if (!area_drawn_off_camera(v)) return 0;
+    int scx, scy, expected_x, expected_y;
+    if (!area_scroll(v, &scx, &scy)) { v->have_agreed_scroll = 0; return 0; }
+    area_scroll_expected(&v->observation, &expected_x, &expected_y);
+    if (scx == expected_x && scy == expected_y) {
+        v->have_agreed_scroll = 1; v->agreed_scx = (uint8_t)scx; v->agreed_scy = (uint8_t)scy; v->lag_frames = 0;
+        return 0;
+    }
+    const int dx = (int8_t)(uint8_t)(scx - expected_x), dy = (int8_t)(uint8_t)(scy - expected_y);
+    if (v->have_agreed_scroll && scx == v->agreed_scx && scy == v->agreed_scy && v->lag_frames < LAG_FRAMES
+        && dx >= -LAG_REACH && dx <= LAG_REACH && dy >= -LAG_REACH && dy <= LAG_REACH) {
+        v->lag_frames++;
+        return 0;
+    }
+    v->have_agreed_scroll = 0;
     v->off_camera_frames++;
     return 1;
 }
@@ -192,6 +226,7 @@ OraclesEnhancedMode ev_choose_mode(OraclesEnhancedView *v, int tracking)
     const int menus = framed_frame_menus(v);
     v->have_wave = ob->playing && !loading && !menus && line_scroll_shifts(v, v->line_shift, v->line_shift_y);
     v->shake_history = (v->shake_history << 1) | (unsigned)shaking(v);
+    if (room_load || v->have_wave) v->have_agreed_scroll = 0;   /* not judged: no frame to be a lag frame of */
     const int off_camera = !room_load && !v->have_wave && framed_area(v);
     v->framed_load = !v->framed_only && !menus && !off_camera && (ob->loading_room || (ob->playing && (loading || room_load || ob->link_warping)));
     if (v->framed_only || !ob->playing || loading || menus || off_camera || !tracking) return ORACLES_ENHANCED_FRAMED;

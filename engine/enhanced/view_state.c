@@ -238,7 +238,7 @@ static void forget_frames(OraclesEnhancedView *v)
     v->source_valid = 0; v->large_capture_valid = 0; v->large_prev_valid = 0; v->large_was_in_scroll = 0;
     v->have_ref_collisions = 0; v->ref_maku = 0; v->ref_maku_arrival = 0; v->maku_pending = 0; v->maku_pending_run = 0; v->load_area_held = 0;
     v->blind_mask = 0; v->blind_epoch = 0;
-    v->have_live_tiles_prev = 0; v->have_wave = 0; v->shake_history = 0; v->blurb_shown = 0; v->blurb_mask = 0;
+    v->have_live_tiles_prev = 0; v->have_wave = 0; v->have_agreed_scroll = 0; v->shake_history = 0; v->blurb_shown = 0; v->blurb_mask = 0;
     memset(v->blurb_drawings, 0, sizeof v->blurb_drawings);   /* drawings of another moment */
     ev_scroll_reset(v);   /* a scroll's animation (view_scroll.c): the one under way stays frozen, as the state loaded has it */
     v->strip_valid = 0;
@@ -308,13 +308,14 @@ static void forget_rooms_at_load(OraclesEnhancedView *v, int keep_rooms)
     ev_hidden_forget(v);   /* the rooms the state loaded keeps dark are shown so at once */
 }
 
-/* The rewind's record: the observer whole and the shakes' history, as they stood when the state was kept.  What the
+/* The rewind's record: the observer whole, the shakes' history and the scroll registers of the last frame drawn where
+ * its camera says (a lag frame's, view_mode.c), as they stood when the state was kept.  What the
  * observer knows from the frames before (the camera the frame on screen was drawn with, Link's last real place, the
  * scroll under way) is what a state load forgets and takes a frame or more of play to find again: with a load every
  * frame, the view would frame the game wherever the camera moves, a shake ends or Link stands parked.  Of this very
  * session and process, never written to a file: the structure as it is. */
 #define REWIND_RECORD_TAG "RWOB"
-#define REWIND_RECORD_SIZE (8u + sizeof(OraclesEnhancedObserver) + 4u)
+#define REWIND_RECORD_SIZE (8u + sizeof(OraclesEnhancedObserver) + 8u)
 _Static_assert(REWIND_RECORD_SIZE <= ORACLES_ENHANCED_REWIND_RECORD_CAPACITY, "the rewind's record fits the buffer its callers give");
 
 int oracles_enhanced_view_save_rewind_record(const OraclesEnhancedView *v, uint8_t *out, size_t capacity, size_t *written)
@@ -325,6 +326,8 @@ int oracles_enhanced_view_save_rewind_record(const OraclesEnhancedView *v, uint8
     put32(out + 4u, (int32_t)sizeof(OraclesEnhancedObserver));
     memcpy(out + 8u, &v->observer, sizeof(OraclesEnhancedObserver));
     put32(out + 8u + sizeof(OraclesEnhancedObserver), (int32_t)v->shake_history);
+    uint8_t *lag = out + 12u + sizeof(OraclesEnhancedObserver);
+    lag[0] = v->have_agreed_scroll; lag[1] = v->agreed_scx; lag[2] = v->agreed_scy; lag[3] = v->lag_frames;
     *written = REWIND_RECORD_SIZE;
     return 0;
 }
@@ -431,6 +434,8 @@ int oracles_enhanced_view_rewind_state(OraclesEnhancedView *v, const uint8_t *da
     v->observer.band_width = band_width;
     v->observer.band_height = band_height;
     v->shake_history = (unsigned)get32(record + 8u + sizeof(OraclesEnhancedObserver));
+    const uint8_t *lag = record + 12u + sizeof(OraclesEnhancedObserver);
+    v->have_agreed_scroll = lag[0]; v->agreed_scx = lag[1]; v->agreed_scy = lag[2]; v->lag_frames = lag[3];
     v->scroll_loaded = v->observer.was_in_scroll != 0;
     return 0;
 }

@@ -864,6 +864,7 @@ struct OraclesEnhancedView {
     unsigned uncovered;              /* world-band pixels without a source in the last composed frame */
     unsigned uncovered_edges;        /* and the sides of the part shown whose edge had some (OraclesEnhancedCompose) */
     unsigned off_camera_frames;      /* frames the game drew its area elsewhere than its camera: framed */
+    uint8_t have_agreed_scroll, agreed_scx, agreed_scy, lag_frames;   /* the scroll registers of the last frame drawn where its camera says, and the frames since drawn with them again (a lag frame: view_mode.c) */
     unsigned world_off_camera_frames;   /* world frames a cutscene drew elsewhere than its camera (oracles_enhanced_view_world_off_camera_frames) */
     unsigned wave_frames;            /* frames the game scrolled its area line by line (under water, the strange force): shown in the band, waves and all */
     unsigned sway_frames;            /* of those, frames of a room shown whole, its waves held (oracles_enhanced_view_sway_frames) */
