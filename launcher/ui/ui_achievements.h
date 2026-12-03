@@ -301,14 +301,14 @@ void oracles_achievements_toast_unreachable(OraclesAchievementsToasts *toasts);
 void oracles_achievements_toast_cheat(OraclesAchievementsToasts *toasts);
 void oracles_achievements_toast_mod(OraclesAchievementsToasts *toasts);
 
-/* A toast laid out at the top left of the game's image, (`left`, `bar_bottom`) its left and the bottom of its status bar
- * in the scene, under the reminder while it shows (`reminder`); `badge`, its badge is drawn. */
+/* A toast laid out at the bottom right of the game's image, (`right`, `bottom`) that corner in the scene, away from the
+ * status bar and the reminder at its top; `badge`, its badge is drawn. */
 typedef struct OraclesUiAchievementToastLayout {
     OraclesUiBox box, badge;
     OraclesUiLine over, text;
     float radius;
 } OraclesUiAchievementToastLayout;
-void oracles_ui_layout_achievement_toast(OraclesUiLayout layout, const OraclesAchievementsToast *toast, int badge, float left, float bar_bottom, int reminder,
+void oracles_ui_layout_achievement_toast(OraclesUiLayout layout, const OraclesAchievementsToast *toast, int badge, float right, float bottom,
                                          OraclesUiAchievementToastLayout *out);
 const OraclesUiTextStyle *oracles_ui_toast_style(OraclesUiLayout layout, int over);
 

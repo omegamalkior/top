@@ -286,3 +286,11 @@ right edge (`companion_outside`), into Link's sub-pixel layer when he is ridden.
   the sprites drawn are those built the frame before, at their place in the world; taken from the same frame, the
   blade showed twice for a frame.  Checked on a savestate in Subrosia, Link on a room's right line swinging right:
   no blade before, the whole swing after.  Not checked: the bottom and left lines, a rod, the spin.
+
+## Achievements' toasts at the bottom right
+
+- RetroAchievements' toasts (an unlock, the game's start, offline, a cheat or a mod) show at the bottom right of the
+  game's image, 24 in from its right and bottom edges in the scene's units (20 in 4:3), no longer at its top left
+  under the status bar, where they covered the room and the reminder pushed them down
+  (`oracles_ui_layout_achievement_toast`, `launcher/ui/ui_achievements_layout.c`; `draw_achievement_toast`,
+  `launcher/pause.c`).  `oracles-launcher-menu` draws one over a frame and checks it lies in that corner.

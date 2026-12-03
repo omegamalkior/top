@@ -15,8 +15,13 @@
 #include "ui_page_nav.h"
 #include "ui_page.h"
 #include "ui_font.h"
+#ifdef ORACLES_RETROACHIEVEMENTS
+#include "ui_achievements.h"
+#include "touch_controls.h"
+#endif
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures;
@@ -502,6 +507,53 @@ static void reminder(SDL_Renderer *renderer)
     oracles_ui_draw_destroy(draw);
 }
 
+#ifdef ORACLES_RETROACHIEVEMENTS
+/* An achievement's toast over the game: at the bottom right of the game's image as the session presents it, 24 in from
+ * its edges in the scene's units (a few pixels here), nothing of it in the image's other quarters. */
+static void achievement_toast_corner(SDL_Renderer *renderer)
+{
+    OraclesUiDraw *draw = oracles_ui_draw_create(renderer);
+    OraclesHomeNav nav;
+    oracles_home_init(&nav);
+    OraclesPause *pause = draw ? oracles_pause_create(draw, NULL, ORACLES_HOME_GAME_SEASONS, ORACLES_PROFILE_ENHANCED, 0, 0, &nav) : NULL;
+    CHECK(pause != NULL);
+    if (pause) {
+        oracles_achievements_toast_unlock(oracles_pause_achievements(pause, "."), "I Love Summer", 5, "");
+        const OraclesPauseFrame play = { 1, ORACLES_INPUT_GAMEPAD, 256, 144, 0, 0 };
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        CHECK(oracles_pause_overlay(pause, renderer, &play));
+        SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
+        SDL_Surface *rgb = shot ? SDL_ConvertSurface(shot, SDL_PIXELFORMAT_XRGB8888) : NULL;
+        CHECK(rgb != NULL);
+        if (rgb) {
+            int left = rgb->w, top = rgb->h, right = -1, bottom = -1;
+            for (int y = 0; y < rgb->h; y++)
+                for (int x = 0; x < rgb->w; x++)
+                    if (((const Uint32 *)((const Uint8 *)rgb->pixels + y * rgb->pitch))[x] & 0xffffffu) {
+                        if (x < left) left = x;
+                        if (x > right) right = x;
+                        if (y < top) top = y;
+                        if (y > bottom) bottom = y;
+                    }
+            const OraclesTouchBox image = oracles_touch_frame(rgb->w, rgb->h, play.width, play.height, play.fill);
+            const int image_right = (int)(image.x + image.w), image_bottom = (int)(image.y + image.h);
+            CHECK(right >= 0 && left > (int)(image.x + image.w * 0.5f) && top > (int)(image.y + image.h * 0.5f));
+            CHECK(right < image_right && right >= image_right - 24 && bottom < image_bottom && bottom >= image_bottom - 24);
+            if (getenv("ORACLES_TEST_FRAMES")) {
+                char path[1024];
+                snprintf(path, sizeof path, "%s/achievement-toast.png", getenv("ORACLES_TEST_FRAMES"));
+                SDL_SavePNG(rgb, path);
+            }
+        }
+        SDL_DestroySurface(rgb);
+        SDL_DestroySurface(shot);
+    }
+    oracles_pause_destroy(pause);
+    oracles_ui_draw_destroy(draw);
+}
+#endif
+
 /* Display › Picture's Filter changed from the pause: the renderer's users hear of it, the session's backend setting the
  * game's presentation again, made again or not; the pause takes the window's renderer back and draws its menu in the
  * window's pixels, never through the game's presentation, until it resumes. */
@@ -914,6 +966,9 @@ int main(void)
     input_devices();
     device_kept(renderer);
     reminder(renderer);
+#ifdef ORACLES_RETROACHIEVEMENTS
+    achievement_toast_corner(renderer);
+#endif
     filter_previews(renderer);
     pages_over_the_image(renderer);
     filter_from_pause(0);

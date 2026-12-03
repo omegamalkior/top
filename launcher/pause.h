@@ -121,8 +121,8 @@ typedef struct OraclesPauseFrame {
 int oracles_pause_overlay(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame);
 #ifdef ORACLES_RETROACHIEVEMENTS
 /* RetroAchievements' toasts over this game (ui_achievements.h), their badges' images in `badges`: the queue the session
- * puts them in; the overlay draws them at the image's top left, under its status bar (under the reminder while it shows),
- * and stays on for them. */
+ * puts them in; the overlay draws them at the image's bottom right, away from its status bar and the reminder, and stays
+ * on for them. */
 struct OraclesAchievementsToasts *oracles_pause_achievements(OraclesPause *pause, const char *badges);
 /* 1 once after the overlay drew an unlock's toast for the first time: its sound is due now, as the toast shows. */
 int oracles_pause_unlock_sound(OraclesPause *pause);

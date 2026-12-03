@@ -318,7 +318,7 @@ static float toast_opacity(double since, double now)
 static int draw_toast(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame, const char *text, int notice, float opacity, double now);
 #ifdef ORACLES_RETROACHIEVEMENTS
 static void draw_achievement_toast(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame, OraclesAchievementsToast *toast,
-                                   int reminder, float opacity, double now);
+                                   float opacity, double now);
 #endif
 
 int oracles_pause_overlay(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame)
@@ -354,7 +354,7 @@ int oracles_pause_overlay(OraclesPause *pause, SDL_Renderer *renderer, const Ora
         float opacity;
         OraclesAchievementsToast *toast = oracles_achievements_toast_now(&pause->toasts, now, &opacity);
         if (toast && oracles_achievements_toast_sound(toast)) pause->unlock_sound = 1;
-        if (toast) draw_achievement_toast(pause, renderer, frame, toast, reminder_shown, opacity, now);
+        if (toast) draw_achievement_toast(pause, renderer, frame, toast, opacity, now);
     }
 #else
     (void)reminder_shown;
@@ -399,9 +399,9 @@ static int draw_toast(OraclesPause *pause, SDL_Renderer *renderer, const Oracles
 }
 
 #ifdef ORACLES_RETROACHIEVEMENTS
-/* A RetroAchievements toast at the top left of the image as the session presents it, under its status bar. */
+/* A RetroAchievements toast at the bottom right of the image as the session presents it. */
 static void draw_achievement_toast(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame, OraclesAchievementsToast *toast,
-                                   int reminder, float opacity, double now)
+                                   float opacity, double now)
 {
     int logical_w = 0, logical_h = 0, w = 0, h = 0;
     SDL_RendererLogicalPresentation presentation = SDL_LOGICAL_PRESENTATION_DISABLED;
@@ -412,16 +412,16 @@ static void draw_achievement_toast(OraclesPause *pause, SDL_Renderer *renderer, 
     band(pause, w, h);
     oracles_ui_draw_layout(pause->draw, layout);
     if (oracles_ui_draw_begin_over(pause->draw, w, h, min_scale(oracles_ui_layout_narrow(layout, w)), now)) {
-        oracles_ui_draw_anchor(pause->draw, 0.0f, 0.0f);
+        oracles_ui_draw_anchor(pause->draw, 1.0f, 1.0f);
         int band_top = 0, band_height = h;
         oracles_ui_draw_band_of(pause->draw, h, &band_top, &band_height);
-        float left = 0.0f, bar_bottom = 0.0f;
+        float right = 0.0f, bottom = 0.0f;
+        oracles_ui_draw_to_scene_anchored(pause->draw, (float)w, (float)(band_top + band_height), 1.0f, 1.0f, &right, &bottom);
         if (frame->width > 0 && frame->height > 0) {
             const OraclesTouchBox image = oracles_touch_frame(w, band_height, frame->width, frame->height, frame->fill);
-            oracles_ui_draw_to_scene_anchored(pause->draw, image.x, (float)band_top + image.y + image.h * (frame->top_lines > 0 ? (float)frame->top_lines : STATUS_BAR_LINES) / (float)frame->height,
-                                              0.0f, 0.0f, &left, &bar_bottom);
+            oracles_ui_draw_to_scene_anchored(pause->draw, image.x + image.w, (float)band_top + image.y + image.h, 1.0f, 1.0f, &right, &bottom);
         }
-        oracles_ui_achievements_toast_draw(pause->draw, layout, toast, pause->badges, left, bar_bottom, reminder, opacity, now);
+        oracles_ui_achievements_toast_draw(pause->draw, layout, toast, pause->badges, right, bottom, opacity, now);
         oracles_ui_draw_end(pause->draw);
     }
     SDL_SetRenderClipRect(renderer, NULL);

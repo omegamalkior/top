@@ -21,7 +21,7 @@ void oracles_ui_achievements_list_draw(OraclesUiDraw *draw, const OraclesHomeNav
 int oracles_ui_achievements_list_waiting(void);
 /* A toast over the game: its box and texts, its badge from `badges_folder` when its first frame found it there. */
 void oracles_ui_achievements_toast_draw(OraclesUiDraw *draw, OraclesUiLayout layout, OraclesAchievementsToast *toast, const char *badges_folder,
-                                        float left, float bar_bottom, int reminder, float opacity, double now_ms);
+                                        float right, float bottom, float opacity, double now_ms);
 /* The image of badge `name` (its locked one) in `folder` as a texture of the drawing's renderer, NULL while its file is
  * not there; the textures made, freed. */
 SDL_Texture *oracles_ui_achievements_badge(OraclesUiDraw *draw, const char *folder, const char *name, int locked, double now_ms);

@@ -211,20 +211,21 @@ static const OraclesUiTextStyle toast_styles[2][2] = {
 
 const OraclesUiTextStyle *oracles_ui_toast_style(OraclesUiLayout layout, int over) { return &toast_styles[layout == ORACLES_UI_LAYOUT_4_3][over != 0]; }
 
-/* 16:9's, then 4:3's: 24 from the image's left (4:3: 20), 16 under its status bar, under the reminder while it shows
- * (72, 4:3: 102); its padding (top and bottom, right, left), the badge and the gaps; the box's border. */
-typedef struct toast_metrics { float left, under, reminder, pad_y, pad_right, pad_left, badge, gap, radius, line_gap; } toast_metrics;
-static const toast_metrics toast_16_9 = { 24.0f, 16.0f, 72.0f, 12.0f, 22.0f, 14.0f, 64.0f, 12.0f, 8.0f, 2.0f };
-static const toast_metrics toast_4_3 = { 20.0f, 16.0f, 102.0f, 14.0f, 26.0f, 16.0f, 80.0f, 14.0f, 9.0f, 2.0f };
+/* 16:9's, then 4:3's: 24 from the image's right and bottom (4:3: 20); its padding (top and bottom, right, left), the
+ * badge and the gaps; the box's border. */
+typedef struct toast_metrics { float margin, pad_y, pad_right, pad_left, badge, gap, radius, line_gap; } toast_metrics;
+static const toast_metrics toast_16_9 = { 24.0f, 12.0f, 22.0f, 14.0f, 64.0f, 12.0f, 8.0f, 2.0f };
+static const toast_metrics toast_4_3 = { 20.0f, 14.0f, 26.0f, 16.0f, 80.0f, 14.0f, 9.0f, 2.0f };
 #define TOAST_BORDER 1.0f
 
-void oracles_ui_layout_achievement_toast(OraclesUiLayout layout, const OraclesAchievementsToast *toast, int badge, float left, float bar_bottom, int reminder,
+void oracles_ui_layout_achievement_toast(OraclesUiLayout layout, const OraclesAchievementsToast *toast, int badge, float right, float bottom,
                                          OraclesUiAchievementToastLayout *out)
 {
     memset(out, 0, sizeof *out);
     const int four_three = layout == ORACLES_UI_LAYOUT_4_3;
     const toast_metrics *m = four_three ? &toast_4_3 : &toast_16_9;
-    const float x = roundf(max_f(0.0f, left) + m->left), y = roundf(max_f(0.0f, bar_bottom) + m->under + (reminder ? m->reminder : 0.0f));
+    /* Laid out from (0, 0), then moved to its corner, its size known. */
+    const float x = 0.0f, y = 0.0f;
     const float inner_x = x + TOAST_BORDER + m->pad_left, inner_y = y + TOAST_BORDER + m->pad_y;
     float text_x = inner_x;
     if (badge) {
@@ -244,6 +245,11 @@ void oracles_ui_layout_achievement_toast(OraclesUiLayout layout, const OraclesAc
     const float column_w = max_f(out->over.w, out->text.w);
     out->box = box(x, y, text_x + column_w + m->pad_right + TOAST_BORDER - x, inner_h + 2.0f * (m->pad_y + TOAST_BORDER));
     out->radius = m->radius;
+    const float dx = roundf(right - m->margin - out->box.w), dy = roundf(bottom - m->margin - out->box.h);
+    out->box.x += dx; out->box.y += dy;
+    out->badge.x += dx; out->badge.y += dy;
+    out->over.x += dx; out->over.y += dy; out->over.baseline += dy;
+    out->text.x += dx; out->text.y += dy; out->text.baseline += dy;
 }
 
 /* ---- the list ------------------------------------------------------------------------------------------------ */

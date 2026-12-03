@@ -566,12 +566,12 @@ static void toasts_layout(void)
     memset(&q, 0, sizeof q);
     oracles_achievements_toast_unlock(&q, "Ten Hearts", 10, "12345");
     OraclesUiAchievementToastLayout l;
-    oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_16_9, &q.queue[0], 1, 0.0f, 64.0f, 0, &l);
+    oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_16_9, &q.queue[0], 1, 1920.0f, 1080.0f, &l);
     layout_box("toast unlock", "toast", &l.box);
     layout_box("toast unlock", "badge", &l.badge);
     layout_line("toast unlock", "over", &l.over);
     layout_line("toast unlock", "text", &l.text);
-    oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_4_3, &q.queue[0], 0, 180.0f, 162.0f, 0, &l);
+    oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_4_3, &q.queue[0], 0, 1260.0f, 1080.0f, &l);
     layout_box("toast 640x480", "toast", &l.box);
     layout_line("toast 640x480", "over", &l.over);
     layout_line("toast 640x480", "text", &l.text);
@@ -583,15 +583,15 @@ static void toasts_layout(void)
     oracles_achievements_toast_cheat(&q);
     oracles_achievements_toast_mod(&q);
     static const char *const names[4] = { "start", "offline", "suspended", "mod" };
-    float y = 64.0f;
+    float y = 1080.0f;
     for (unsigned i = 0; i < 4; i++) {
         char name[32];
-        oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_16_9, &q.queue[i], 0, 0.0f, y, 0, &l);
+        oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_16_9, &q.queue[i], 0, 1920.0f, y, &l);
         layout_box("toast stack", names[i], &l.box);
         snprintf(name, sizeof name, "%s text", names[i]);
         layout_line("toast stack", name, &l.text);
         if (!i) layout_line("toast stack", "start over", &l.over);
-        y = l.box.y + l.box.h - 16.0f + 12.0f;   /* the next under it, 12 apart */
+        y = l.box.y + 24.0f - 12.0f;   /* the next over it, 12 apart */
     }
     CHECK(!strcmp(q.queue[0].text, "Oracle of Ages \xc2\xb7 12 of 55 achievements \xc2\xb7 Casual"));
     /* A completed game, a cheat on at the start, a mod's. */
@@ -602,9 +602,10 @@ static void toasts_layout(void)
     CHECK(!strcmp(q.queue[0].text, "Oracle of Ages \xc2\xb7 all 55 achievements \xc2\xb7 Completed \xc2\xb7 Casual"));
     CHECK(!strcmp(q.queue[1].text, "Oracle of Ages \xc2\xb7 Achievements suspended: a cheat is on"));
     CHECK(!strcmp(q.queue[2].text, oracles_achievements_mod_reason));
-    /* The reminder over the game shows: the toast under it. */
-    oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_16_9, &q.queue[0], 0, 0.0f, 64.0f, 1, &l);
-    CHECK(l.box.y == 64.0f + 16.0f + 72.0f);
+    /* At the image's bottom right corner, 24 in from both of its edges, whatever its size. */
+    oracles_ui_layout_achievement_toast(ORACLES_UI_LAYOUT_16_9, &q.queue[0], 0, 1700.0f, 900.0f, &l);
+    CHECK(fabsf(l.box.x + l.box.w - (1700.0f - 24.0f)) < 1.0f && fabsf(l.box.y + l.box.h - (900.0f - 24.0f)) < 1.0f);
+    CHECK(l.text.x > l.box.x && l.text.y + l.text.h <= l.box.y + l.box.h && l.over.y >= l.box.y);
 }
 
 /* The toast shown at `until`, the frames drawn every 16 ms from `*clock`. */
