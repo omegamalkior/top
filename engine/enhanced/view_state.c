@@ -308,6 +308,27 @@ static void forget_rooms_at_load(OraclesEnhancedView *v, int keep_rooms)
     ev_hidden_forget(v);   /* the rooms the state loaded keeps dark are shown so at once */
 }
 
+/* The rewind's record: the observer whole and the shakes' history, as they stood when the state was kept.  What the
+ * observer knows from the frames before (the camera the frame on screen was drawn with, Link's last real place, the
+ * scroll under way) is what a state load forgets and takes a frame or more of play to find again: with a load every
+ * frame, the view would frame the game wherever the camera moves, a shake ends or Link stands parked.  Of this very
+ * session and process, never written to a file: the structure as it is. */
+#define REWIND_RECORD_TAG "RWOB"
+#define REWIND_RECORD_SIZE (8u + sizeof(OraclesEnhancedObserver) + 4u)
+_Static_assert(REWIND_RECORD_SIZE <= ORACLES_ENHANCED_REWIND_RECORD_CAPACITY, "the rewind's record fits the buffer its callers give");
+
+int oracles_enhanced_view_save_rewind_record(const OraclesEnhancedView *v, uint8_t *out, size_t capacity, size_t *written)
+{
+    *written = 0;
+    if (capacity < REWIND_RECORD_SIZE) return -1;
+    memcpy(out, REWIND_RECORD_TAG, 4);
+    put32(out + 4u, (int32_t)sizeof(OraclesEnhancedObserver));
+    memcpy(out + 8u, &v->observer, sizeof(OraclesEnhancedObserver));
+    put32(out + 8u + sizeof(OraclesEnhancedObserver), (int32_t)v->shake_history);
+    *written = REWIND_RECORD_SIZE;
+    return 0;
+}
+
 static int load_state(OraclesEnhancedView *v, const uint8_t *data, size_t size, int keep_rooms)
 {
     if (oracles_guest_half_passage(v->guest)) {   /* nothing of the view to take up: the core's image until the game is in play */
@@ -377,18 +398,10 @@ static int load_state(OraclesEnhancedView *v, const uint8_t *data, size_t size, 
      * reference room is rebuilt from the guest at the next frame. */
     if (state.last_ordinal_present) v->frame = (uint32_t)(state.last_ordinal + 1u);
     const unsigned map_width = v->observer.map_width, band_width = v->observer.band_width, band_height = v->observer.band_height;
-    const OraclesEnhancedObserver before = v->observer;
     memset(&v->observer, 0, sizeof v->observer);
     v->observer.map_width = map_width;
     v->observer.band_width = band_width;
     v->observer.band_height = band_height;
-    if (keep_rooms) {
-        /* A rewind's: Link's last real place a frame or two later, where a state of him parked or warping (a fall, a
-         * cutscene's entry) holds him, as in play, rather than the view framed until he moves. */
-        v->observer.have_held = before.have_held;
-        v->observer.held_x = before.held_x; v->observer.held_y = before.held_y;
-        v->observer.held_group = before.held_group; v->observer.held_room = before.held_room;
-    }
     v->observer.epoch = state.epoch / 8u;
     forget_frames(v);
     if (have_loops) {
@@ -406,9 +419,20 @@ int oracles_enhanced_view_load_state(OraclesEnhancedView *v, const uint8_t *data
     return load_state(v, data, size, 0);
 }
 
-int oracles_enhanced_view_rewind_state(OraclesEnhancedView *v, const uint8_t *data, size_t size)
+int oracles_enhanced_view_rewind_state(OraclesEnhancedView *v, const uint8_t *data, size_t size, const uint8_t *record, size_t record_size)
 {
-    return load_state(v, data, size, 1);
+    const unsigned map_width = v->observer.map_width, band_width = v->observer.band_width, band_height = v->observer.band_height;
+    const int loaded = load_state(v, data, size, 1);
+    if (loaded != 0 || v->passage_loaded) return loaded;
+    if (!record || record_size != REWIND_RECORD_SIZE || memcmp(record, REWIND_RECORD_TAG, 4) != 0
+        || get32(record + 4u) != (int32_t)sizeof(OraclesEnhancedObserver)) return 0;   /* the observer rebuilt from the guest, as for a state loaded */
+    memcpy(&v->observer, record + 8u, sizeof(OraclesEnhancedObserver));
+    v->observer.map_width = map_width;
+    v->observer.band_width = band_width;
+    v->observer.band_height = band_height;
+    v->shake_history = (unsigned)get32(record + 8u + sizeof(OraclesEnhancedObserver));
+    v->scroll_loaded = v->observer.was_in_scroll != 0;
+    return 0;
 }
 
 int oracles_enhanced_view_state_other_width(const OraclesEnhancedView *v, const uint8_t *data, size_t size)

@@ -78,10 +78,13 @@ static int build_state(session *s, int with_view, int quiet, uint8_t **out, size
         s->state_info.host_state = NULL;
         s->state_info.host_state_size = 0;
     }
-    /* The view's record of the scroll the state is taken in, beside the host state: empty outside one. */
-    static uint8_t view_scroll[ORACLES_ENHANCED_SCROLL_STATE_SIZE];
+    /* The view's record of the scroll the state is taken in, beside the host state: empty outside one.  The rewind's
+     * state (`quiet`) keeps the view's rewind record there instead, the observer whole, which never leaves memory. */
+    static uint8_t view_scroll[ORACLES_ENHANCED_REWIND_RECORD_CAPACITY];
     size_t view_scroll_size = 0;
-    if (!s->state_info.host_state || oracles_enhanced_view_save_scroll_state(s->view, view_scroll, sizeof view_scroll, &view_scroll_size) != 0) view_scroll_size = 0;
+    if (!s->state_info.host_state) view_scroll_size = 0;
+    else if (quiet) { if (oracles_enhanced_view_save_rewind_record(s->view, view_scroll, sizeof view_scroll, &view_scroll_size) != 0) view_scroll_size = 0; }
+    else if (oracles_enhanced_view_save_scroll_state(s->view, view_scroll, sizeof view_scroll, &view_scroll_size) != 0) view_scroll_size = 0;
     s->state_info.view_scroll_state = view_scroll;
     s->state_info.view_scroll_state_size = view_scroll_size;
     /* The mods' storage: every file's, and the live tables, which a load gives back with the SRAM. */
@@ -403,7 +406,8 @@ int oracles_session_load_switch_state(session *s, char *message, size_t capacity
  * session is, and the frame played from it is shown, so the game is seen running backwards.
  *
  * Enhanced stays on the wide world while it rewinds: the rooms drawn around are kept through each load
- * (oracles_enhanced_view_rewind_state), those the rewind changed drawn again.  Not while a route is replayed or
+ * (oracles_enhanced_view_rewind_state), those the rewind changed drawn again, and the view's observer is put back
+ * from the record each kept state carries.  Not while a route is replayed or
  * recorded, which a state loaded would end. */
 #define REWIND_STATES (60u * 60u)                 /* a minute of frames */
 #define REWIND_BYTES ((size_t)192u * 1024u * 1024u)
@@ -470,13 +474,12 @@ int oracles_session_rewind(void *opaque, int back)
     }
     s->rewound += gone;
     state_loaded(s, state, size, 1);
-    if (host_state && s->view && oracles_enhanced_view_rewind_state(s->view, host_state, host_state_size) == 0
-        && !oracles_enhanced_view_half_passage(s->view)) {
-        /* Taken in a scroll: the view goes on from the room left, as a savestate's load does, rather than framed. */
-        const uint8_t *scroll = NULL;
-        size_t scroll_size = 0;
-        if (oracles_state_view_scroll_state(state, size, &scroll, &scroll_size) == 0 && scroll_size)
-            oracles_enhanced_view_load_scroll_state(s->view, scroll, scroll_size);
+    if (host_state && s->view) {
+        /* The view's rewind record, kept in the state's scroll field (build_state). */
+        const uint8_t *record = NULL;
+        size_t record_size = 0;
+        if (oracles_state_view_scroll_state(state, size, &record, &record_size) != 0) { record = NULL; record_size = 0; }
+        oracles_enhanced_view_rewind_state(s->view, host_state, host_state_size, record, record_size);
     }
     free(host_state);
     return 1;

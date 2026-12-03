@@ -958,9 +958,14 @@ int oracles_enhanced_view_neighbour_layout(const OraclesEnhancedView *view, unsi
  * After a load the observer and the neighbours rebuild from the guest. */
 int oracles_enhanced_view_save_state(const OraclesEnhancedView *view, uint8_t *out, size_t capacity, size_t *written);
 int oracles_enhanced_view_load_state(OraclesEnhancedView *view, const uint8_t *data, size_t size);
-/* The same for a rewind's state, a frame or two back: the rooms drawn around are kept, each still judged against the
- * game loaded, so that the wide world stays while the game goes backwards. */
-int oracles_enhanced_view_rewind_state(OraclesEnhancedView *view, const uint8_t *data, size_t size);
+/* The same for a rewind's state, a frame or a few back: the rooms drawn around are kept, each still judged against the
+ * game loaded, and the observer is taken whole from the rewind's record (oracles_enhanced_view_save_rewind_record, kept
+ * with the state: what the observer knew from the frames before it, which a load forgets), so that the wide world
+ * stays while the game goes backwards.  Without a record the observer is rebuilt from the guest.  The record is this
+ * process's own, never a file's. */
+#define ORACLES_ENHANCED_REWIND_RECORD_CAPACITY 4096u
+int oracles_enhanced_view_save_rewind_record(const OraclesEnhancedView *view, uint8_t *out, size_t capacity, size_t *written);
+int oracles_enhanced_view_rewind_state(OraclesEnhancedView *view, const uint8_t *data, size_t size, const uint8_t *record, size_t record_size);
 /* 0 when a host state was taken at this view's surface size; -1 and the
  * reason in `why` when at the other (a state of the drawn-back view in the
  * normal one, or the reverse), which the launcher refuses whole. */

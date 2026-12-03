@@ -171,9 +171,14 @@ Enhanced no longer turns to the framed game while it rewinds.  Each rewind load 
 drawn around and the coarse list are kept: the per-room reads and the coarse list judge them against the game loaded,
 as after any frame played (`ev_invalidate_by_reads`), so a room the rewind changed is drawn again and the others stay.
 Before, every load threw the whole cache away and the band was black around the room until the player let go.
-The rewind's load also keeps Link's last real place (the observer's held position, used while he is parked or warping:
-a fall into a hole, a cutscene's entry), which a state load forgets until he moves, and loads the state's scroll record
-as a savestate's load does: without them the view framed the game through a scroll, or while Link stood parked.
+The rewind's states also carry the view's rewind record in the state's scroll field (`build_state` with `quiet`,
+`oracles_enhanced_view_save_rewind_record`): the observer whole and the shakes' history, as they stood when the state
+was kept, which the rewind's load puts back.  A state load otherwise rebuilds the observer from the guest, and what it
+knew from the frames before is lost for a frame or more: the camera the frame on screen was drawn with (a large room
+whose camera moves read as "drawn off its camera"), Link's last real place (parked or warping: a fall, a cutscene's
+entry), the scroll under way, the last frames' shake.  With a load every frame the view framed the game in each of
+those.  The record is the structure as it is, of this process, and is never written to a file; a savestate's own
+scroll record is unchanged.
 
 ## B pressed while an item button's item is still on it
 
