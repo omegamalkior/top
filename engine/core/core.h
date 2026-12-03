@@ -52,6 +52,11 @@ enum {
     ORACLES_GAMBATTE_BLEND_GHOSTING = 2,        /* the LCD's response over four frames ("LCD Ghosting (Accurate)") */
     ORACLES_GAMBATTE_BLEND_GHOSTING_FAST = 3    /* a cheaper one over the whole past ("LCD Ghosting (Fast)") */
 };
+/* RetroArch's "Audio Resampler" (gambatte_audio_resampler). */
+enum {
+    ORACLES_GAMBATTE_RESAMPLER_BOX = 0,    /* the launcher's own: each output sample the mean of the source samples it covers */
+    ORACLES_GAMBATTE_RESAMPLER_SINC = 1    /* RetroArch's "Sinc": blipper's band-limited synthesis, then a windowed sinc to the host's rate */
+};
 typedef struct OraclesGambatteOptions {
     int colour_mode;      /* ORACLES_GAMBATTE_COLOUR_*, when colour correction is on */
     int frontlight;       /* ORACLES_GAMBATTE_FRONTLIGHT_*, for the accurate mode */
@@ -59,6 +64,7 @@ typedef struct OraclesGambatteOptions {
     int allow_opposing;   /* 1: opposite directions held together reach the game both pressed */
     int gba;              /* 1: the hardware is a Game Boy Advance, from power on */
     int blend;            /* ORACLES_GAMBATTE_BLEND_*: the frames shown blended with those before */
+    int resampler;        /* ORACLES_GAMBATTE_RESAMPLER_* */
 } OraclesGambatteOptions;
 
 typedef struct OraclesCoreOptions {

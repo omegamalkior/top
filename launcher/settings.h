@@ -147,8 +147,10 @@ typedef struct oracles_settings {
                                    * (ORACLES_DEFAULT_CORE) then playing, and the file holding no core= line */
     /* The Gambatte core's options, RetroArch's Gambatte's (oracles_settings_gambatte): gambatte_colour=launcher|accurate|fast
      * (ORACLES_GAMBATTE_COLOUR_*), gambatte_frontlight=central|above|below, gambatte_dark_filter=0..50 (percent),
-     * gambatte_opposing=off|on (up with down, left with right), gambatte_hardware=gbc|gba, gambatte_blend=off|mix|ghosting|ghosting_fast. */
-    int gambatte_colour, gambatte_frontlight, gambatte_dark_filter, gambatte_opposing, gambatte_hardware, gambatte_blend;
+     * gambatte_opposing=off|on (up with down, left with right), gambatte_hardware=gbc|gba, gambatte_blend=off|mix|ghosting|ghosting_fast,
+     * gambatte_resampler=box|sinc. */
+    int gambatte_colour, gambatte_frontlight, gambatte_dark_filter, gambatte_opposing, gambatte_hardware, gambatte_blend,
+        gambatte_resampler;   /* gambatte_resampler=box|sinc (ORACLES_GAMBATTE_RESAMPLER_*): the launcher's, or RetroArch's "Sinc" */
     int menus_large;              /* menus=large|view: the game's menus, its map and its cutscenes, which the Enhanced view shows
                                    * framed, at their own largest whole scale (large) or the view's (view); large on Android */
     int hud;                      /* hud=original|full|wide|floating, 0 to 3 as OraclesEnhancedHud: the status bar in Enhanced as the

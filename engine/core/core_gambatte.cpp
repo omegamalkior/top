@@ -13,6 +13,7 @@ extern "C" {
 }
 
 #include <gambatte.h>
+#include <blipper.h>
 
 #include <cmath>
 #include <cstdlib>
@@ -29,6 +30,21 @@ extern "C" {
  * whatever the host, so that the emulation does not depend on it.  runFor may run 2064 samples past what it asks. */
 #define GAMBATTE_RUN_SAMPLES 36000u
 #define GAMBATTE_AUDIO_CAPACITY (GAMBATTE_RUN_SAMPLES + 2064u + 64u)
+/* Gambatte's mixing is louder than SameBoy's by 5.4 dB (the Oracles' music, measured: 1.864 times): brought to
+ * SameBoy's level, as mGBA's is, so that the cores are as loud as each other. */
+#define GAMBATTE_LEVEL (1.0 / 1.864)
+/* RetroArch's Sinc resampler (gambatte-libretro, libretro.cpp): blipper, 32 taps, 64 phases, which brings the output
+ * down to a 64th of its rate, 32768 Hz, band-limited.  RetroArch's frontend takes it from there to the device's rate;
+ * here a windowed sinc does (SINC_*), at the rate the host asks each frame. */
+#define BLIP_DECIMATION 64u
+#define BLIP_RATE (GAMBATTE_SAMPLE_RATE / BLIP_DECIMATION)
+#define BLIP_CAPACITY (GAMBATTE_AUDIO_CAPACITY / BLIP_DECIMATION + 8u)
+/* blipper gives a note at 0.385 of its level (measured on square waves), which RetroArch plays as it is: here it is
+ * brought back, then to SameBoy's level as the box filter's is. */
+#define BLIP_LEVEL (GAMBATTE_LEVEL / 0.385)
+#define SINC_HALF 12          /* the taps each side of the output's place */
+#define SINC_TAPS (2 * SINC_HALF)
+#define SINC_PHASES 512u      /* places between two source samples the window is tabled at, interpolated between */
 
 namespace {
 
@@ -42,6 +58,15 @@ struct Gambatte {
     unsigned sample_rate_hz;                                     /* 0: no audio */
     double box_filled, box_left, box_right;                      /* the box filter of take_audio */
     double dc_left, dc_right;                                    /* the high-pass's memory */
+    /* The Sinc resampler: blipper's two channels, their output of a run, and the windowed sinc after them: the last
+     * SINC_TAPS samples at 32768 Hz (a ring, `sinc_at` the next place written) and the next output's place past the
+     * sample SINC_HALF back, in source samples. */
+    blipper_t *blip_left, *blip_right;
+    int resampler;                                               /* the one in use: the options', or box without blipper's memory */
+    int16_t blip_out[BLIP_CAPACITY * 2];
+    float sinc_left[SINC_TAPS], sinc_right[SINC_TAPS];
+    unsigned sinc_at;
+    double sinc_phase;
     int no_video;
     int frame_ended;
     int gba_pending;                                             /* a GBA: B's bit 0 is set when the boot ROM hands over */
@@ -277,9 +302,36 @@ unsigned input(void *ctx)
 
 /* ---- the ops ---------------------------------------------------------------------------------------------------- */
 
+/* The resampler the options name; Sinc makes blipper's two channels at its first use, and without the memory for them
+ * the launcher's own goes on. */
+void choose_resampler(Gambatte *g)
+{
+    int wanted = g->options.resampler == ORACLES_GAMBATTE_RESAMPLER_SINC ? ORACLES_GAMBATTE_RESAMPLER_SINC : ORACLES_GAMBATTE_RESAMPLER_BOX;
+    if (wanted == ORACLES_GAMBATTE_RESAMPLER_SINC) {
+        if (!g->blip_left) g->blip_left = blipper_new(32, 0.85, 6.5, BLIP_DECIMATION, BLIP_CAPACITY, NULL);
+        if (!g->blip_right) g->blip_right = blipper_new(32, 0.85, 6.5, BLIP_DECIMATION, BLIP_CAPACITY, NULL);
+        if (!g->blip_left || !g->blip_right) wanted = ORACLES_GAMBATTE_RESAMPLER_BOX;
+    }
+    if (wanted == g->resampler) return;
+    g->resampler = wanted;
+    /* Each starts from silence: what the other had gathered is not this one's. */
+    g->box_filled = g->box_left = g->box_right = 0;
+    g->dc_left = g->dc_right = 0;
+    if (g->blip_left && g->blip_right) {
+        blipper_reset(g->blip_left);
+        blipper_reset(g->blip_right);
+    }
+    std::memset(g->sinc_left, 0, sizeof g->sinc_left);
+    std::memset(g->sinc_right, 0, sizeof g->sinc_right);
+    g->sinc_at = 0;
+    g->sinc_phase = 0.0;
+}
+
 void destroy(OraclesCore *core)
 {
     Gambatte *g = gambatte_of(core);
+    blipper_free(g->blip_left);
+    blipper_free(g->blip_right);
     delete g->gb;
     g->~Gambatte();
     std::free(g);
@@ -308,7 +360,7 @@ void take_audio(OraclesCore *core, size_t count)
     Gambatte *g = gambatte_of(core);
     if (!g->sample_rate_hz) return;
     const double period = GAMBATTE_SAMPLE_RATE / g->sample_rate_hz;
-    const double scale = 1.0 / period;
+    const double scale = GAMBATTE_LEVEL / period;
     /* The CGB's capacitor, per sample of two cycles (SameBoy's GB_HIGHPASS_ACCURATE: 0.999958 a cycle). */
     const double charge = 0.999916;
     for (size_t i = 0; i < count; i++) {
@@ -331,6 +383,81 @@ void take_audio(OraclesCore *core, size_t count)
     }
 }
 
+/* The windowed sinc's table: for each of SINC_PHASES + 1 places between two source samples, the weights of the
+ * SINC_TAPS samples around it (a Kaiser window, beta 9), each row normalised to 1. */
+struct SincTable {
+    float w[SINC_PHASES + 1][SINC_TAPS];
+    static double bessel_i0(double x)
+    {
+        double sum = 1.0, term = 1.0;
+        for (int k = 1; k < 40; k++) { term *= (x / (2.0 * k)) * (x / (2.0 * k)); sum += term; }
+        return sum;
+    }
+    SincTable()
+    {
+        const double pi = 3.14159265358979323846, beta = 9.0, i0_beta = bessel_i0(beta);
+        for (unsigned p = 0; p <= SINC_PHASES; p++) {
+            const double phase = static_cast<double>(p) / SINC_PHASES;
+            double row[SINC_TAPS], total = 0.0;
+            for (int t = 0; t < SINC_TAPS; t++) {
+                /* The sample t of the window lies (t - SINC_HALF + 1) - phase source samples from the output. */
+                const double d = (t - SINC_HALF + 1) - phase, r = d / SINC_HALF;
+                const double window = r <= -1.0 || r >= 1.0 ? 0.0 : bessel_i0(beta * std::sqrt(1.0 - r * r)) / i0_beta;
+                const double sinc = std::fabs(d) < 1e-9 ? 1.0 : std::sin(pi * d) / (pi * d);
+                row[t] = sinc * window;
+                total += row[t];
+            }
+            for (int t = 0; t < SINC_TAPS; t++) w[p][t] = static_cast<float>(row[t] / total);
+        }
+    }
+};
+
+const SincTable &sinc_table()
+{
+    static SincTable table;   /* made once, at the first sound */
+    return table;
+}
+
+/* A run's samples through RetroArch's Sinc: blipper to 32768 Hz, then the windowed sinc to the host's rate, at
+ * BLIP_LEVEL. */
+void take_audio_sinc(OraclesCore *core, size_t count)
+{
+    Gambatte *g = gambatte_of(core);
+    if (!g->sample_rate_hz) return;
+    /* Gambatte's samples are a left and a right int16 in each 32 bits, the left first in memory on this byte order as
+     * on RetroArch's. */
+    const int16_t *in = reinterpret_cast<const int16_t *>(g->audio);
+    blipper_push_samples(g->blip_left, in, static_cast<unsigned>(count), 2);
+    blipper_push_samples(g->blip_right, in + 1, static_cast<unsigned>(count), 2);
+    unsigned avail = blipper_read_avail(g->blip_left);
+    if (avail > BLIP_CAPACITY) avail = BLIP_CAPACITY;
+    blipper_read(g->blip_left, g->blip_out, avail, 2);
+    blipper_read(g->blip_right, g->blip_out + 1, avail, 2);
+    const SincTable &table = sinc_table();
+    const double step = BLIP_RATE / g->sample_rate_hz;   /* source samples per output sample */
+    for (unsigned i = 0; i < avail; i++) {
+        g->sinc_left[g->sinc_at] = static_cast<float>(g->blip_out[i * 2]);
+        g->sinc_right[g->sinc_at] = static_cast<float>(g->blip_out[i * 2 + 1]);
+        g->sinc_at = (g->sinc_at + 1) % SINC_TAPS;   /* now the oldest sample's place */
+        while (g->sinc_phase < 1.0) {
+            const double place = g->sinc_phase * SINC_PHASES;
+            const unsigned p = static_cast<unsigned>(place);
+            const float mix = static_cast<float>(place - p);
+            const float *w0 = table.w[p], *w1 = table.w[p + 1];
+            float left = 0.0f, right = 0.0f;
+            for (int t = 0; t < SINC_TAPS; t++) {
+                const float w = w0[t] + (w1[t] - w0[t]) * mix;
+                const unsigned at = (g->sinc_at + static_cast<unsigned>(t)) % SINC_TAPS;
+                left += w * g->sinc_left[at];
+                right += w * g->sinc_right[at];
+            }
+            oracles_core_push_audio(core, clamp16(BLIP_LEVEL * left), clamp16(BLIP_LEVEL * right));
+            g->sinc_phase += step;
+        }
+        g->sinc_phase -= 1.0;
+    }
+}
+
 void run_frame(OraclesCore *core)
 {
     Gambatte *g = gambatte_of(core);
@@ -338,7 +465,8 @@ void run_frame(OraclesCore *core)
     while (!g->frame_ended) {
         std::size_t samples = GAMBATTE_RUN_SAMPLES;
         g->gb->runFor(g->no_video ? 0 : g->video, ORACLES_SCREEN_WIDTH, g->audio, samples);
-        take_audio(core, samples);
+        if (g->resampler == ORACLES_GAMBATTE_RESAMPLER_SINC) take_audio_sinc(core, samples);
+        else take_audio(core, samples);
     }
 }
 
@@ -459,6 +587,7 @@ extern "C" int oracles_core_gambatte_init(OraclesCore *core, const uint8_t *rom,
     g->past_fresh = 1;
     oracles_core_set_colour_correction(core, options && options->colour_correction);
     g->sample_rate_hz = options ? options->sample_rate_hz : 0;
+    choose_resampler(g);
     arm(core);
     return 0;
 }
@@ -475,6 +604,7 @@ extern "C" void oracles_core_gambatte_set_options(OraclesCore *core, const Oracl
     }
     g->options = *options;
     g->gba_pending = gba_pending;   /* the hardware is chosen at power on */
+    choose_resampler(g);
     fill_colours(core);
 }
 

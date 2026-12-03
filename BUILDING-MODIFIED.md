@@ -202,15 +202,30 @@ maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, 
   - `gambatte_dark_filter=0..50`;
   - `gambatte_opposing=off|on`: RetroArch's "Allow Opposing Directions";
   - `gambatte_hardware=gbc|gba`: a Game Boy Advance, as RetroArch's GBA emulation (routes record it);
-  - `gambatte_blend=off|mix|ghosting|ghosting_fast`: RetroArch's Interframe Blending.
+  - `gambatte_blend=off|mix|ghosting|ghosting_fast`: RetroArch's Interframe Blending;
+  - `gambatte_resampler=box|sinc`: RetroArch's Audio Resampler, its Sinc (below).
   The others do not apply: the palettes and colorization of the original Game Boy (the Oracles are GBC games), the
-  link cable, rumble, turbo buttons (the launcher has its own turbo), the audio resampler (the launcher has its
-  own), Super Game Boy, and the boot loader (always the free CGB boot ROM the other cores use).
+  link cable, rumble, turbo buttons (the launcher has its own turbo), the Cosine resampler (GPL version 3, which
+  Gambatte's version 2 does not take), Super Game Boy, and the boot loader (always the free CGB boot ROM the other cores use).
 - The launcher: `launcher/ui/ui_page_display.c`, `ui_page_display_layout.c`, `ui_page.c`, `ui_page_layout.h`,
   `ui_page_nav.h`, `ui_home_nav.h`, `ui_page_cheats.c` (the credits), `launcher/main.c`.
 - `Gambatte-COPYING.txt` and `Gambatte-NOTICE.txt` go beside the executable (`launcher/CMakeLists.txt`).  Gambatte is
   GPL-2.0: a build with it, as distributed, is under the GPL version 2 as a whole; the rest of the source stays MIT.
 - Tests: `OraclesCoreOptions` gained its `gambatte` member, which the tests' initializers name.
+
+## Gambatte's sound: RetroArch's Sinc resampler, and its level
+
+- `gambatte_resampler=sinc` (`engine/core/core_gambatte.cpp`, `take_audio_sinc`): Gambatte's 2097152 Hz output goes
+  through blipper (`third_party/gambatte/blipper`, Hans-Kristian Arntzen's, MIT, as gambatte-libretro has it: 32
+  taps, 64 phases, cutoff 0.85, Kaiser 6.5), which gives 32768 Hz band-limited.  RetroArch's frontend resamples that
+  to the device's rate; here a windowed sinc does (24 taps, Kaiser 9, 512 tabled places interpolated), at the rate
+  the host's rate control asks each frame.  `box`, the default, is the mean of the source samples each output
+  sample covers, as before.
+- Measured, a square wave at 1046, 3136 and 6272 Hz: what is not the note or its harmonics lies 21 to 27 dB under
+  them with `box` (the grit heard on high notes) and 45 to 51 dB under with `sinc`; the windowed sinc adds nothing
+  to blipper's own figure.  `sinc` keeps nothing above 14 kHz.
+- Gambatte's mixing was 5.4 dB louder than SameBoy's (1.864 times, the Oracles' music over 30 s).  Both resamplers
+  now bring it to SameBoy's level, as the mGBA adapter does for mGBA's.
 
 ## The sound's delay
 

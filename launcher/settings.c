@@ -137,6 +137,7 @@ void oracles_settings_gambatte(const oracles_settings *s, OraclesGambatteOptions
     out->allow_opposing = s->gambatte_opposing;
     out->gba = s->gambatte_hardware;
     out->blend = s->gambatte_blend;
+    out->resampler = s->gambatte_resampler;
 }
 
 int oracles_settings_default_subpixel_camera(int fullscreen_only, unsigned scale)
@@ -424,6 +425,7 @@ void oracles_settings_defaults(oracles_settings *s)
     s->gambatte_opposing = 0;
     s->gambatte_hardware = 0;
     s->gambatte_blend = ORACLES_GAMBATTE_BLEND_OFF;
+    s->gambatte_resampler = ORACLES_GAMBATTE_RESAMPLER_BOX;
     s->sound_delay_ms = 70;
     s->achievements_sound = 1;
     s->subpixel_camera = -1;   /* not chosen: the platform's default, not written, so that another default can come */
@@ -527,6 +529,10 @@ static int load_launcher(oracles_settings *s, const char *name, const char *valu
     }
     if (!strcmp(name, "gambatte_blend")) {
         for (int c = 0; c < 4; c++) if (!strcmp(word, gambatte_blend_names[c])) s->gambatte_blend = c;
+        return 1;
+    }
+    if (!strcmp(name, "gambatte_resampler")) {
+        if (!strcmp(word, "box") || !strcmp(word, "sinc")) s->gambatte_resampler = !strcmp(word, "sinc");
         return 1;
     }
     if (!strcmp(name, "menus")) {
@@ -904,13 +910,15 @@ int oracles_settings_store(const oracles_settings *s)
                "# gambatte_frontlight, for accurate: central, above or below; gambatte_dark_filter: 0 to 50 (percent, lighter\n"
                "# colours darkened more); gambatte_opposing: on lets up with down and left with right reach the game;\n"
                "# gambatte_hardware: gbc or gba (a Game Boy Advance, from the next power on); gambatte_blend, interframe\n"
-               "# blending: off, mix, ghosting or ghosting_fast.\n");
+               "# blending: off, mix, ghosting or ghosting_fast; gambatte_resampler, the sound's: box (the launcher's own) or\n"
+               "# sinc (RetroArch's Sinc, band-limited: the cleanest).\n");
     put(&w, "gambatte_colour=%s\n", gambatte_colour_names[s->gambatte_colour >= 0 && s->gambatte_colour < 3 ? s->gambatte_colour : 0]);
     put(&w, "gambatte_frontlight=%s\n", gambatte_frontlight_names[s->gambatte_frontlight >= 0 && s->gambatte_frontlight < 3 ? s->gambatte_frontlight : 0]);
     put(&w, "gambatte_dark_filter=%d\n", s->gambatte_dark_filter >= 0 && s->gambatte_dark_filter <= 50 ? s->gambatte_dark_filter : 0);
     put(&w, "gambatte_opposing=%s\n", s->gambatte_opposing ? "on" : "off");
     put(&w, "gambatte_hardware=%s\n", s->gambatte_hardware ? "gba" : "gbc");
     put(&w, "gambatte_blend=%s\n", gambatte_blend_names[s->gambatte_blend >= 0 && s->gambatte_blend < 4 ? s->gambatte_blend : 0]);
+    put(&w, "gambatte_resampler=%s\n", s->gambatte_resampler == ORACLES_GAMBATTE_RESAMPLER_SINC ? "sinc" : "box");
     put(&w, "# The game's menus, its map and its cutscenes in Enhanced: large (at their own largest whole scale, as Faithful\n"
                "# shows them) or view (framed at the view's scale).\n");
     put(&w, "menus=%s\n", s->menus_large ? "large" : "view");
