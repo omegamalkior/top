@@ -424,6 +424,7 @@ void oracles_settings_defaults(oracles_settings *s)
     s->gambatte_opposing = 0;
     s->gambatte_hardware = 0;
     s->gambatte_blend = ORACLES_GAMBATTE_BLEND_OFF;
+    s->sound_delay_ms = 70;
     s->achievements_sound = 1;
     s->subpixel_camera = -1;   /* not chosen: the platform's default, not written, so that another default can come */
     for (unsigned g = 0; g < ORACLES_HOTKEY_GAMES; g++) s->item_hotkeys[g] = ORACLES_HOTKEYS_OFF;
@@ -446,7 +447,7 @@ void oracles_settings_defaults(oracles_settings *s)
     s->first_run = 0;
 }
 
-/* `rom_<game>=`, `patch_<fan game>=`, `eu_rom_<game>=`, `language_<game>=`, `language_<fan game>=`, `profile=`, `transitions=`, `swim_hold=`, `text=`, `text_box=`, `text_size=`, `text_speed=`, `view=`, `aspect=`, `far=`, `unvisited_rooms=`, `ghosts=`, `menus=`, `hud=`, `hud_panel=`, `core=`, `item_hotkeys_<game>=`, `mods_<game>=`, `cheats_<game>=`, `cheats_<fan game>=`, `window_scale=`, `scaling=`, `filter=`, `screen_margin=`, `touch_vibration=`, `quality_hint=`, `menu_tip=`, `hotkeys_tip=`, `menu_toast=`, `update_check=` and `launcher_window=`: 1 when the
+/* `rom_<game>=`, `patch_<fan game>=`, `eu_rom_<game>=`, `language_<game>=`, `language_<fan game>=`, `profile=`, `transitions=`, `swim_hold=`, `text=`, `text_box=`, `text_size=`, `text_speed=`, `view=`, `sound_delay=`, `aspect=`, `far=`, `unvisited_rooms=`, `ghosts=`, `menus=`, `hud=`, `hud_panel=`, `core=`, `item_hotkeys_<game>=`, `mods_<game>=`, `cheats_<game>=`, `cheats_<fan game>=`, `window_scale=`, `scaling=`, `filter=`, `screen_margin=`, `touch_vibration=`, `quality_hint=`, `menu_tip=`, `hotkeys_tip=`, `menu_toast=`, `update_check=` and `launcher_window=`: 1 when the
  * line was one of them.  `value` is the line's after its =, without the spaces around it (the paths'), `word` the same in lower
  * case (the other keys'): `update_check = OFF` reads as update_check=off.  A value the launcher does not know leaves the
  * key's default. */
@@ -573,6 +574,12 @@ static int load_launcher(oracles_settings *s, const char *name, const char *valu
     }
     if (!strcmp(name, "ghosts")) {
         if (!strcmp(word, "auto") || !strcmp(word, "1") || !strcmp(word, "2")) s->ghosts = !strcmp(word, "auto") ? 0 : word[0] - '0';
+        return 1;
+    }
+    if (!strcmp(name, "sound_delay")) {
+        char *end = NULL;
+        const long ms = strtol(word, &end, 10);
+        if (end != word && !*end && ms >= 20 && ms <= 70) s->sound_delay_ms = (int)ms;
         return 1;
     }
     if (!strcmp(name, "aspect")) {
@@ -912,6 +919,9 @@ int oracles_settings_store(const oracles_settings *s)
                "# and the money at the left corner, the items at the right).\n");
     put(&w, "hud=%s\n", oracles_settings_hud_names[s->hud >= 0 && s->hud < ORACLES_SETTINGS_HUDS ? s->hud : 1]);
     if (s->hud_panel) put(&w, "hud_panel=neutral\n");
+    put(&w, "# The sound's delay: the milliseconds of sound kept queued at the device, 20 to 70 (70, the safest; lower answers\n"
+               "# sooner, and where the device cannot keep up, gaps are heard: the report at the end of a game counts them).\n");
+    put(&w, "sound_delay=%d\n", s->sound_delay_ms >= 20 && s->sound_delay_ms <= 70 ? s->sound_delay_ms : 70);
     put(&w, "# The view's shape: auto (the screen's, nearer 4:3 or 16:9), 16:9 or 4:3, whatever the screen.\n");
     put(&w, "aspect=%s\n", oracles_settings_aspect_names[s->aspect >= 0 && s->aspect < 3 ? s->aspect : 0]);
     put(&w, "# The far view: screen (fitted to a screen its size fills badly, 426x320 on 1280x960 and 412x360 on 1240x1080,\n"

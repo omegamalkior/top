@@ -199,6 +199,7 @@ On Windows, Linux and a macOS build run outside an application bundle, a file `p
 | `filter` | `off`, `scanlines`, `crt`, `lcd`, `smooth`, `xbr`, `hq2x`, `omniscale` | `off` | Display › Picture › Filter; an unknown value is `off` | at once, from the pause too |
 | `transitions` | `on`, `off` | `on` | Display › Advanced › Continuous transitions | at the next Play |
 | `vsync` | `auto`, `on`, `off` | `auto` | Display › Advanced › Vsync | at the next Play; from the pause when the game resumes |
+| `sound_delay` | `20` to `70` (milliseconds) | `70` | none: the sound kept queued at the device, which is how late it is heard; lower answers sooner, and where the device cannot keep up gaps are heard, which the report at the end of a game counts | at the next Play |
 | `subpixel_camera` | `0`, `1` | absent: the platform's default | Display › Advanced › Camera (Pixel, Smooth); with Smooth the camera also tells a stop on Link's first still frame ([the camera](#the-camera)) | at once, from the pause too |
 | `camera` | `1`, `2` | `2` | none: the camera's profile, 2 following Link at his own speed and settling when he stops ([the camera](#the-camera)) | at the next Play |
 | `link_phase` | `0`, `1` | absent (written only as `1`) | none: a trial, Link drawn in phase on a diagonal walk, the band following him; nothing with the Smooth camera | at the next Play |

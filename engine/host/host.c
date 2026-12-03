@@ -11,9 +11,8 @@
 #define MAX_EVENTS_PER_FRAME 4096u
 #define MAX_PACE_CALLS 4096u
 #define AUDIO_CHUNK_SAMPLES 4096u
-/* Rate control: keep about four frames of audio queued at the device by
+/* Rate control: keep the target (audio_target_ms, about four frames unless asked otherwise) queued at the device by
  * producing up to two percent more or fewer samples per second. */
-#define AUDIO_TARGET_MS 70u
 #define AUDIO_RATE_MAX_DEVIATION 0.02
 
 /* Checking a display said to pace.  The floor lies above the 61 Hz
@@ -244,6 +243,9 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
         return ORACLES_HOST_INVALID_ARGUMENT;
     }
     int pacing = config->pace_frames, watching = !config->pace_frames && config->display_paces;
+    const uint32_t audio_target_ms = !config->audio_target_ms ? ORACLES_HOST_AUDIO_TARGET_MS
+                                   : config->audio_target_ms < ORACLES_HOST_AUDIO_TARGET_MIN_MS ? ORACLES_HOST_AUDIO_TARGET_MIN_MS
+                                   : config->audio_target_ms > ORACLES_HOST_AUDIO_TARGET_MAX_MS ? ORACLES_HOST_AUDIO_TARGET_MAX_MS : config->audio_target_ms;
     if (config->store_save) {
         save.size = oracles_core_sram_size(config->core);
         if (save.size) {
@@ -368,7 +370,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
         if (quit) break;
 
         if (audio && backend->audio_queued_frames) {
-            const double target = (double)config->sample_rate_hz * AUDIO_TARGET_MS / 1000.0;
+            const double target = (double)config->sample_rate_hz * audio_target_ms / 1000.0;
             const double queued = (double)backend->audio_queued_frames(backend->opaque);
             double deviation = (queued - target) / target * AUDIO_RATE_MAX_DEVIATION;
             if (deviation > AUDIO_RATE_MAX_DEVIATION) deviation = AUDIO_RATE_MAX_DEVIATION;

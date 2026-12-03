@@ -212,6 +212,20 @@ maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, 
   GPL-2.0: a build with it, as distributed, is under the GPL version 2 as a whole; the rest of the source stays MIT.
 - Tests: `OraclesCoreOptions` gained its `gambatte` member, which the tests' initializers name.
 
+## The sound's delay
+
+- `sound_delay=20..70` in `settings.txt` (`launcher/settings.c`, not in Display): the milliseconds of sound the host's
+  rate control keeps queued at the device (`audio_target_ms` in `oracles_host_run_config`, `engine/host/host.c`),
+  70 by default as before.  The device still starts from its prebuffer of 50 ms: started from less, its first pulls
+  found the queue empty (a gap at frame 10 on WASAPI); the rate control then brings the queue down within two seconds.
+- Measured on Windows (WASAPI, a 175 Hz display, Gambatte, Enhanced): the queue averaged 59 ms at 70 and 34 ms at
+  40, without a gap on an idle machine; at 30 and under, gaps.  A machine busy enough to hold the loop for 50 ms or
+  more lets gaps be heard at any value, 70 included.
+- The picture has no such delay to take away there: the host reads the keys, runs the frame and presents it within
+  about 1.6 ms, the frames paced before the keys are read.  What remains is the game's own frame between a key and
+  its picture.  RetroArch's Run-Ahead is not ported: it loads a state every frame, and a load makes the Enhanced
+  view forget the rooms it drew and resets the guest's text, transition and mod state.
+
 ## Known differences and checks out of date
 
 - Gambatte, `render.verdict` on some faithful routes: on about 0.3% of frames (Link walking in under the status bar in

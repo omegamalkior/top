@@ -173,8 +173,8 @@ void oracles_session_finish(session *s, const OraclesSessionOptions *o)
     if (s->ran && !o->no_window) {
         unsigned underruns = 0, drops = 0, peak_ms = 0, average_ms = 0;
         oracles_sdl_backend_audio_report(&s->backend, &underruns, &drops, &peak_ms, &average_ms);
-        fprintf(stderr, "oracles: audio: %u underruns (gaps heard), %u chunks dropped, queue %u ms on average, %u ms at most (target 70 ms; the average is the latency)\n",
-                underruns, drops, average_ms, peak_ms);
+        fprintf(stderr, "oracles: audio: %u underruns (gaps heard), %u chunks dropped, queue %u ms on average, %u ms at most (target %u ms, sound_delay= in the settings; the average is the latency)\n",
+                underruns, drops, average_ms, peak_ms, s->sound_delay_ms);
         const oracles_sdl_underrun *log = NULL;
         const unsigned logged = oracles_sdl_backend_underruns(&s->backend, &log);
         for (unsigned i = 0; i < logged; i++)

@@ -152,6 +152,12 @@ typedef struct oracles_host_backend {
     void (*stop)(void *opaque);
 } oracles_host_backend;
 
+/* The sound kept queued unless the configuration asks otherwise (audio_target_ms), and the least and the most it may
+ * ask: about four frames; under a frame and a device's buffer, a pull would find the queue empty. */
+#define ORACLES_HOST_AUDIO_TARGET_MS 70u
+#define ORACLES_HOST_AUDIO_TARGET_MIN_MS 20u
+#define ORACLES_HOST_AUDIO_TARGET_MAX_MS 70u
+
 typedef int (*oracles_host_store_save_fn)(void *opaque, const uint8_t *buffer, size_t size);
 
 typedef struct oracles_host_run_config {
@@ -243,6 +249,9 @@ typedef struct oracles_host_run_config {
     int present_waits;
     int (*present_waits_now)(void *opaque);
     void *pause_opaque;   /* for on_started, on_pause, display_paces_now and present_waits_now */
+    /* The sound the rate control keeps queued at the device, in milliseconds: the sound's delay.  0: the default,
+     * ORACLES_HOST_AUDIO_TARGET_MS. */
+    uint32_t audio_target_ms;
 } oracles_host_run_config;
 
 typedef struct oracles_host_run_report {

@@ -69,6 +69,7 @@ typedef struct session {
     OraclesHotkeysMode hotkeys_mode;
     oracles_sdl_options sdl;
     unsigned display_hz;
+    unsigned sound_delay_ms;   /* the settings' sound_delay=: the sound the host keeps queued */
     int display_paces;       /* under vsync, the display paces the frames (oracles_settings_display_paces); else the host does */
     oracles_host_backend backend;
     int backend_ready;

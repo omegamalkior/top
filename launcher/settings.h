@@ -161,6 +161,8 @@ typedef struct oracles_settings {
     int ghosts;                   /* ghosts=auto|1|2: the ghosts that prepare the rooms around, each on its own thread; 0 (auto, the
                                    * default) two on a device of four processor threads or more, else one; Display's Neighbour
                                    * workers, in its Advanced rows */
+    int sound_delay_ms;           /* sound_delay=20..70: the sound kept queued at the device, in milliseconds, which is the sound's delay (70, the
+                                   * default; lower answers sooner, and a device that cannot keep up lets gaps be heard); not in Display */
     int aspect;                   /* an OraclesAspect: aspect=auto|16:9|4:3, the view's shape: the screen's (auto, the default), or the one named; not in Display */
     int unvisited_hidden;         /* unvisited_rooms=shown|hidden|dungeons, in Enhanced: every room around Link drawn (shown); in a dungeon
                                    * the room he is in alone, as the game shows it, every room shown elsewhere (dungeons, the default), or

@@ -662,6 +662,9 @@ static void window_options(session *s, const OraclesSessionOptions *o)
         oracles_session_pacing(s->vsync, s->display_hz, &renderer_vsync, &s->display_paces);
         if (renderer_vsync) s->sdl.vsync = 1;
     }
+    /* The sound's delay: the host keeps that much queued.  The device still starts from its prebuffer of 50 ms, which a
+     * device's first pulls need whatever the delay, and the rate control brings the queue down to it within two seconds. */
+    s->sound_delay_ms = prefs->sound_delay_ms >= 20 && prefs->sound_delay_ms <= 70 ? (unsigned)prefs->sound_delay_ms : 70u;
     s->sdl.pause_menu = s->pause != NULL && !o->no_window;
     /* The game waits while its window is without the focus: a game played, not a route replayed or a run of counted
      * frames, which go on to their end wherever the window is. */
@@ -969,6 +972,7 @@ static void configure(session *s, const OraclesSessionOptions *o, oracles_host_r
     memset(config, 0, sizeof *config);
     config->core = s->core;
     config->sample_rate_hz = o->mute || o->no_window ? 0u : SAMPLE_RATE_HZ;
+    config->audio_target_ms = s->sound_delay_ms;
     config->quit_after_frames = o->frames;
     config->pace_frames = !o->no_window && !s->display_paces;   /* under vsync a display of about 60 Hz paces */
     config->display_paces = !o->no_window && s->display_paces;  /* as long as the host sees it do so */
