@@ -598,7 +598,7 @@ extern const char oracles_about_more_explanation[], oracles_about_more_help[], o
  * More options and laid out as Cheats, four rows shown at a time: `nav->row` is the option highlighted, and the rows
  * shown are its four (oracles_options_top).  An option of two values shows both, the one on framed; one of more shows its
  * value and Change.  Up and down move through every option, around; left and right step the value back and on, OK on;
- * a click on a choice sets it, on Change steps on.  A value settings.txt holds between two of the page's is shown as it
+ * a click on a choice sets it, on Change steps on; the mouse wheel turns to the four options before or after.  A value settings.txt holds between two of the page's is shown as it
  * is and steps onto its neighbour.  Each change is kept at once (ORACLES_HOME_STORE).  Back returns to Settings, on More
  * options. */
 #define ORACLES_OPTION_NAME 32
@@ -607,6 +607,9 @@ void oracles_options_open(OraclesHomeNav *nav);
 OraclesHomeCommand oracles_options_act(OraclesHomeNav *nav, OraclesHomeAction action);
 OraclesHomeCommand oracles_options_click(OraclesHomeNav *nav, unsigned row, int option);
 unsigned oracles_options_top(const OraclesHomeNav *nav);          /* the first of the four options shown */
+/* The mouse wheel: the four options after (`pages` 1) or before (-1) those shown, the highlight on the same row of them,
+ * no further than the first and the last four; 1 when the page changed. */
+int oracles_options_scroll(OraclesHomeNav *nav, int pages);
 const char *oracles_options_label(unsigned option);
 const char *oracles_options_explanation(unsigned option);        /* 16:9's, beside the choices */
 const char *oracles_options_help(unsigned option);               /* 4:3's, under the rows, and its note */

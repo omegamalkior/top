@@ -757,6 +757,12 @@ static void more_options(void)
         CHECK(oracles_options_label(i)[0] && oracles_options_explanation(i)[0] && oracles_options_help(i)[0] && oracles_options_help_note(i)[0]);
     }
     oracles_home_act(&nav, ORACLES_HOME_DOWN);
+    /* The wheel: the four after or before, the highlight on the same row of them, no further than the ends. */
+    nav.row = 2;
+    CHECK(!oracles_options_scroll(&nav, -1) && !oracles_options_scroll(&nav, 0) && nav.row == 2);
+    CHECK(oracles_options_scroll(&nav, 1) && nav.row == 6 && oracles_options_scroll(&nav, 1) && oracles_options_scroll(&nav, 1) && nav.row == 14);
+    CHECK(!oracles_options_scroll(&nav, 1) && nav.row == 14 && oracles_options_scroll(&nav, -1) && nav.row == 10);
+    nav.row = 0;
     /* Two values: Skip the launcher, which the home screen reads. */
     CHECK(oracles_options_two(ORACLES_OPTION_SKIP_LAUNCHER) && oracles_options_cells(&nav, ORACLES_OPTION_SKIP_LAUNCHER, cells) == 1);
     CHECK(!strcmp(cells[0], "Off") && !strcmp(cells[1], "On"));

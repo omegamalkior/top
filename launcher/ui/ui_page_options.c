@@ -79,7 +79,7 @@ static const option_row rows[ORACLES_OPTIONS] = {
         "Gambatte core: each frame mixed with those before it, as on an LCD.",
         "Each frame mixed with those before it.", GAMBATTE_NOTE, 4, v_four, n_blend, "" },
     [ORACLES_OPTION_GAMBATTE_HARDWARE] = { "Console",
-        "Gambatte core: the console the game runs on, a Game Boy Color or a Game Boy Advance.",
+        "Gambatte core: the console the game runs on, a Game Boy Color or Advance, from its next power on.",
         "A Game Boy Color or a Game Boy Advance.", GAMBATTE_NOTE, 2, v_two, n_hardware, "" },
     [ORACLES_OPTION_GAMBATTE_OPPOSING] = { "Opposing directions",
         "Gambatte core. On: up with down, and left with right, reach the game together.",
@@ -156,6 +156,16 @@ static OraclesHomeCommand step_value(OraclesHomeNav *nav, unsigned option, int s
     }
     for (unsigned i = o->count; i-- > 0;) if (o->values[i] < value) return set_value(nav, option, o->values[i]);
     return set_value(nav, option, o->values[o->count - 1u]);
+}
+
+int oracles_options_scroll(OraclesHomeNav *nav, int pages)
+{
+    const unsigned row = nav->row < ORACLES_OPTIONS ? nav->row : 0u, top = row - row % ORACLES_OPTIONS_SHOWN;
+    const unsigned last = (ORACLES_OPTIONS - 1u) - (ORACLES_OPTIONS - 1u) % ORACLES_OPTIONS_SHOWN;
+    const unsigned next = pages < 0 ? (top >= ORACLES_OPTIONS_SHOWN ? top - ORACLES_OPTIONS_SHOWN : 0u) : (top < last ? top + ORACLES_OPTIONS_SHOWN : last);
+    if (!pages || next == top) return 0;
+    nav->row = next + row % ORACLES_OPTIONS_SHOWN < ORACLES_OPTIONS ? next + row % ORACLES_OPTIONS_SHOWN : ORACLES_OPTIONS - 1u;
+    return 1;
 }
 
 void oracles_options_open(OraclesHomeNav *nav)

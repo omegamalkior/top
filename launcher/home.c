@@ -674,6 +674,11 @@ static void handle(home_app *app, const SDL_Event *e)
 #endif
             break;
         case SDL_EVENT_MOUSE_WHEEL:
+            /* More options: a notch, the four options before or after. */
+            if (app->nav.screen == ORACLES_SCREEN_OPTIONS && e->wheel.y != 0.0f) {
+                if (oracles_options_scroll(&app->nav, e->wheel.y > 0.0f ? -1 : 1)) changed(app);
+                break;
+            }
             /* Display's rows in 4:3, a notch a third of a row. */
             if (display_scrolls(app) && e->wheel.y != 0.0f) {
                 const float before = app->nav.display_scroll;

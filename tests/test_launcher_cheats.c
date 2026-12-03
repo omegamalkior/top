@@ -374,6 +374,9 @@ static void portable(OraclesUiLayout layout, const char *frame, int on, int stat
     layout_line(frame, "update label", &l.labels[0]);
     layout_line(frame, "portable label", &l.labels[1]);
     layout_box(frame, "portable off", &l.choices[1][0].box);
+    /* With More options under it and the longest status, the page still ends above the key hints (4:3's from 982). */
+    if (layout == ORACLES_UI_LAYOUT_4_3) CHECK(l.about.row.y + l.about.row.h <= 982.0f && l.about.link.h >= l.about.licences.h);
+    else CHECK(l.panel.y + l.panel.h <= 1000.0f);
     layout_box(frame, "portable on", &l.choices[1][1].box);
     layout_line(frame, "portable off text", &l.choices[1][0].name);
     layout_line(frame, "portable on text", &l.choices[1][1].name);

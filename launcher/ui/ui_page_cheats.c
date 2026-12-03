@@ -281,6 +281,7 @@ const OraclesUiTextStyle oracles_ui_about_status_4_3 = { ORACLES_UI_FONT_SANS, 3
 static const char *const choice_names[2] = { "Off", "On" };
 
 static float max_f(float a, float b) { return a > b ? a : b; }
+static float min_f(float a, float b) { return a < b ? a : b; }
 
 static OraclesUiLine line_at(const OraclesUiTextStyle *style, const char *text, float x, float y, float line_height)
 {
@@ -545,6 +546,7 @@ unsigned oracles_about_row_kind(const OraclesHomeNav *nav, unsigned row)
 #define ABOUT_LINE_GAP_4_3 2.0f
 #define ABOUT_LINE_4_3 38.0f
 #define ABOUT_LICENCES_H_4_3 90.0f
+#define ABOUT_BOTTOM_4_3 982.0f   /* the key hints' top: Licences gives of its height where a status under Portable mode pushes the block there */
 #define ABOUT_DOT_GAP_4_3 12.0f
 #define ABOUT_LIST_GAP_4_3 24.0f
 
@@ -579,14 +581,16 @@ static void about_block_4_3(OraclesUiCheatsLayout *out)
     b->title = line_at(&oracles_ui_row_title_4_3, b->title_text, left, b->label.y + b->label.h + ABOUT_LINE_GAP_4_3, 0.0f);
     b->source = line_at(&oracles_ui_row_text_4_3, b->source_text, left, b->title.y + b->title.h + ABOUT_LINE_GAP_4_3, ABOUT_LINE_4_3);
     b->credits = line_at(&oracles_ui_row_text_4_3, oracles_about_credits, left, b->source.y + b->source.h + ABOUT_LINE_GAP_4_3, ABOUT_LINE_4_3);
-    const float licences_y = b->credits.y + b->credits.h + ABOUT_LINE_GAP_4_3, middle = licences_y + ABOUT_LICENCES_H_4_3 * 0.5f;
+    const float licences_y = b->credits.y + b->credits.h + ABOUT_LINE_GAP_4_3;
     b->licences = line_at(&oracles_ui_row_button_4_3, oracles_about_licences_label, left, 0.0f, 0.0f);
+    const float licences_h = max_f(b->licences.h, min_f(ABOUT_LICENCES_H_4_3, ABOUT_BOTTOM_4_3 - ABOUT_PAD_4_3 - licences_y));
+    const float middle = licences_y + licences_h * 0.5f;
     move_line(&b->licences, left, middle - b->licences.h * 0.5f);
     b->dot = line_at(&oracles_ui_row_button_4_3, oracles_ui_item_dot, b->licences.x + b->licences.w + ABOUT_DOT_GAP_4_3, b->licences.y, 0.0f);
     b->list = line_at(&oracles_ui_row_text_4_3, oracles_about_licences_line, b->dot.x + b->dot.w + ABOUT_LIST_GAP_4_3, 0.0f, 0.0f);
     move_line(&b->list, b->list.x, middle - b->list.h * 0.5f);
-    b->link = box(left, licences_y, ROWS_W_4_3 - 2.0f * ROW_PAD_X_4_3, ABOUT_LICENCES_H_4_3);
-    b->row = box(ROWS_X_4_3, top, ROWS_W_4_3, licences_y + ABOUT_LICENCES_H_4_3 + ABOUT_PAD_4_3 - top);
+    b->link = box(left, licences_y, ROWS_W_4_3 - 2.0f * ROW_PAD_X_4_3, licences_h);
+    b->row = box(ROWS_X_4_3, top, ROWS_W_4_3, licences_y + licences_h + ABOUT_PAD_4_3 - top);
 }
 
 void oracles_ui_layout_about(OraclesUiLayout layout, const OraclesHomeNav *nav, const char *version, const char *repository, OraclesUiCheatsLayout *out)
@@ -654,7 +658,7 @@ void oracles_ui_layout_options(OraclesUiLayout layout, const OraclesHomeNav *nav
     page.section = "More options";
     page.over = four_three ? NULL : "The Oracles";
     page.title = four_three ? oracles_about_product : "Project";
-    snprintf(note, sizeof note, four_three ? "Page %u of %u. Up and down go through them all." : "Page %u of %u: up and down go through them all. Each change is kept at once.",
+    snprintf(note, sizeof note, four_three ? "Page %u of %u. Up, down and the wheel go through them all." : "Page %u of %u: up, down and the mouse wheel go through them all. Each change is kept at once.",
              top / ORACLES_OPTIONS_SHOWN + 1u, (ORACLES_OPTIONS + ORACLES_OPTIONS_SHOWN - 1u) / ORACLES_OPTIONS_SHOWN);
     page.note = note;
     page.rows = ORACLES_OPTIONS - top < ORACLES_OPTIONS_SHOWN ? ORACLES_OPTIONS - top : ORACLES_OPTIONS_SHOWN;
