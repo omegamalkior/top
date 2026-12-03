@@ -963,6 +963,9 @@ struct OraclesEnhancedView {
     unsigned sub_made_count;
     int sub_made_lost;               /* more than sub_made holds */
     unsigned sub_objects_left;       /* special objects near him at a fraction of their own, left to the band (an object a frame) */
+#define SUB_SLOTS 64u
+    uint32_t sub_slot_frame[SUB_SLOTS];   /* a special object's slot: the frame after the one it was last weighed on (0: never), */
+    int32_t sub_slot_dx[SUB_SLOTS], sub_slot_dy[SUB_SLOTS];   /* and how far from Link it stood then, in 256ths of a pixel */
 };
 
 #include "view_shared.h"   /* the functions the view's files share */

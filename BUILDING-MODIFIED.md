@@ -159,6 +159,15 @@ Turbo shows two frames in five (item 14's "twice as fast" is now two and a half 
 states in two frames and plays each frame's sound backwards, without the fade in a load starts
 (`engine/host/host.c`, `oracles_core_audio_unfaded`).
 
+## A thrown boomerang is not Link's
+
+The smooth camera draws Link and what he holds apart, at his fraction of a pixel; an object counted as held when its
+fraction was his.  A boomerang in flight passes through his fraction every eighth frame: taken then, it trembled, and
+far from him the layer was too large and Link went back to his whole pixels for a frame, a flicker backwards near the
+boomerang's turn.  `ev_subpixel_layer` (`engine/enhanced/view_phase.c`) now takes an object at his fraction only
+when it stood as far from him the frame before (`sub_slot_dx`, `sub_slot_dy`): what the game places from his place,
+not what flies past it.
+
 ## A lag frame keeps the wide world
 
 An item hotkey (the Feather's, on a moving platform of a side-view room) can make the game take a frame more for its

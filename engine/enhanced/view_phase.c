@@ -414,7 +414,19 @@ void ev_subpixel_layer(OraclesEnhancedView *v, int tracking, int32_t camera_x, i
             if (o) {
                 const int32_t dx = (int32_t)(o[ORACLES_OBJ_XH] << 8 | o[ORACLES_OBJ_X]) - (int32_t)(link[ORACLES_OBJ_XH] << 8 | link[ORACLES_OBJ_X]);
                 const int32_t dy = (int32_t)(o[ORACLES_OBJ_YH] << 8 | o[ORACLES_OBJ_Y]) - (int32_t)(link[ORACLES_OBJ_YH] << 8 | link[ORACLES_OBJ_Y]);
-                with_him = (o[ORACLES_OBJ_X] == link[ORACLES_OBJ_X] && o[ORACLES_OBJ_Y] == link[ORACLES_OBJ_Y]) || (dx > -256 && dx < 256 && dy > -256 && dy < 256);
+                /* At his fraction because the game places it from his place: it then stood as far from him the frame
+                 * before.  An object flying on its own (a boomerang thrown) passes through his fraction every few
+                 * frames, some pixels or half a room away: taken then, it trembled with him for that frame, and far
+                 * enough the layer was too large for him to be drawn apart at all, Link back at his whole pixels for a
+                 * frame. */
+                const unsigned h = tags[i].slot < SUB_SLOTS ? tags[i].slot : 0u;
+                const int moved_apart = h && v->sub_slot_frame[h] == v->frame && (v->sub_slot_dx[h] != dx || v->sub_slot_dy[h] != dy);
+                if (h) { v->sub_slot_frame[h] = v->frame + 1u; v->sub_slot_dx[h] = dx; v->sub_slot_dy[h] = dy; }
+                /* And never from further than his hand reaches (the weapon's own reach, below): on a frame with no
+                 * frame before it to compare with (a state loaded, each frame of a rewind) the fraction alone would
+                 * take the boomerang again. */
+                const int near_him = dx > -32 * 256 && dx < 32 * 256 && dy > -32 * 256 && dy < 32 * 256;
+                with_him = (o[ORACLES_OBJ_X] == link[ORACLES_OBJ_X] && o[ORACLES_OBJ_Y] == link[ORACLES_OBJ_Y] && !moved_apart && near_him) || (dx > -256 && dx < 256 && dy > -256 && dy < 256);
                 /* The weapon in his hand (the special objects' sixth, the sword held out or swung, a rod): the game
                  * places it from his place every frame, some pixels off it, so it never stood at his fraction.  Left
                  * in the band it showed under him and trembled against him as he walked across the pixels. */
