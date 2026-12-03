@@ -12,8 +12,12 @@
 #define MAX_PACE_CALLS 4096u
 #define AUDIO_CHUNK_SAMPLES 4096u
 /* Rate control: keep the target (audio_target_ms, about four frames unless asked otherwise) queued at the device by
- * producing up to two percent more or fewer samples per second. */
+ * producing up to two percent more or fewer samples per second.  The queue is read once a frame while the device
+ * takes its buffers every few frames, so what is read goes up and down by a buffer whatever the rates: the control
+ * follows the queue's level over AUDIO_RATE_SMOOTH_FRAMES frames instead, else every frame's sound is made at another
+ * pitch (a sawtooth of a third of a percent at a target of 40 ms). */
 #define AUDIO_RATE_MAX_DEVIATION 0.02
+#define AUDIO_RATE_SMOOTH_FRAMES 16.0
 
 /* Checking a display said to pace.  The floor lies above the 61 Hz
  * of any display the launcher lets pace, so that such a display never meets
@@ -234,6 +238,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
     int rewinding = 0, turbo_skip = 0;   /* the speeds held (config->speeds): going back; turbo's frame in between */
     int result = ORACLES_HOST_BACKEND_FAILED;
     static int16_t audio_chunk[AUDIO_CHUNK_SAMPLES];
+    double audio_level = -1.0;   /* the queue's level the rate control follows, in frames of sound; none yet below 0 */
 
     if (report) memset(report, 0, sizeof *report);
     if (error && error_capacity) error[0] = 0;
@@ -372,7 +377,10 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
         if (audio && backend->audio_queued_frames) {
             const double target = (double)config->sample_rate_hz * audio_target_ms / 1000.0;
             const double queued = (double)backend->audio_queued_frames(backend->opaque);
-            double deviation = (queued - target) / target * AUDIO_RATE_MAX_DEVIATION;
+            /* From what is queued itself at the start and after the queue ran dry, where the device starts again. */
+            if (audio_level < 0.0 || queued <= 0.0) audio_level = queued;
+            else audio_level += (queued - audio_level) / AUDIO_RATE_SMOOTH_FRAMES;
+            double deviation = (audio_level - target) / target * AUDIO_RATE_MAX_DEVIATION;
             if (deviation > AUDIO_RATE_MAX_DEVIATION) deviation = AUDIO_RATE_MAX_DEVIATION;
             if (deviation < -AUDIO_RATE_MAX_DEVIATION) deviation = -AUDIO_RATE_MAX_DEVIATION;
             oracles_core_set_sample_rate(config->core, (unsigned)((double)config->sample_rate_hz * (1.0 - deviation)));

@@ -240,6 +240,12 @@ maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, 
   about 1.6 ms, the frames paced before the keys are read.  What remains is the game's own frame between a key and
   its picture.  RetroArch's Run-Ahead is not ported: it loads a state every frame, and a load makes the Enhanced
   view forget the rooms it drew and resets the guest's text, transition and mod state.
+- The rate control follows the queue's level over 16 frames (`AUDIO_RATE_SMOOTH_FRAMES`, `engine/host/host.c`), not
+  what one frame reads.  The device takes 20 ms every three frames on WASAPI, so the queue read each frame goes up
+  and down by that whatever the rates, and the control made each frame's sound at another pitch: a sawtooth 20 times
+  a second, 0.34 % from one frame to the next at a delay of 40 (0.19 % at 70), on every note.  Measured on the real
+  device with the output zeroed, 30 s in a room of Seasons: steps of 0.235 % rms before, 0.009 % after; the queue's
+  mean and spread the same (40 ms, 3 ms), no gap at 70, 40 or 20, and the queue down from the prebuffer as fast.
 
 ## Known differences and checks out of date
 
