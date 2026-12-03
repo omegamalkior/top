@@ -622,7 +622,11 @@ static int reminder_overlay(void *opaque, SDL_Renderer *renderer)
     s->bar_frames = bar_in_play(s) ? s->bar_frames + 1u : 0u;
     OraclesPauseFrame frame = { s->bar_frames >= ORACLES_ENHANCED_BAR_SETTLE, oracles_home_menu_device((int)oracles_sdl_backend_last_input(&s->backend)), 0, 0, 0, 0 };
     oracles_sdl_backend_pause_size(&s->backend, &frame.width, &frame.height);
-    if (s->view && !oracles_enhanced_view_band_top(s->view)) {   /* the bar floating: under the panels at the top, two lines apart */
+    if (s->view && !oracles_enhanced_view_band_top(s->view)) {
+        /* The bar floating: at the top of the picture, two lines from its edge, in the middle, which the panels at the
+         * corners leave free; under a panel that reaches the middle, two lines apart. */
+        frame.top_lines = 2;
+        const float middle_left = (float)frame.width * 0.3f, middle_right = (float)frame.width * 0.7f;
         uint32_t panels[ORACLES_ENHANCED_FLOATING_PANELS][4];
         /* At half the game's scale, the panels drawn where the presenter puts them on the screen, in the frame's lines. */
         const unsigned half = oracles_enhanced_view_floating_scale(s->view);
@@ -638,6 +642,7 @@ static int reminder_overlay(void *opaque, SDL_Renderer *renderer)
             float at[4] = { (float)rect[0], (float)rect[1], (float)rect[2], (float)rect[3] };
             if (half > 1u) oracles_floating_surface_place(rect, anchors[i], 2u * (uint32_t)frame.width, 2u * (uint32_t)frame.height, scale, at);
             const int bottom = (int)ceilf(at[1] + at[3]);
+            if (at[0] >= middle_right || at[0] + at[2] <= middle_left) continue;   /* a corner's: beside the notice */
             if (at[1] < (float)frame.height / 2.0f && bottom + 2 > frame.top_lines) frame.top_lines = bottom + 2;
         }
     }

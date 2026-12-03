@@ -159,6 +159,14 @@ Turbo shows two frames in five (item 14's "twice as fast" is now two and a half 
 states in two frames and plays each frame's sound backwards, without the fade in a load starts
 (`engine/host/host.c`, `oracles_core_audio_unfaded`).
 
+## The notices at the top, the Link sprite's option named
+
+With the status bar floating, the reminder and the notices over a game ("State saved") are drawn two lines from the
+picture's top, in the middle, between the panels at the corners; only a panel that reaches the middle three fifths of
+the width pushes them under it (`reminder_overlay` in `launcher/session.c`).  Before, they went under the lowest panel
+of the top half.  More options' "Graphics patch" row is named "New Link sprite", Off the game's own Link
+(`launcher/ui/ui_page_options.c`; the setting is still `graphics_patch=`).
+
 ## The rewind three times as fast, in the wide world
 
 The rewind goes back three states each frame held (`ORACLES_HOST_REWIND_STATES` in `engine/host/oracles_host.h`): the
