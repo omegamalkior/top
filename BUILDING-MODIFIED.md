@@ -265,3 +265,12 @@ right change the highlighted one, and each change is written to `settings.txt` a
 `launcher/ui/ui_page_options.c` (the options and their keys), `oracles_ui_layout_options` in
 `launcher/ui/ui_page_cheats.c` (the layout, the launcher's own list page), and `oracles_home_inspect_options` /
 `oracles_home_store_options` in `launcher/home_choices.c` (to and from the settings).
+
+## The companion whole at a room's edge
+
+With the continuous transitions Link can stop on the line between two rooms. Riding Ricky, Dimitri or Moosh there,
+the animal was drawn cut along the line: his sprites are a block of several, and the wide view drew past the game's
+160x128 window only Link's own. `engine/enhanced/view_overlay.c` now builds the companion's sprites from his fields
+(`companion_build`), draws under the status bar's rows those of his entries that stand there (his head above a
+room's top line, `companion_entry`), and draws the ones the game does not write at all, past the screen's bottom or
+right edge (`companion_outside`), into Link's sub-pixel layer when he is ridden.

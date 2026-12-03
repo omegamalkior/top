@@ -787,6 +787,7 @@ struct OraclesEnhancedView {
     band_background window_background;   /* and the core's window: the live VRAM, SCX and SCY those the frame was drawn with,
                                           * LCDC, WY and WX the game's committed ones (wGfxRegs3) */
     unsigned background_count;
+    unsigned companion_built_frames, companion_built_sprites;   /* the companion's sprites past the screen's edge, built without the OAM (view_overlay.c) */
     unsigned sprite_hidden_pixels;   /* pixels of sprites past the window's edge left under a background with priority */
     unsigned sprite_hidden_frames;   /* frames with some */
     int edge_link_made;              /* this frame's edge overlay drew sprites of his the OAM does not hold (a column, or all of him) */

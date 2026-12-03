@@ -193,6 +193,80 @@ int oracles_enhanced_view_link_drawn(const OraclesEnhancedView *v, int *x, int *
     return v->link_drawn;
 }
 
+/* The companion (Ricky, Dimitri, Moosh: the special objects' second) at a room's edge.  His sprites are a block of
+ * several, 32 pixels tall with Link on him, and the game writes of them only those above OAM y $a0 and left of x $a8
+ * (object_sprites.h): standing on a room's bottom line, where the continuous transitions let Link stop, his lower
+ * row has no entry, and the band showed him cut along the line.  His sprites are built from his fields as the game
+ * would write them, and placed where the frame on screen has him: by the offset of one of them the OAM holds from the
+ * place his fields give it (the OAM a frame or two behind them), else as Link's built ones are.  `with_link`: he stands
+ * at Link's place, ridden, and what is made of him goes to Link's layer with the rest of him (view_phase.c). */
+typedef struct companion_sprites {
+    OraclesObjectSprite sprites[ORACLES_OBJECT_SPRITES_MAX];
+    int count, dx, dy, with_link;
+} companion_sprites;
+
+static void companion_build(OraclesEnhancedView *v, const uint8_t *oam, unsigned height, companion_sprites *c)
+{
+    const OraclesEnhancedObservation *ob = &v->observation;
+    const uint8_t *companion = oracles_guest_object(v->guest, 1, 0), *link = oracles_guest_object(v->guest, 0, 0);
+    c->count = 0;
+    if (!companion || !link || !v->rom || height != 16u || !ob->playing || ob->cutscene) return;
+    const int built = oracles_object_sprites_build(v->guest, companion, v->rom, v->rom_size, c->sprites, ORACLES_OBJECT_SPRITES_MAX);
+    if (built <= 0) return;
+    int found = 0, best = 0;
+    for (int i = 0; i < built; i++) {
+        const OraclesObjectSprite *s = &c->sprites[i];
+        if (s->effect != ORACLES_SPRITE_OWN || !s->in_window) continue;
+        for (unsigned k = 0; k < 40u; k++) {
+            const uint8_t *e = oam + k * 4u;
+            if (e[0] == 0u || e[0] >= 160u || e[2] != s->tile || e[3] != s->attr) continue;
+            const int dy = (int8_t)(uint8_t)(e[0] - s->oam_y), dx = (int8_t)(uint8_t)(e[1] - s->oam_x);
+            const int far = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+            if (dx < -8 || dx > 8 || dy < -8 || dy > 8 || (found && far >= best)) continue;
+            c->dx = dx; c->dy = dy; best = far; found = 1;
+        }
+    }
+    if (!found) {
+        const OraclesGuestTables *t = oracles_guest_tables(v->guest);
+        c->dx = ob->world.origin_x + (int16_t)oracles_guest_read16(v->guest, t->camera_x) - ob->window_left - ob->link_step_x;
+        c->dy = ob->world.origin_y + (int16_t)oracles_guest_read16(v->guest, t->camera_y) - ob->window_top - ob->link_step_y;
+    }
+    const int32_t px = (int32_t)(companion[ORACLES_OBJ_XH] << 8 | companion[ORACLES_OBJ_X]) - (int32_t)(link[ORACLES_OBJ_XH] << 8 | link[ORACLES_OBJ_X]);
+    const int32_t py = (int32_t)(companion[ORACLES_OBJ_YH] << 8 | companion[ORACLES_OBJ_Y]) - (int32_t)(link[ORACLES_OBJ_YH] << 8 | link[ORACLES_OBJ_Y]);
+    c->with_link = px > -256 && px < 256 && py > -256 && py < 256;
+    c->count = built;
+}
+
+/* Whether an OAM entry is one of the companion's sprites the game wrote. */
+static int companion_entry(const companion_sprites *c, const edge_sprite *e)
+{
+    for (int i = 0; i < c->count; i++) {
+        const OraclesObjectSprite *s = &c->sprites[i];
+        if (s->effect == ORACLES_SPRITE_OWN && s->in_window && s->tile == e->tile && s->attr == e->attr
+            && (uint8_t)(s->oam_y + c->dy) == e->y && (uint8_t)(s->oam_x + c->dx) == e->x) return 1;
+    }
+    return 0;
+}
+
+/* His sprites the game did not write, past the screen's bottom or right edge, drawn at their place. */
+static void companion_outside(OraclesEnhancedView *v, const companion_sprites *c, unsigned height, int32_t camera_x, int32_t camera_y)
+{
+    unsigned drawn = 0;
+    for (int i = c->count - 1; i >= 0; i--) {
+        const OraclesObjectSprite *s = &c->sprites[i];
+        if (s->effect != ORACLES_SPRITE_OWN || s->in_window) continue;
+        const int sx = ((s->x + 64) & 0xff) - 64 + c->dx, sy = ((s->y + 64) & 0xff) - 64 - (int)ORACLES_ENHANCED_HUD_HEIGHT + c->dy;
+        draw_sprite_outside(v, sx, sy, s->tile, s->attr, height, ROWS_BELOW_BAR, camera_x, camera_y, c->with_link ? 1 : 0);
+        drawn++;
+    }
+    if (drawn) { v->companion_built_frames++; v->companion_built_sprites += drawn; }
+}
+
+void oracles_enhanced_view_companion_built(const OraclesEnhancedView *v, unsigned *frames, unsigned *sprites)
+{
+    *frames = v->companion_built_frames; *sprites = v->companion_built_sprites;
+}
+
 /* The sprites the game placed beyond the edges of its 160x128 game area:
  * the OAM still holds them (the game culls objects only past the room's
  * edge), the LCD does not show them, or hides them under the status bar.
@@ -213,6 +287,8 @@ void ev_overlay_edge_sprites(OraclesEnhancedView *v, int32_t camera_x, int32_t c
     edge_sprite entries[41];
     unsigned count = 0;
     int link_present = 0, link_shown = 0, left_line = -1, on_line = 0;
+    static companion_sprites companion;
+    companion_build(v, oam, height, &companion);
     for (unsigned i = 0; i < 40u; i++) {
         if (oam[i * 4] == 0) continue;
         const edge_sprite probe = { oam[i * 4], oam[i * 4 + 1], oam[i * 4 + 2], oam[i * 4 + 3] };
@@ -264,10 +340,12 @@ void ev_overlay_edge_sprites(OraclesEnhancedView *v, int32_t camera_x, int32_t c
         /* The lines under the status bar: the bar's own sprites (the item
          * icons) live there, so only Link's sprite, walking up past the
          * room's top, is drawn into the world above the room. */
-        const int link_entry = sy < 0 && link_column(v, &entries[i]) >= 0;
+        /* So is the companion's, his head above the room's top line. */
+        const int link_entry = sy < 0 && (link_column(v, &entries[i]) >= 0 || companion_entry(&companion, &entries[i]));
         draw_sprite_outside(v, sx, sy, entries[i].tile, entries[i].attr, height, link_entry ? ROWS_ALL : ROWS_BELOW_BAR, camera_x, camera_y,
                             (unsigned)i == rebuilt || i == left_line);
     }
+    companion_outside(v, &companion, height, camera_x, camera_y);
     if (left_line >= 0) {
         if (on_line) v->link_left_line_frames++;
         /* In the water his layer takes that column too, as it takes a rebuilt one: his halves at one fraction. */

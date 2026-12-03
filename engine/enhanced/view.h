@@ -809,6 +809,9 @@ unsigned oracles_enhanced_view_link_unshown_frames(const OraclesEnhancedView *vi
 unsigned oracles_enhanced_view_link_built_frames(const OraclesEnhancedView *view);
 /* The frames that chain two scrolls where Link was drawn from his fields, and of them those none of his pixels reached the band. */
 void oracles_enhanced_view_link_chained_frames(const OraclesEnhancedView *view, unsigned *built, unsigned *unshown);
+/* The frames where sprites of the companion the game did not write (past the screen's bottom or right edge) were built
+ * and drawn into the band, and how many over the run. */
+void oracles_enhanced_view_companion_built(const OraclesEnhancedView *v, unsigned *frames, unsigned *sprites);
 /* The pixels of sprites past the window's edge left under a background tile with priority, as the LCD leaves them,
  * and the frames with some. */
 void oracles_enhanced_view_sprite_hidden(const OraclesEnhancedView *view, unsigned *pixels, unsigned *frames);
