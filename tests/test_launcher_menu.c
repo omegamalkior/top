@@ -552,6 +552,52 @@ static void achievement_toast_corner(SDL_Renderer *renderer)
     oracles_pause_destroy(pause);
     oracles_ui_draw_destroy(draw);
 }
+
+/* On a 21:9 screen (2752x1152) UltraWide's picture (344x144, Fill) spans the whole width while the scene, 16:9, stands
+ * in its middle and clips what is drawn: the toast stands whole at the scene's bottom right, not cut at its edge. */
+static void achievement_toast_ultrawide(void)
+{
+    SDL_Window *window = SDL_CreateWindow("ultrawide", 2752, 1152, 0);
+    SDL_Renderer *renderer = window ? SDL_CreateRenderer(window, SDL_SOFTWARE_RENDERER) : NULL;
+    OraclesUiDraw *draw = renderer ? oracles_ui_draw_create(renderer) : NULL;
+    OraclesHomeNav nav;
+    oracles_home_init(&nav);
+    OraclesPause *pause = draw ? oracles_pause_create(draw, NULL, ORACLES_HOME_GAME_SEASONS, ORACLES_PROFILE_ENHANCED, 0, 0, &nav) : NULL;
+    CHECK(pause != NULL);
+    if (pause) {
+        oracles_achievements_toast_unlock(oracles_pause_achievements(pause, "."), "I Love Summer", 5, "");
+        const OraclesPauseFrame play = { 1, ORACLES_INPUT_GAMEPAD, 344, 144, 1, 0 };
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+        SDL_RenderClear(renderer);
+        CHECK(oracles_pause_overlay(pause, renderer, &play));
+        SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
+        SDL_Surface *rgb = shot ? SDL_ConvertSurface(shot, SDL_PIXELFORMAT_XRGB8888) : NULL;
+        CHECK(rgb != NULL && rgb->w == 2752 && rgb->h == 1152);
+        if (rgb) {
+            int right = -1, bottom = -1, left = rgb->w;
+            for (int y = 0; y < rgb->h; y++)
+                for (int x = 0; x < rgb->w; x++)
+                    if (((const Uint32 *)((const Uint8 *)rgb->pixels + y * rgb->pitch))[x] & 0xffffffu) {
+                        if (x > right) right = x;
+                        if (x < left) left = x;
+                        if (y > bottom) bottom = y;
+                    }
+            /* The scene: 1920x1080 at 1152/1080, 2048 wide, from x 352 to 2400. */
+            CHECK(left > 1376 && right < 2400 - 16 && right > 2400 - 40 && bottom < 1152 - 16 && bottom > 1152 - 40);
+            if (getenv("ORACLES_TEST_FRAMES")) {
+                char path[1024];
+                snprintf(path, sizeof path, "%s/achievement-toast-ultrawide.png", getenv("ORACLES_TEST_FRAMES"));
+                SDL_SavePNG(rgb, path);
+            }
+        }
+        SDL_DestroySurface(rgb);
+        SDL_DestroySurface(shot);
+    }
+    oracles_pause_destroy(pause);
+    oracles_ui_draw_destroy(draw);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
+}
 #endif
 
 /* Display › Picture's Filter changed from the pause: the renderer's users hear of it, the session's backend setting the
@@ -968,6 +1014,7 @@ int main(void)
     reminder(renderer);
 #ifdef ORACLES_RETROACHIEVEMENTS
     achievement_toast_corner(renderer);
+    achievement_toast_ultrawide();
 #endif
     filter_previews(renderer);
     pages_over_the_image(renderer);

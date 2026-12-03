@@ -399,7 +399,9 @@ static int draw_toast(OraclesPause *pause, SDL_Renderer *renderer, const Oracles
 }
 
 #ifdef ORACLES_RETROACHIEVEMENTS
-/* A RetroAchievements toast at the bottom right of the image as the session presents it. */
+/* A RetroAchievements toast at the bottom right of the image as the session presents it, kept inside what the drawing
+ * shows: a picture wider than the scene (UltraWide's 21:9 on a 21:9 screen, the scene 16:9 in its middle) has its
+ * corner past the scene's clip, which cut the toast; it then stands at the scene's bottom right. */
 static void draw_achievement_toast(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame, OraclesAchievementsToast *toast,
                                    float opacity, double now)
 {
@@ -421,6 +423,14 @@ static void draw_achievement_toast(OraclesPause *pause, SDL_Renderer *renderer, 
             const OraclesTouchBox image = oracles_touch_frame(w, band_height, frame->width, frame->height, frame->fill);
             oracles_ui_draw_to_scene_anchored(pause->draw, image.x + image.w, (float)band_top + image.y + image.h, 1.0f, 1.0f, &right, &bottom);
         }
+        float shown_right = 0.0f, shown_bottom = 0.0f;   /* the output's band, in the scene */
+        oracles_ui_draw_to_scene_anchored(pause->draw, (float)w, (float)(band_top + band_height), 1.0f, 1.0f, &shown_right, &shown_bottom);
+        if (!oracles_ui_draw_overflows(pause->draw)) {   /* clipped to the scene */
+            if (shown_right > oracles_ui_scene_width(layout)) shown_right = oracles_ui_scene_width(layout);
+            if (shown_bottom > ORACLES_UI_SCENE_HEIGHT) shown_bottom = ORACLES_UI_SCENE_HEIGHT;
+        }
+        if (right > shown_right) right = shown_right;
+        if (bottom > shown_bottom) bottom = shown_bottom;
         oracles_ui_achievements_toast_draw(pause->draw, layout, toast, pause->badges, right, bottom, opacity, now);
         oracles_ui_draw_end(pause->draw);
     }

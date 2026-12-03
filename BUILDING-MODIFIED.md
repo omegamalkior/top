@@ -294,3 +294,7 @@ right edge (`companion_outside`), into Link's sub-pixel layer when he is ridden.
   under the status bar, where they covered the room and the reminder pushed them down
   (`oracles_ui_layout_achievement_toast`, `launcher/ui/ui_achievements_layout.c`; `draw_achievement_toast`,
   `launcher/pause.c`).  `oracles-launcher-menu` draws one over a frame and checks it lies in that corner.
+- The toasts are drawn in the scene (16:9, or 4:3), which the drawing clips to: on a 21:9 screen UltraWide's picture
+  spans the whole width, the scene only its middle, and the picture's corner lay past the scene's edge, the toast cut
+  there.  The corner is kept inside the scene and the output, the toast then at the scene's bottom right.  Checked at
+  2752x1152 with a 344x144 picture on Fill, the screen this was reported on.
