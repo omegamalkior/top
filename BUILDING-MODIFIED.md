@@ -467,3 +467,7 @@ Checked by `oracles-item-hotkeys-policy` (the eighth slot lends and returns), `o
 `oracles-launcher-settings` (the lines, the menu's button, Controls), `oracles-hud-floating` (the cells) and
 `eight_hotkeys` in `oracles-launcher-sdl-backend` (LT, RT, L3, R3 each its slot's command, no pause, no view toggle).
 Not checked by a test: the inventory's assignment to a slot of 5 to 8 with a ROM (the same code as the first four's).
+
+The tiles are smaller and closer: `ORACLES_FLOATING_TILE_W` 32 (a pixel right of the picture, not the pad's two),
+`ORACLES_FLOATING_TILE_H` 18 (a pixel above and under the picture's 16) and `ORACLES_FLOATING_TILE_GAP` 2, from 33, 20
+and 4 (`engine/enhanced/floating.h`); `oracles-hud-floating` has their places.
