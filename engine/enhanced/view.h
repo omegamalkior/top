@@ -231,7 +231,7 @@ unsigned oracles_enhanced_view_subpixel_objects_left(const OraclesEnhancedView *
  * rise turns the slot's frame red for twelve frames.  The view reads the rest in the game: the button an item sits on,
  * whether it is in the inventory, the inventory's cursor, and the icons, which are the game's own, captured from its
  * status bar.  NULL hides the hotbar; engine/enhanced does not depend on engine/gameplay. */
-#define ORACLES_ENHANCED_HOTBAR_SLOTS 4u
+#define ORACLES_ENHANCED_HOTBAR_SLOTS 8u   /* the hotbar draws the first four; the floating tiles all of them */
 typedef struct OraclesEnhancedHotbarSlot {
     uint8_t set, item, variant;      /* variant 0xff: none */
     char key[3];                     /* two characters at most: A, S, LB */

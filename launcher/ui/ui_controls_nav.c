@@ -54,6 +54,7 @@ void oracles_controls_defaults(OraclesHomeControls *controls)
     for (int i = 0; i < ORACLES_HOME_HOTKEY_ROWS; i++) copy_name(controls->hotkey_keys[i], oracles_controls_default_hotkey_keys[i]);
     for (int i = 0; i < ORACLES_HOME_SLOTS; i++) copy_name(controls->hotkey_pads[i], oracles_controls_default_hotkey_pads[i]);
     copy_name(controls->menu_pad, oracles_controls_default_menu_pad);
+    memset(controls->extra_pads, 0, sizeof controls->extra_pads);
     memset(controls->items, 0, sizeof controls->items);
     controls->swim_hold = 0;
     controls->touch_vibration = 1;
@@ -365,9 +366,13 @@ static OraclesHomeCommand reset(OraclesHomeNav *nav)
     OraclesHomeControls *c = &nav->controls;
     char items[2][ORACLES_HOME_SLOTS][ORACLES_HOME_NAME_LENGTH];
     const int column = c->column, row = c->row, tab = c->tab, swim_hold = c->swim_hold;
+    char extra[4][ORACLES_HOME_NAME_LENGTH];
     memcpy(items, c->items, sizeof items);
+    memcpy(extra, c->extra_pads, sizeof extra);
     oracles_controls_defaults(c);
     memcpy(c->items, items, sizeof items);
+    memcpy(c->extra_pads, extra, sizeof extra);
+    if (!oracles_controls_menu_free(c, c->menu_pad)) c->menu_pad[0] = 0;   /* a slot of 5 to 8 has the menu's first button */
     c->swim_hold = swim_hold;
     c->column = column;
     c->row = row;
@@ -498,6 +503,7 @@ int oracles_controls_menu_free(const OraclesHomeControls *c, const char *name)
     if (listed(name, moving_buttons, sizeof moving_buttons / sizeof moving_buttons[0]) || same_name(name, "guide")) return 0;
     for (int i = 0; i < ORACLES_HOME_PAD_BUTTONS; i++) if (same_name(c->pads[i], name)) return 0;
     for (int i = 0; i < ORACLES_HOME_SLOTS; i++) if (same_name(c->hotkey_pads[i], name)) return 0;
+    for (int i = 0; i < 4; i++) if (c->extra_pads[i][0] && same_name(c->extra_pads[i], name)) return 0;
     return 1;
 }
 
@@ -507,6 +513,7 @@ OraclesHomeCommand oracles_controls_capture_button(OraclesHomeNav *nav, const ch
     if (!c->capturing || !name || !name[0]) return ORACLES_HOME_STAY;
     if (c->row == ORACLES_CONTROLS_ROW_MENU) return oracles_controls_menu_free(c, name) ? take(c, name, 0) : ORACLES_HOME_STAY;
     if ((c->column != 1 && c->column != 3) || listed(name, moving_buttons, sizeof moving_buttons / sizeof moving_buttons[0])) return ORACLES_HOME_STAY;
+    for (int i = 0; i < 4; i++) if (c->extra_pads[i][0] && same_name(c->extra_pads[i], name)) return ORACLES_HOME_STAY;   /* a slot of 5 to 8 has it */
     /* The triggers bind to the menu and to the item hotkeys, never to the game's buttons. */
     if ((same_name(name, "lefttrigger") || same_name(name, "righttrigger")) && (c->column != 3 || c->row >= ORACLES_HOME_SLOTS))
         return ORACLES_HOME_STAY;

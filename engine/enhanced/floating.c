@@ -21,6 +21,14 @@ void oracles_floating_pad_cells(const char (*keys)[3], unsigned cells[6][2], int
         for (unsigned r = 0; r < 2u && !placed[s]; r++)
             for (unsigned c = 0; c < 5u && !placed[s]; c++)
                 if (keys[s][0] && !strcmp(keys[s], pad_grid[r][c]) && !taken[r][c]) { col[s] = c; row[s] = r; taken[r][c] = placed[s] = 1; }
+    /* The slots 5 to 8, a controller's alone: each in its button's cell where that is free, else no tile. */
+    int extra[2][5] = { { 0 } };
+    for (unsigned s = 4; s < 8u && keys; s++) {
+        int done = 0;
+        for (unsigned r = 0; r < 2u && !done; r++)
+            for (unsigned c = 0; c < 5u && !done; c++)
+                if (keys[s][0] && !strcmp(keys[s], pad_grid[r][c]) && !taken[r][c]) { taken[r][c] = done = 1; extra[r][c] = (int)(s - 2u); }
+    }
     /* The others: the cell of the slot's first button, else the first free, the top row from X leftwards, then the bottom. */
     for (unsigned s = 0; s < 4u; s++) {
         if (placed[s]) continue;
@@ -30,7 +38,7 @@ void oracles_floating_pad_cells(const char (*keys)[3], unsigned cells[6][2], int
     }
     for (unsigned s = 0; s < 6u; s++) { cells[s][0] = col[s]; cells[s][1] = row[s]; }
     for (unsigned r = 0; r < 2u && empty; r++)
-        for (unsigned c = 0; c < 5u; c++) empty[r][c] = !taken[r][c];
+        for (unsigned c = 0; c < 5u; c++) empty[r][c] = extra[r][c] ? extra[r][c] : !taken[r][c];
 }
 
 void oracles_floating_pad_cell(unsigned slot, unsigned *column, unsigned *row)
@@ -148,5 +156,5 @@ static void lay_out(const OraclesFloatingInput *in, OraclesFloatingLayout *out)
     /* The pad's cells no tile takes: an empty frame each, its button named, after the six tiles. */
     for (unsigned r = 0; r < 2u && !in->keyboard; r++)
         for (unsigned c = 0; c < 5u; c++)
-            if (empty[r][c]) add(out, ORACLES_FLOATING_TILE, ORACLES_FLOATING_SLOT_EMPTY + r * 5u + c, left + (int32_t)c * (tw + gap), top + (int32_t)r * (th + gap), tw, th, 1);
+            if (empty[r][c]) add(out, ORACLES_FLOATING_TILE, empty[r][c] >= 2 ? ORACLES_FLOATING_SLOT_EXTRA + (unsigned)empty[r][c] - 2u : ORACLES_FLOATING_SLOT_EMPTY + r * 5u + c, left + (int32_t)c * (tw + gap), top + (int32_t)r * (th + gap), tw, th, 1);
 }

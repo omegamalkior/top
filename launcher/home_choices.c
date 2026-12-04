@@ -119,6 +119,8 @@ void oracles_home_inspect_controls(const oracles_settings *settings, OraclesHome
         snprintf(c->hotkey_keys[i], sizeof c->hotkey_keys[i], "%s", settings->hotkey_key_names[i]);
         snprintf(c->hotkey_pads[i], sizeof c->hotkey_pads[i], "%s", settings->hotkey_pad_names[i]);
     }
+    for (unsigned i = 0; i < 4u; i++)
+        snprintf(c->extra_pads[i], sizeof c->extra_pads[i], "%s", ORACLES_HOME_SLOTS + i < ORACLES_HOTKEY_SLOTS ? settings->hotkey_pad_names[ORACLES_HOME_SLOTS + i] : "");
     snprintf(c->menu_pad, sizeof c->menu_pad, "%s", settings->menu_pad);
     snprintf(c->hotkey_keys[ORACLES_HOME_SLOTS], sizeof c->hotkey_keys[0], "%s", settings->hotkey_bind_b);
     snprintf(c->hotkey_keys[ORACLES_HOME_SLOTS + 1], sizeof c->hotkey_keys[0], "%s", settings->hotkey_bind_a);

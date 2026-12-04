@@ -444,3 +444,26 @@ right edge (`companion_outside`), into Link's sub-pixel layer when he is ridden.
   spans the whole width, the scene only its middle, and the picture's corner lay past the scene's edge, the toast cut
   there.  The corner is kept inside the scene and the output, the toast then at the scene's bottom right.  Checked at
   2752x1152 with a 344x144 picture on Fill, the screen this was reported on.
+
+## Eight item hotkey slots
+
+`ORACLES_HOTKEY_SLOTS` (`engine/gameplay/item_hotkeys.h`), `ORACLES_SDL_HOTKEY_SLOTS` (`engine/host/backends.h`) and
+`ORACLES_ENHANCED_HOTBAR_SLOTS` (`engine/enhanced/view.h`) are 8, not 4.  The slots 5 to 8 are a controller's: no key
+and no button by default (`oracles_settings_defaults`), read from `pad_hotkey5` to `pad_hotkey8` (and `key_hotkey5` to
+`8`) and `hotkey_<game>_5` to `_8`, which `settings.txt` writes only once they hold something, so a file of upstream's
+is written back unchanged.  The policy, the backend's commands (`ORACLES_COMMAND_HOTKEY + slot * 8`) and the session
+take a slot by its number and needed no other change; nothing of the policy is in a savestate.
+
+Controls still lists four slots (`ORACLES_HOME_SLOTS`).  The others' buttons are handed to it as `extra_pads`
+(`oracles_home_inspect_controls`): no cell takes one (`oracles_controls_capture_button`), the menu's button gives way
+to one (`oracles_controls_menu_free`, so `oracles_home_resolve_menu_pad` leaves the menu to Guide), and Reset to
+defaults keeps them.
+
+The hotbar in the band's gutters draws the first four (`ORACLES_HOTBAR_SLOTS`); the views are worked out for all eight
+(`ORACLES_HOTBAR_VIEWS`, `ev_hotbar_views`).  The floating tiles show a slot of 5 to 8 in its button's cell of the
+grid when that cell is free (`ORACLES_FLOATING_SLOT_EXTRA`, `oracles_floating_pad_cells`), in place of the empty frame.
+
+Checked by `oracles-item-hotkeys-policy` (the eighth slot lends and returns), `oracles-hotkey-lines`,
+`oracles-launcher-settings` (the lines, the menu's button, Controls), `oracles-hud-floating` (the cells) and
+`eight_hotkeys` in `oracles-launcher-sdl-backend` (LT, RT, L3, R3 each its slot's command, no pause, no view toggle).
+Not checked by a test: the inventory's assignment to a slot of 5 to 8 with a ROM (the same code as the first four's).

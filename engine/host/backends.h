@@ -7,7 +7,7 @@
 /* Order of the bindable buttons: right, left, up, down, A, B, Select, Start
  * (the bit order of ORACLES_KEY_*). */
 #define ORACLES_BINDINGS 8
-#define ORACLES_SDL_HOTKEY_SLOTS 4u
+#define ORACLES_SDL_HOTKEY_SLOTS 8u
 
 /* SDL's types, named without its header: the harness includes this file and has no SDL. */
 struct SDL_Window;

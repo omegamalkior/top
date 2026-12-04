@@ -141,6 +141,35 @@ static void hotkeys_of_1_4_0(const char *path)
         for (unsigned i = 0; i < sizeof lines_1_4_0 / sizeof lines_1_4_0[0]; i++) CHECK(file_has_line(path, lines_1_4_0[i]));
         CHECK(file_has_line(path, "item_hotkeys_combined=off\n") && file_has_line(path, "hotkey_combined_1=-\n") && file_has_line(path, "hotkey_combined_4=-\n"));
     }
+    /* The slots 5 to 8: none written while empty; a button and an item of theirs read and written back, and the
+     * menu's button, a slot's now, left to Guide. */
+    {
+        oracles_settings e;
+        oracles_settings_defaults(&e);
+        snprintf(e.path, sizeof e.path, "%s", path);
+        CHECK(e.hotkey_pad_names[4][0] == 0 && e.hotkey_pad_names[7][0] == 0 && e.hotkey_key_names[4][0] == 0);
+        CHECK(!file_has_line(path, "pad_hotkey5=\n") && !file_has_line(path, "hotkey_seasons_5=-\n"));
+        write_text(path, "pad_hotkey5=lefttrigger\npad_hotkey7=leftstick\npad_hotkey8=rightstick\nhotkey_seasons_7=b:13:01\nmenu_pad=leftstick\n");
+        oracles_settings_load(&e);
+        CHECK(!strcmp(e.hotkey_pad_names[4], "lefttrigger") && !strcmp(e.hotkey_pad_names[6], "leftstick") && !strcmp(e.hotkey_pad_names[7], "rightstick"));
+        CHECK(e.hotkeys[1][6].set && e.hotkeys[1][6].item == 0x13 && e.hotkeys[1][6].variant == 1 && !e.hotkeys[1][7].set);
+        CHECK(!strcmp(e.menu_pad, "leftstick"));
+        oracles_home_resolve_menu_pad(&e);
+        CHECK(e.menu_pad[0] == 0);
+        CHECK(oracles_settings_store(&e) == 1);
+        CHECK(file_has_line(path, "pad_hotkey5=lefttrigger\n") && file_has_line(path, "pad_hotkey7=leftstick\n") && file_has_line(path, "pad_hotkey8=rightstick\n"));
+        CHECK(file_has_line(path, "hotkey_seasons_7=b:13:01\n") && !file_has_line(path, "pad_hotkey6=\n") && !file_has_line(path, "hotkey_seasons_8=-\n"));
+        /* Controls shows the first four slots; it takes no button of the others for a cell, and keeps them when it stores. */
+        OraclesHomeNav nav;
+        memset(&nav, 0, sizeof nav);
+        oracles_home_inspect_controls(&e, &nav.controls);
+        CHECK(!strcmp(nav.controls.extra_pads[2], "leftstick") && !oracles_controls_menu_free(&nav.controls, "leftstick") && oracles_controls_menu_free(&nav.controls, "back") == 0);
+        nav.screen = ORACLES_SCREEN_CONTROLS;
+        nav.controls.column = 3; nav.controls.row = 0; nav.controls.capturing = 1;
+        CHECK(oracles_controls_capture_button(&nav, "rightstick") == ORACLES_HOME_STAY && nav.controls.capturing && !strcmp(nav.controls.hotkey_pads[0], "x"));
+        oracles_home_store_controls(&nav.controls, &e);
+        CHECK(!strcmp(e.hotkey_pad_names[6], "leftstick") && !strcmp(e.hotkey_pad_names[4], "lefttrigger") && e.menu_pad[0] == 0);
+    }
     /* Combined's own, read back. */
     oracles_settings s;
     oracles_settings_defaults(&s);

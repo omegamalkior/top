@@ -177,6 +177,29 @@ static void test_carrier_a_first(void)
     oracles_item_hotkeys_stop(m.h);
 }
 
+/* The slots 5 to 8, a controller's: the eighth lends its item to the button and gives it back, as the first does. */
+static void test_slots_five_to_eight(void)
+{
+    sim m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
+    const OraclesHotkeySlot feather = { 1, FEATHER, ORACLES_HOTKEY_NO_VARIANT, ORACLES_INVENTORY_SLOT_B };
+    OraclesHotkeySlot read;
+    CHECK(ORACLES_HOTKEY_SLOTS == 8u);
+    oracles_item_hotkeys_slot(m.h, 7, &read);
+    CHECK(!read.set && oracles_item_hotkeys_key(m.h, 7, 1, ORACLES_HOTKEY_PLAIN) == ORACLES_HOTKEY_IGNORED);   /* empty: nothing */
+    oracles_item_hotkeys_key(m.h, 7, 0, ORACLES_HOTKEY_PLAIN);
+    oracles_item_hotkeys_set_slot(m.h, 7, &feather);
+    oracles_item_hotkeys_slot(m.h, 7, &read);
+    CHECK(read.set && read.item == FEATHER);
+    const uint8_t own = m.s.slots[0];
+    tap(&m, 7);
+    turns(&m, 3, 0);
+    CHECK(m.pressed_item[0] == FEATHER && m.presses[0] == 1);
+    turns(&m, ORACLES_HOTKEY_PATIENCE, 0);
+    CHECK(m.s.slots[0] == own && oracles_guest_inventory_consistent(m.s.slots) && oracles_item_hotkeys_idle(m.h));
+    CHECK(oracles_item_hotkeys_key(m.h, 8, 1, ORACLES_HOTKEY_PLAIN) == ORACLES_HOTKEY_IGNORED);   /* no ninth */
+    oracles_item_hotkeys_stop(m.h);
+}
+
 static void test_use_held_and_taps(void)
 {
     sim m = start(ORACLES_GAME_SEASONS, ORACLES_HOTKEYS_USE);
@@ -724,6 +747,7 @@ static void test_item_buttons(void)
 int main(void)
 {
     test_use_tap_and_return();
+    test_slots_five_to_eight();
     test_player_press_hurries_the_return();
     test_carrier_a_first();
     test_use_held_and_taps();

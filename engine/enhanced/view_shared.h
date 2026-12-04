@@ -206,7 +206,7 @@ void ev_overlay_text_box_above(OraclesEnhancedView *v);
 void ev_draw_hotbar(OraclesEnhancedView *v);
 /* What the hotbar's four slots show this frame in `look`, and their colours, and if `buttons` is not NULL the items on B
  * and A; 0 where it is not shown (view_hotbar.c). */
-int ev_hotbar_views(OraclesEnhancedView *v, OraclesHotbarLook look, OraclesHotbarSlotView views[ORACLES_HOTBAR_SLOTS], OraclesHotbarSlotView buttons[2],
+int ev_hotbar_views(OraclesEnhancedView *v, OraclesHotbarLook look, OraclesHotbarSlotView views[ORACLES_HOTBAR_VIEWS], OraclesHotbarSlotView buttons[2],
                     OraclesHotbarPalette *palette);
 /* The text box the last composition drew over the world, x, y, width and height on the surface, as large as the presenter
  * shows it; 0 for none (view_textbox.c). */

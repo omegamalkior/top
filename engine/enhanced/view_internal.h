@@ -684,7 +684,7 @@ struct OraclesEnhancedView {
     unsigned floating_shown[ORACLES_ENHANCED_FLOATING_PANELS];       /* each panel's share drawn, of 256 */
     int32_t floating_sources[ORACLES_ENHANCED_FLOATING_PANELS][7];   /* the bar's block each shows whole, x, y, w, h, where, and its scale (w 0: none) */
     unsigned floating_count;
-    uint8_t floating_fade[20];
+    uint8_t floating_fade[24];
     int32_t floating_avoid[4][4];
     unsigned floating_avoid_count;
     int floating_neutral;
@@ -709,7 +709,7 @@ struct OraclesEnhancedView {
      * the bar and the hotbar, each block's fade as it left it, and the surface under the panels before them (none when
      * they are in the layer). */
     struct ev_floating_frame *floating_frame;
-    uint8_t floating_fade_kept[20];
+    uint8_t floating_fade_kept[24];
     uint32_t *floating_under;
     size_t floating_under_size;
     int floating_under_kept;

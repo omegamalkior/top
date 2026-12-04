@@ -16,8 +16,9 @@ int main(void)
     CHECK(oracles_hotkey_line_parse("hotkey_seasons_4", "a:19:01", &game, &n, &slot) && game == 1 && n == 3);
     CHECK(slot.set && slot.item == 0x19 && slot.variant == 0x01 && slot.target == ORACLES_INVENTORY_SLOT_A);
     CHECK(oracles_hotkey_line_parse("hotkey_ages_2", "-", &game, &n, &slot) && !slot.set);
+    CHECK(oracles_hotkey_line_parse("hotkey_seasons_8", "b:13:01", &game, &n, &slot) && game == 1 && n == 7 && slot.set && slot.item == 0x13);   /* the slots 5 to 8 */
     /* a line of something else, a slot that does not exist, a malformed value: not a hotkey, the slot keeps what it had */
-    static const char *const refused[][2] = { { "key_a", "X" }, { "hotkey_ages_5", "b:0a:--" }, { "hotkey_ages_0", "b:0a:--" }, { "hotkey_moonrise_1", "b:0a:--" },
+    static const char *const refused[][2] = { { "key_a", "X" }, { "hotkey_ages_9", "b:0a:--" }, { "hotkey_ages_0", "b:0a:--" }, { "hotkey_moonrise_1", "b:0a:--" },
         { "hotkey_ages_1", "c:0a:--" }, { "hotkey_ages_1", "b:00:--" }, { "hotkey_ages_1", "b:0g:--" }, { "hotkey_ages_1", "b:0a:-" }, { "hotkey_ages_1", "b:0a:--x" }, { "hotkey_ages_1", "" } };
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(!oracles_hotkey_line_parse(refused[i][0], refused[i][1], &game, &n, &slot));
     /* what is written is read back the same */

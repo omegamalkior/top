@@ -74,7 +74,7 @@ void oracles_item_hotkeys_replay_stop(OraclesItemHotkeysReplay *replay);
 
 /* ---- the live policy ----------------------------------------------------------------------- */
 
-#define ORACLES_HOTKEY_SLOTS 4u
+#define ORACLES_HOTKEY_SLOTS 8u   /* four with a key and a button at first; four more, a controller's alone (pad_hotkey5 to 8) */
 #define ORACLES_HOTKEY_RETURN_QUIET 4u     /* the quiet frames before a button gets its own item back */
 #define ORACLES_HOTKEY_PATIENCE 30u        /* write points a postponed request waits, and the quiet frames before a return */
 

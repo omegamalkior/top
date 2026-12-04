@@ -125,6 +125,22 @@ static void layouts(void)
     static const int32_t five_at[6][2] = { { 441, 6 }, { 330, 6 }, { 293, 30 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };
     for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, five_at[s][0], five_at[s][1], 33, 20) && l.panels[2u + s].slot == s);
     CHECK(l.count == 12u && l.panels[8].slot == 6u && l.panels[9].slot == 8u && l.panels[10].slot == 9u && l.panels[11].slot == 12u);   /* L3, LB, Y; RT */
+    /* The slots 5 to 8, a controller's: X Y LB RB and LT RT L3 R3, each its button's cell, no cell empty; a slot of
+     * theirs on a button another has, or on none, has no tile. */
+    {
+        static const char *const eight[8] = { "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3" };
+        for (unsigned s = 0; s < 8u; s++) { memset(in.pad_keys[s], 0, 3); memcpy(in.pad_keys[s], eight[s], strlen(eight[s])); }
+        oracles_floating_layout(&in, &l);
+        CHECK(l.count == 12u);
+        static const int32_t extra_at[4][2] = { { 293, 6 }, { 330, 6 }, { 293, 30 }, { 330, 30 } };   /* L3, LT; R3, RT */
+        static const unsigned extra_slot[4] = { ORACLES_FLOATING_SLOT_EXTRA + 2u, ORACLES_FLOATING_SLOT_EXTRA + 0u, ORACLES_FLOATING_SLOT_EXTRA + 3u, ORACLES_FLOATING_SLOT_EXTRA + 1u };
+        for (unsigned e = 0; e < 4u; e++) CHECK(panel_is(&l.panels[8u + e], ORACLES_FLOATING_TILE, extra_at[e][0], extra_at[e][1], 33, 20) && l.panels[8u + e].slot == extra_slot[e]);
+        CHECK(panel_is(&l.panels[2], ORACLES_FLOATING_TILE, 441, 6, 33, 20) && l.panels[2].slot == 0u);   /* X stays X's */
+        memcpy(in.pad_keys[6], "X", 2); memset(in.pad_keys[7], 0, 3);   /* the seventh on X, the first's; the eighth on none */
+        oracles_floating_layout(&in, &l);
+        CHECK(l.count == 12u && l.panels[8].slot == ORACLES_FLOATING_SLOT_EMPTY + 0u && l.panels[9].slot == ORACLES_FLOATING_SLOT_EXTRA + 0u
+              && l.panels[10].slot == ORACLES_FLOATING_SLOT_EMPTY + 5u && l.panels[11].slot == ORACLES_FLOATING_SLOT_EXTRA + 1u);
+    }
     /* Two slots on one button, or one on a button off the grid: the slot's first cell, else the first free. */
     memcpy(in.pad_keys[1], "X", 2); memcpy(in.pad_keys[2], "ST", 3); memcpy(in.pad_keys[3], "", 1);
     oracles_floating_layout(&in, &l);

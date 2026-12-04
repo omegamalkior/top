@@ -374,12 +374,13 @@ void oracles_settings_defaults(oracles_settings *s)
     for (unsigned i = 0; i < ORACLES_BINDINGS; i++) copy_name(s->key_names[i], oracles_controls_default_keys[i]);
     for (unsigned i = 0; i < 4; i++) copy_name(s->pad_names[i], oracles_controls_default_pads[i]);
     copy_name(s->menu_pad, oracles_controls_default_menu_pad);
+    /* The first four slots have a key and a button; the slots 5 to 8 none until settings.txt names one (pad_hotkey5=). */
     for (unsigned i = 0; i < ORACLES_HOTKEY_SLOTS; i++) {
-        copy_name(s->hotkey_key_names[i], oracles_controls_default_hotkey_keys[i]);
-        copy_name(s->hotkey_pad_names[i], oracles_controls_default_hotkey_pads[i]);
+        copy_name(s->hotkey_key_names[i], i < 4u ? oracles_controls_default_hotkey_keys[i] : "");
+        copy_name(s->hotkey_pad_names[i], i < 4u ? oracles_controls_default_hotkey_pads[i] : "");
     }
-    copy_name(s->hotkey_bind_b, oracles_controls_default_hotkey_keys[ORACLES_HOTKEY_SLOTS]);
-    copy_name(s->hotkey_bind_a, oracles_controls_default_hotkey_keys[ORACLES_HOTKEY_SLOTS + 1]);
+    copy_name(s->hotkey_bind_b, oracles_controls_default_hotkey_keys[4]);
+    copy_name(s->hotkey_bind_a, oracles_controls_default_hotkey_keys[5]);
     memset(s->hotkeys, 0, sizeof s->hotkeys);
     memset(s->rom, 0, sizeof s->rom);
     memset(s->patch, 0, sizeof s->patch);
@@ -1025,14 +1026,17 @@ int oracles_settings_store(const oracles_settings *s)
     put_tip(&w, "hotkeys_tip", s->hotkeys_tip);
     put(&w, "# Item hotkeys (--item-hotkeys=use|equip, for the run that asks): a key per slot; held with the bind keys it takes the item of B or of A,\n"
                "# and in the inventory it takes the item under the cursor. A slot is <b|a>:<item>:<variant or -->, in the ROM's own identifiers.\n");
-    for (unsigned i = 0; i < ORACLES_HOTKEY_SLOTS; i++) put(&w, "key_hotkey%u=%s\n", i + 1u, s->hotkey_key_names[i]);
+    put(&w, "# The slots 5 to 8 are written once they have a key, a button or an item: pad_hotkey5=lefttrigger, pad_hotkey6=righttrigger,\n"
+               "# pad_hotkey7=leftstick and pad_hotkey8=rightstick give a controller eight item hotkeys (the menu is then Guide's, or Escape's).\n");
+    for (unsigned i = 0; i < ORACLES_HOTKEY_SLOTS; i++) if (i < 4u || s->hotkey_key_names[i][0]) put(&w, "key_hotkey%u=%s\n", i + 1u, s->hotkey_key_names[i]);
     put(&w, "key_hotkey_bind_b=%s\nkey_hotkey_bind_a=%s\n", s->hotkey_bind_b, s->hotkey_bind_a);
-    for (unsigned i = 0; i < ORACLES_HOTKEY_SLOTS; i++) put(&w, "pad_hotkey%u=%s\n", i + 1u, s->hotkey_pad_names[i]);
+    for (unsigned i = 0; i < ORACLES_HOTKEY_SLOTS; i++) if (i < 4u || s->hotkey_pad_names[i][0]) put(&w, "pad_hotkey%u=%s\n", i + 1u, s->hotkey_pad_names[i]);
     for (unsigned game = 0; game < ORACLES_HOTKEY_GAMES; game++)
         for (unsigned i = 0; i < ORACLES_HOTKEY_SLOTS; i++) {
             char line[64];
             /* The item's name above its line, from the generated tables; an identifier they do not know (a modified ROM) stays bare. */
             const OraclesHotkeySlot *slot = &s->hotkeys[game][i];
+            if (i >= 4u && !slot->set) continue;   /* the slots 5 to 8: written once they hold an item */
             const OraclesGuestTables *tables = oracles_settings_hotkey_tables(game);
             if (slot->set && slot->item < ORACLES_GUEST_ITEM_LABELS && tables->item_names[slot->item] && tables->item_names[slot->item][0])
                 put(&w, "# %s\n", tables->item_names[slot->item]);

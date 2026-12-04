@@ -379,6 +379,8 @@ typedef struct OraclesHomeControls {
     char pads[ORACLES_HOME_PAD_BUTTONS][ORACLES_HOME_NAME_LENGTH];
     char hotkey_keys[ORACLES_HOME_HOTKEY_ROWS][ORACLES_HOME_NAME_LENGTH];
     char hotkey_pads[ORACLES_HOME_SLOTS][ORACLES_HOME_NAME_LENGTH];
+    char extra_pads[4][ORACLES_HOME_NAME_LENGTH];   /* the buttons of the slots 5 to 8 (settings.txt's pad_hotkey5 to 8), which Controls does not
+                                                    * show: no cell takes one, and the menu's button gives way to it */
     char menu_pad[ORACLES_HOME_NAME_LENGTH];   /* the controller's Escape: the pause menu in a game, Back here (settings.txt's menu_pad=) */
     char items[3][ORACLES_HOME_SLOTS][ORACLES_HOME_NAME_LENGTH];   /* the item in each slot, empty when none: Ages', Seasons', Oracles Combined's */
     int swim_hold;               /* Swimming, for every game: 0 Tap, 1 Hold (settings.txt's swim_hold=) */

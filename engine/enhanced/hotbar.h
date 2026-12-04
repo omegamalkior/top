@@ -17,6 +17,7 @@
 #include <stdint.h>
 
 #define ORACLES_HOTBAR_SLOTS 4u
+#define ORACLES_HOTBAR_VIEWS 8u   /* the slots a view is worked out for: the hotbar's four, then the four more the floating tiles show */
 #define ORACLES_HOTBAR_SLOT_WIDTH 24u           /* the compact look */
 #define ORACLES_HOTBAR_GAME_SLOT_WIDTH 38u      /* the game's: the bar's B and its count, and blank columns to the next */
 #define ORACLES_HOTBAR_GAME_LEAD 4u             /* and four blank before the first, after the block it follows, as the bar leaves between B and A */

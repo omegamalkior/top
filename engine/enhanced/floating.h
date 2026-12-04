@@ -46,6 +46,7 @@ typedef enum OraclesFloatingKind {
 #define ORACLES_FLOATING_SLOT_B 4u
 #define ORACLES_FLOATING_SLOT_A 5u
 #define ORACLES_FLOATING_SLOT_EMPTY 6u   /* + row * 5 + column: an empty cell of the pad's grid */
+#define ORACLES_FLOATING_SLOT_EXTRA 16u  /* + 0 to 3: the hotkeys' slots 5 to 8, a controller's, each in its button's cell */
 
 typedef struct OraclesFloatingPanel {
     OraclesFloatingKind kind;
@@ -63,7 +64,7 @@ typedef struct OraclesFloatingInput {
     unsigned hearts_scale;             /* the layout's pixels a pixel of the hearts takes: 2 for hearts twice the other panels' size, else 1 (0: 1) */
     unsigned hearts, per_row;          /* Link's hearts (0: the bar's two rows whole) and the cells a row, 7 or 8 tightened */
     int pad;                           /* the item hotkeys shown: the pad's six tiles */
-    char pad_keys[4][3];               /* the hotkeys' slots' buttons as their tiles name them ("X", "LB", "LT", "L3"): their cells */
+    char pad_keys[8][3];               /* the hotkeys' slots' buttons as their tiles name them ("X", "LB", "LT", "L3"): their cells */
     int keyboard;                      /* in the keyboard's block (oracles_floating_keys_cell) */
     unsigned avoid_count;              /* the touch controls' rectangles, x, y, w, h: B and A under the hearts, the money left of */
     int32_t avoid[ORACLES_FLOATING_AVOID][4];   /* the one at the top-right (the pause) */
@@ -81,7 +82,8 @@ void oracles_floating_layout(const OraclesFloatingInput *in, OraclesFloatingLayo
 /* The pad's place of an item's tile: the grid L3 LT LB Y X over R3 RT RB B A, all ten cells shown, each slot in its
  * button's cell (`keys`, the slots' tiles' names; NULL or a name not in the grid: the cell of the button the slot takes
  * at first, X, Y, LB, RB, else the first one free), B and A in theirs.  `cells` gets each of the six tiles' column and
- * row; `empty`, when given, 1 for each cell (row, column) no tile takes. */
+ * row; `empty`, when given, 1 for each cell (row, column) no tile takes, and 2 to 5 for a cell one of the slots 5 to
+ * 8 takes (keys[4] to keys[7], when its name is a free cell of the grid): ORACLES_FLOATING_SLOT_EXTRA's tiles. */
 void oracles_floating_pad_cells(const char (*keys)[3], unsigned cells[6][2], int empty[2][5]);
 /* The grid's name of a cell: "L3" for column 0, row 0. */
 const char *oracles_floating_pad_name(unsigned column, unsigned row);

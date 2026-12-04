@@ -62,7 +62,7 @@ static uint16_t bar_background(const OraclesEnhancedBar *bar)
 }
 
 /* A panel's fade by its block: 0 shown, FLOATING_FADE gone. */
-static unsigned fade_index(const OraclesFloatingPanel *p) { return p->kind == ORACLES_FLOATING_TILE ? 4u + (p->slot < 16u ? p->slot : 0u) : (unsigned)p->kind; }
+static unsigned fade_index(const OraclesFloatingPanel *p) { return p->kind == ORACLES_FLOATING_TILE ? 4u + (p->slot < 20u ? p->slot : 0u) : (unsigned)p->kind; }
 
 /* The area blurb drawn apart (ev_overlay_area_blurb) under a pixel of the panels at (x, y): the surface's pixel there,
  * or at half the game's scale every pixel of the surface the panel's pixel meets where the screen shows it. */
@@ -402,7 +402,7 @@ static void begin_layer(OraclesEnhancedView *v)
 struct ev_floating_frame {
     OraclesFloatingLayout layout;
     OraclesEnhancedBar bar;
-    OraclesHotbarSlotView views[ORACLES_HOTBAR_SLOTS], buttons[2];
+    OraclesHotbarSlotView views[ORACLES_HOTBAR_VIEWS], buttons[2];
     OraclesHotbarPalette palette;
     uint16_t background;
     uint32_t fill, edge;
@@ -515,21 +515,22 @@ static void draw_panels(OraclesEnhancedView *v, const struct ev_floating_frame *
             const int32_t px = p->x + (int32_t)ORACLES_FLOATING_PICTURE_X, py = p->y + (p->h - 16) / 2;
             const int32_t kx = p->x + (int32_t)ORACLES_FLOATING_BADGE_X, ky = p->y + (int32_t)ORACLES_FLOATING_BADGE_Y;
             const OraclesHotbarPalette *palette = &f->palette;
-            if (p->slot >= ORACLES_FLOATING_SLOT_EMPTY) {   /* a cell no hotkey takes: its button's name alone, faint */
+            if (p->slot >= ORACLES_FLOATING_SLOT_EMPTY && p->slot < ORACLES_FLOATING_SLOT_EXTRA) {   /* a cell no hotkey takes: its button's name alone, faint */
                 const unsigned cell = p->slot - ORACLES_FLOATING_SLOT_EMPTY;
                 char name[3] = { 0 };
                 memcpy(name, oracles_floating_pad_name(cell % 5u, cell / 5u), 2);
                 badge(v, kx, ky, name, palette->faint, palette->badge_ink, shown);
                 break;
             }
-            if (p->slot >= ORACLES_FLOATING_SLOT_B) {   /* B's item or A's in the game's look, as the bar draws it */
+            if (p->slot >= ORACLES_FLOATING_SLOT_B && p->slot < ORACLES_FLOATING_SLOT_EXTRA) {   /* B's item or A's in the game's look, as the bar draws it */
                 const OraclesHotbarSlotView *button = &f->buttons[p->slot - ORACLES_FLOATING_SLOT_B];
                 hotkey_item(v, button, palette, f->background, px, py, f->fill, shown);
                 labelled |= !button->picture && !button->icon && button->label && button->label[0];
                 badge(v, kx, ky, p->slot == ORACLES_FLOATING_SLOT_A ? "A" : "B", palette->badge, palette->badge_ink, shown);
                 break;
             }
-            const OraclesHotbarSlotView *s = &f->views[p->slot];
+            /* A slot's tile: the first four by their numbers, the slots 5 to 8 after ORACLES_FLOATING_SLOT_EXTRA. */
+            const OraclesHotbarSlotView *s = &f->views[p->slot >= ORACLES_FLOATING_SLOT_EXTRA ? 4u + (p->slot - ORACLES_FLOATING_SLOT_EXTRA) % 4u : p->slot % 4u];
             const uint32_t frame = s->frame == ORACLES_HOTBAR_FRAME_REFUSED ? palette->refused : s->frame == ORACLES_HOTBAR_FRAME_SOLID ? palette->ink : 0u;
             if (frame)   /* the slot's state on the panel's edge, as the hotbar frames it */
                 for (int32_t y = 0; y < p->h; y++)
@@ -603,7 +604,7 @@ void ev_draw_floating(OraclesEnhancedView *v)
     in.hearts = max_health ? (*max_health + 3u) / 4u : 0u;
     in.pad = v->hotbar_shown;
     in.keyboard = v->hotbar.keyboard;
-    for (unsigned n = 0; n < 4u && n < ORACLES_ENHANCED_HOTBAR_SLOTS; n++) memcpy(in.pad_keys[n], v->hotbar.slots[n].key, sizeof in.pad_keys[n]);
+    for (unsigned n = 0; n < 8u && n < ORACLES_ENHANCED_HOTBAR_SLOTS; n++) memcpy(in.pad_keys[n], v->hotbar.slots[n].key, sizeof in.pad_keys[n]);
     in.avoid_count = v->floating_avoid_count;
     /* At half the game's scale, the touch controls' rectangles as far from the screen's right edge in the panels' pixels
      * as they stand in the screen's: the money kept left of the pause there. */

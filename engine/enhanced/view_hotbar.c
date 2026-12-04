@@ -420,7 +420,7 @@ static void verify_picture(OraclesEnhancedView *v, unsigned button, uint8_t item
 
 /* What the four slots show this frame, in `look`, and the colours they take: 0 where the hotbar is not shown (see
  * ev_draw_hotbar). */
-int ev_hotbar_views(OraclesEnhancedView *v, OraclesHotbarLook look, OraclesHotbarSlotView views[ORACLES_HOTBAR_SLOTS], OraclesHotbarSlotView buttons[2],
+int ev_hotbar_views(OraclesEnhancedView *v, OraclesHotbarLook look, OraclesHotbarSlotView views[ORACLES_HOTBAR_VIEWS], OraclesHotbarSlotView buttons[2],
                     OraclesHotbarPalette *palette)
 {
     OraclesGuestInventoryState s;
@@ -438,7 +438,7 @@ int ev_hotbar_views(OraclesEnhancedView *v, OraclesHotbarLook look, OraclesHotba
         return 0;
     }
     const uint8_t *live = oracles_guest_obj_palettes(v->guest);
-    static uint16_t icons[ORACLES_HOTBAR_SLOTS][ORACLES_HOTBAR_ICON * ORACLES_HOTBAR_ICON];
+    static uint16_t icons[ORACLES_HOTBAR_VIEWS][ORACLES_HOTBAR_ICON * ORACLES_HOTBAR_ICON];
     /* In a fade or a flash, each frame, the icons of B and A, the bar's sprites believed, against the bar's own (to
      * check that they follow it). */
     if (v->hotbar_verify && v->fade_effective != 0)
@@ -455,11 +455,11 @@ int ev_hotbar_views(OraclesEnhancedView *v, OraclesHotbarLook look, OraclesHotba
                 v->hotbar_on_button[b].pictured = 1;
                 verify_picture(v, b, s.slots[b], oracles_guest_item_variant(&s, s.slots[b]), live);
             }
-    static uint16_t pictures[ORACLES_HOTBAR_SLOTS][HOTBAR_PICTURE_W * 16];
+    static uint16_t pictures[ORACLES_HOTBAR_VIEWS][HOTBAR_PICTURE_W * 16];
     const OraclesGuestTables *t = oracles_guest_tables(v->guest);
-    static char labels[ORACLES_HOTBAR_SLOTS][5];
+    static char labels[ORACLES_HOTBAR_VIEWS][5];
     v->hotbar_icons_shown = 0;
-    for (unsigned n = 0; n < ORACLES_HOTBAR_SLOTS; n++) {
+    for (unsigned n = 0; n < ORACLES_HOTBAR_VIEWS; n++) {
         const OraclesEnhancedHotbarSlot *slot = &v->hotbar.slots[n];
         OraclesHotbarSlotView *view = &views[n];
         memset(view, 0, sizeof *view);
@@ -525,7 +525,7 @@ void ev_draw_hotbar(OraclesEnhancedView *v)
     if (!v->band_top && !v->hotbar_framed) return;   /* floating, the pad's tiles instead (view_floating.c) */
     if (!v->hotbar_shown || !(v->hud_laid ? v->hud_place.hotbar : oracles_hotbar_fits(v->size.width, ORACLES_ENHANCED_CORE_WIDTH))) return;
     const OraclesHotbarLook look = v->hud_laid ? (OraclesHotbarLook)v->hotbar_look : oracles_hotbar_gutter_look(v->size.width, ORACLES_ENHANCED_CORE_WIDTH);
-    OraclesHotbarSlotView views[ORACLES_HOTBAR_SLOTS];
+    OraclesHotbarSlotView views[ORACLES_HOTBAR_VIEWS];   /* the hotbar draws the first four */
     OraclesHotbarPalette palette;
     if (!ev_hotbar_views(v, look, views, NULL, &palette)) return;
     const uint64_t before = v->hotbar_verify ? hash_outside_slots(v) : 0;
