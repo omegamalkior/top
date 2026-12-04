@@ -416,7 +416,7 @@ void oracles_session_rewind_start(session *s)
 {
     if (s->rewind || !s->settings || !s->settings->rewind) return;
     s->rewind = oracles_rewind_start(REWIND_STATES, REWIND_BYTES);
-    if (s->rewind) fprintf(stderr, "oracles: rewind: the last %u frames are kept (the left trigger goes back through them)\n", (unsigned)REWIND_STATES);
+    if (s->rewind) fprintf(stderr, "oracles: rewind: the last %u frames are kept (B held with LB goes back through them)\n", (unsigned)REWIND_STATES);
 }
 
 void oracles_session_rewind_stop(session *s)

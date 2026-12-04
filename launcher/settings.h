@@ -204,7 +204,7 @@ typedef struct oracles_settings {
      * 2, or off once they were turned on or after three.  Controls' Reset to defaults brings both back.  The 1.3 versions'
      * menu_toast= is read and dropped: the reminder shows again to those who saw its toast. */
     int menu_tip, hotkeys_tip;
-    int rewind;                   /* rewind=on|off: a game keeps its last minute, a state a frame, and the controller's left trigger
+    int rewind;                   /* rewind=on|off: a game keeps its last minute, a state a frame, and B held with LB on a controller
                                    * goes back through it; on by default */
     int graphics_patch;           /* graphics_patch=on|off: an original Oracle is played with the graphics patch found beside the
                                    * launcher (zelda-seasons-newlink.bps, zelda-ages-newlink.bps), in memory (graphics_patch.h); on */

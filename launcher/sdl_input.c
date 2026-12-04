@@ -109,6 +109,49 @@ static int translate_hotkey_button(const sdl_backend *backend, SDL_GamepadButton
     return 0;
 }
 
+/* `button` down on any controller. */
+static int pad_button_down(SDL_GamepadButton button)
+{
+    int count = 0, down = 0;
+    SDL_JoystickID *ids = button == SDL_GAMEPAD_BUTTON_INVALID ? NULL : SDL_GetGamepads(&count);
+    for (int i = 0; i < count && !down; i++) {
+        SDL_Gamepad *pad = SDL_GetGamepadFromID(ids[i]);
+        down = pad && SDL_GetGamepadButton(pad, button);
+    }
+    SDL_free(ids);
+    return down;
+}
+
+/* The speed pairs: the game's B button held, then LB, rewinds; then RB, turbo, while both are held.  The shoulder
+ * pressed with B is the pair's, not its item hotkey's, and its release too; B is let go in the game as the pair starts
+ * (no sword held through it) and comes back with its next press.  1 when the event is the pair's alone. */
+static int speed_pair(sdl_backend *backend, SDL_GamepadButton pressed, int down)
+{
+    const SDL_GamepadButton b = backend->pad[1];
+    if (b == SDL_GAMEPAD_BUTTON_INVALID) return 0;
+    if (pressed == b) {
+        backend->pair_b_held = down;
+        if (down || !backend->pair_b_masked) return 0;
+        backend->pair_b_masked = 0;   /* the game had its release when the pair started */
+        return 1;
+    }
+    const unsigned bit = pressed == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? 1u : pressed == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ? 2u : 0u;
+    if (!bit) return 0;
+    if (!down) {
+        if (!(backend->pair_shoulders & bit)) return 0;
+        backend->pair_shoulders &= ~bit;
+        return 1;
+    }
+    if (!backend->pair_b_held) return 0;
+    backend->pair_shoulders |= bit;
+    if (!backend->pair_b_masked) {
+        unsigned key;
+        backend->pair_b_masked = 1;
+        if (translate_controller_button(backend, b, &key)) sb_push_button(backend, key, 0);
+    }
+    return 1;
+}
+
 /* A trigger an item hotkey has. */
 static int hotkey_trigger(const sdl_backend *backend, int axis)
 {
@@ -365,6 +408,7 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
                 else if (view_stick_waits) { view_stick_waits = 0; sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED); }
                 break;
             }
+            if (speed_pair(backend, pressed, e->gbutton.down)) break;
             if (translate_controller_button(backend, pressed, &button)) sb_push_button(backend, button, e->gbutton.down);
             else if (translate_hotkey_button(backend, pressed, &button)) push_hotkey(backend, button, e->gbutton.down, 0);
             /* Escape's, never the game's: its release, perhaps after the pause, is nobody's. */
@@ -377,11 +421,8 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
             else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) update_axis(backend, ORACLES_KEY_UP, ORACLES_KEY_DOWN, e->gaxis.value);
             else if (oracles_sdl_trigger_moved(e, backend->menu_trigger, &backend->menu_trigger_held))
                 push_menu(backend, e->gaxis.which, SDL_GetGamepadStringForAxis((SDL_GamepadAxis)e->gaxis.axis));
-            /* A trigger an item hotkey has is that hotkey's. */
-            else if (hotkey_trigger_moved(backend, e)) {}
-            /* The other triggers: the right one held is turbo, the left one rewind. */
-            else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) oracles_sdl_trigger_moved(e, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, &backend->turbo_held);
-            else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) oracles_sdl_trigger_moved(e, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, &backend->rewind_held);
+            /* A trigger an item hotkey has is that hotkey's; the others do nothing in a game. */
+            else hotkey_trigger_moved(backend, e);
             break;
         case SDL_EVENT_GAMEPAD_ADDED:
         case SDL_EVENT_GAMEPAD_REMOVED:
@@ -440,25 +481,25 @@ void sb_sdl_wait_focus(void *opaque)
     fprintf(stderr, "oracles: game window: the game goes on\n");
 }
 
-/* The speed the player holds on a controller: the left trigger (L2, LT) rewinds, the right one (R2, RT) is turbo; the
- * rewind wins.  A trigger that is the menu's (menu_pad=lefttrigger or righttrigger) or an item hotkey's
- * (pad_hotkeyN=) stays theirs alone. */
+/* The speed the player holds on a controller: the game's B button with LB rewinds, with RB is turbo (speed_pair); the
+ * rewind wins. */
 int sb_sdl_speed(void *opaque)
 {
     const sdl_backend *backend = opaque;
-    if (backend->rewind_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_LEFT_TRIGGER
-        && !hotkey_trigger(backend, SDL_GAMEPAD_AXIS_LEFT_TRIGGER)) return -1;
-    if (backend->turbo_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER
-        && !hotkey_trigger(backend, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) return 1;
+    if (!backend->pair_b_held) return 0;
+    if (backend->pair_shoulders & 1u) return -1;
+    if (backend->pair_shoulders & 2u) return 1;
     return 0;
 }
 
-/* The triggers as they are now, where their moves were not seen: the session starting, a pause or a wait ended.  A
- * hotkey's trigger let go meanwhile is let go now. */
+/* The buttons and triggers as they are now, where their moves were not seen: the session starting, a pause or a wait
+ * ended.  A pair or a hotkey's trigger let go meanwhile is let go now. */
 void sb_sdl_speed_read(sdl_backend *backend)
 {
-    backend->turbo_held = oracles_sdl_trigger_held(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-    backend->rewind_held = oracles_sdl_trigger_held(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    backend->pair_b_held = pad_button_down(backend->pad[1]);
+    if (!backend->pair_b_held) backend->pair_b_masked = 0;
+    if (!pad_button_down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) backend->pair_shoulders &= ~1u;
+    if (!pad_button_down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) backend->pair_shoulders &= ~2u;
     for (unsigned i = 0; i < ORACLES_SDL_HOTKEY_SLOTS; i++) {
         if (backend->hotkey_trigger[i] == SDL_GAMEPAD_AXIS_INVALID) continue;
         const int held = oracles_sdl_trigger_held(backend->hotkey_trigger[i]);

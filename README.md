@@ -53,10 +53,10 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 19. The mouse pointer hides after 2.5 s without mouse activity and comes back when the mouse moves.
 20. The game pauses, silent, while its window lacks focus (`pause_on_focus_loss=on|off`).
 21. **L3** alone opens the pause menu when released. **R3** alone does what F3 does (toggles Enhanced).
-22. **Turbo** on the right trigger (R2/RT): the game at 2.5 times its speed, two frames in five heard. On a display of 150 Hz or more every frame is shown, one game frame apart, instead of two in five.
-23. **Rewind** on the left trigger (L2/LT): the last 3600 frames (a minute) are kept. Holding it goes back three states per frame shown, plays each frame's sound backwards, and keeps the wide Enhanced view (`rewind=on`, the default).
+22. **Turbo** on **B + RB** (B held, then RB; the triggers did it before): the game at 2.5 times its speed, two frames in five heard. On a display of 150 Hz or more every frame is shown, one game frame apart, instead of two in five.
+23. **Rewind** on **B + LB** (B held, then LB): the last 3600 frames (a minute) are kept. Holding the pair goes back three states per frame shown, plays each frame's sound backwards, and keeps the wide Enhanced view (`rewind=on`, the default). With B held, LB and RB are the pair's and do not fire their item hotkeys; B is let go in the game as the pair starts, so the sword is not held through it. LB or RB alone are still item hotkeys.
 24. Item hotkeys: pressing the button while its item is still lent gives the item back at once. The quiet time before the automatic return is 4 frames, not 30, and A is tried first as the carrier so the sword on B is left alone.
-25. The triggers can be item hotkeys too: in Controls, an item hotkey's controller cell takes **LT** or **RT** as it takes LB or RB (`pad_hotkeyN=lefttrigger|righttrigger`). That trigger is then the hotkey's, no longer rewind's or turbo's, and its floating tile reads LT or RT. A trigger the menu had moves to the hotkey, Guide alone opening the menu then; the game's own buttons still take no trigger.
+25. The triggers can be item hotkeys too: in Controls, an item hotkey's controller cell takes **LT** or **RT** as it takes LB or RB (`pad_hotkeyN=lefttrigger|righttrigger`). That trigger is then the hotkey's, and its floating tile reads LT or RT. A trigger the menu had moves to the hotkey, Guide alone opening the menu then; the game's own buttons still take no trigger.
 
 **Notices, menus and settings**
 

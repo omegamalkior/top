@@ -88,10 +88,10 @@ the exact difference (https://github.com/omegamalkior/top/compare/9f7475c...orac
 
     L3 alone opens the menu too, as it is released with no pair made (see the end of this file); so do Guide and
     the menu's button set to another one.
-14. Turbo: a controller's right trigger (R2, RT) held plays the game faster, now two and a half times (see "Turbo at
+14. Turbo: a controller's right trigger (R2, RT) held (now B with RB, see "Rewind and turbo on B with a shoulder") plays the game faster, now two and a half times (see "Turbo at
     250%, the rewind faster and heard" below; on a display of 150 Hz or more every frame is shown) (`speeds`, `on_rewind` in `engine/host/oracles_host.h`, the loop of
     `engine/host/host.c`; `sb_sdl_speed` in `launcher/sdl_input.c`; `tests/test_host.c`).
-15. Rewind: the left trigger (L2, LT) held plays the game backwards.  A game keeps the state of each of its last
+15. Rewind: the left trigger (L2, LT) held (now B with LB) plays the game backwards.  A game keeps the state of each of its last
     3600 frames (a minute), only the latest whole and the others as what differs from the one after (new files
     `engine/core/rewind.c`, `rewind.h`, `tests/test_rewind.c`: about 90 KiB plus a few hundred bytes to a few KiB a
     frame); each frame held, the state before is loaded as a savestate of the same session is and the frame played
@@ -170,6 +170,17 @@ the one before (`pacer_advance_turbo` in `engine/host/host.c`, the remainder car
 present is left out for those frames.  `oracles-host` checks both: 100 turbo frames give 100 presents and 40 frames'
 sound in 669 to 700 ms of paced time, and 40 presents without host pacing.
 
+## Rewind and turbo on B with a shoulder
+
+Rewind and turbo left the triggers: on a controller, the game's B button held, then LB, rewinds; then RB, turbo; the
+rewind wins when both shoulders are held, and the speed ends as either button is let go (`speed_pair`, `sb_sdl_speed`
+in `launcher/sdl_input.c`).  The shoulder pressed with B is the pair's, its release too, never its item hotkey's; LB
+or RB alone are the hotkeys' as before.  B, pressed first, reaches the game; as the pair starts the game is given its
+release, so the sword is not held (nor a spin charged) through a rewind or a turbo, and B's own release then is the
+pair's.  `sb_sdl_speed_read` reads the buttons again after a pause or a wait.  "B" is the button `pad_b=` names.
+The triggers do nothing in a game unless an item hotkey or the menu has one.  `oracles-launcher-sdl-backend` drives a
+virtual gamepad through the pairs (`speed_pairs`).
+
 ## The triggers as item hotkeys
 
 An item hotkey's controller cell in Controls takes a trigger, LT or RT, as Menu's does (`oracles_home_capture` in
@@ -177,7 +188,7 @@ An item hotkey's controller cell in Controls takes a trigger, LT or RT, as Menu'
 still takes none, and a trigger the menu had is left to the hotkey, Guide alone opening the menu then.
 `pad_hotkeyN=lefttrigger|righttrigger` in settings.txt.  In a game the trigger is the slot's (`hotkey_trigger`,
 `hotkey_trigger_moved` in `launcher/sdl_input.c`): pressed past half its travel and let go under a quarter, as the
-menu's trigger, and no longer rewind's or turbo's (`sb_sdl_speed`); one let go while the game waited is let go when
+menu's trigger; one let go while the game waited is let go when
 it goes on (`sb_sdl_speed_read`).  The floating tile names it LT or RT (`engine/session/hotbar_model.c`).
 `oracles-launcher-controls` checks the capture.
 

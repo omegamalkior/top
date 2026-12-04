@@ -1071,6 +1071,71 @@ static void face_buttons(SDL_Window *window, SDL_Renderer *renderer, Uint16 vend
     SDL_DetachVirtualJoystick(pad);
 }
 
+/* The events of the virtual gamepad's `button` set to `down`: the game's buttons pressed and released, the commands. */
+typedef struct PairEvents { unsigned pressed, released; int commands; } PairEvents;
+static PairEvents pad_set(oracles_host_backend *backend, SDL_JoystickID pad, SDL_GamepadButton button, int down)
+{
+    PairEvents out = { 0, 0, 0 };
+    SDL_SetJoystickVirtualButton(SDL_GetJoystickFromID(pad), (int)button, down != 0);
+    SDL_UpdateJoysticks();
+    oracles_host_event event;
+    int has_event = 1;
+    while (has_event && backend->poll_event(backend->opaque, &event, &has_event)) {
+        if (!has_event) break;
+        if (event.type == ORACLES_HOST_EVENT_BUTTON) { if (event.pressed) out.pressed |= event.button; else out.released |= event.button; }
+        if (event.type == ORACLES_HOST_EVENT_COMMAND) out.commands++;
+    }
+    return out;
+}
+
+/* The speed pairs: B held then LB rewinds, then RB is turbo; the shoulder is the pair's, not its item hotkey's, and B
+ * is let go in the game as the pair starts; LB alone stays the hotkey's, and the triggers are no speed. */
+static void speed_pairs(SDL_Window *window, SDL_Renderer *renderer)
+{
+    const SDL_JoystickID pad = attach_gamepad(0, 0);
+    oracles_sdl_options options = { 0 };
+    options.scale = 4;
+    options.window = window;
+    options.renderer = renderer;
+    options.hotkey_pad_names[2] = "leftshoulder";
+    options.hotkey_pad_names[3] = "rightshoulder";
+    oracles_host_backend backend;
+    if (pad && oracles_sdl_backend_init(&backend, &options)) {
+        if (backend.start(backend.opaque, 160, 144, 48000, 0)) {
+            PairEvents e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 1);
+            CHECK(e.pressed == ORACLES_KEY_B && backend.speed(backend.opaque) == 0);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 1);
+            CHECK(e.released == ORACLES_KEY_B && e.commands == 0 && backend.speed(backend.opaque) == -1);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 0);
+            CHECK(e.commands == 0 && e.pressed == 0 && backend.speed(backend.opaque) == 0);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 1);
+            CHECK(e.commands == 0 && e.released == 0 && backend.speed(backend.opaque) == 1);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 0);
+            CHECK(e.released == 0 && backend.speed(backend.opaque) == 0);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 0);
+            CHECK(e.commands == 0 && backend.speed(backend.opaque) == 0);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 1);
+            CHECK(e.commands == 1 && backend.speed(backend.opaque) == 0);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 0);
+            CHECK(e.commands == 1);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 1);
+            CHECK(e.pressed == ORACLES_KEY_B);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 0);
+            SDL_SetJoystickVirtualAxis(SDL_GetJoystickFromID(pad), SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MAX);
+            SDL_UpdateJoysticks();
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_SOUTH, 0);
+            CHECK(backend.speed(backend.opaque) == 0);
+            SDL_SetJoystickVirtualAxis(SDL_GetJoystickFromID(pad), SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0);
+            SDL_UpdateJoysticks();
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_SOUTH, 0);
+        }
+        backend.stop(backend.opaque);
+        oracles_sdl_backend_release(&backend);
+    }
+    else CHECK(0);
+    SDL_DetachVirtualJoystick(pad);
+}
+
 /* The game's buttons the south and the east buttons of the second of two gamepads press, south's in the low byte. */
 static unsigned second_pad_buttons(SDL_Window *window, SDL_Renderer *renderer)
 {
@@ -2302,6 +2367,7 @@ int main(int argc, char **argv)
     enlarged_box(window, renderer);
     face_buttons(window, renderer, 0, 0, NULL, &south, &east);
     CHECK(south == ORACLES_KEY_A && east == ORACLES_KEY_B);
+    speed_pairs(window, renderer);
     /* In play, with two gamepads plugged in, the buttons of the second are the game's too, as the first's: SDL gives a
      * pad that is not open as keys (on Android, its A as Enter, the game's Start). */
     CHECK(second_pad_buttons(window, renderer) == (ORACLES_KEY_A | (ORACLES_KEY_B << 8)));

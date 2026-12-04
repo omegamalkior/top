@@ -32,8 +32,8 @@ typedef struct sdl_backend {
     SDL_GamepadButton pad[4];   /* A, B, Select, Start */
     SDL_Keycode hotkey_keys[ORACLES_SDL_HOTKEY_SLOTS], hotkey_bind_b, hotkey_bind_a;   /* SDLK_UNKNOWN: none */
     SDL_GamepadButton hotkey_pad[ORACLES_SDL_HOTKEY_SLOTS];
-    /* Or a trigger's (pad_hotkeyN=lefttrigger or righttrigger; SDL_GAMEPAD_AXIS_INVALID: none), then neither rewind nor
-     * turbo; held as oracles_sdl_trigger_pressed says. */
+    /* Or a trigger's (pad_hotkeyN=lefttrigger or righttrigger; SDL_GAMEPAD_AXIS_INVALID: none);
+     * held as oracles_sdl_trigger_pressed says. */
     SDL_GamepadAxis hotkey_trigger[ORACLES_SDL_HOTKEY_SLOTS];
     int hotkey_trigger_held[ORACLES_SDL_HOTKEY_SLOTS];
     SDL_GamepadButton menu_pad;   /* Escape's on a controller, besides Guide; SDL_GAMEPAD_BUTTON_INVALID: none */
@@ -94,7 +94,11 @@ typedef struct sdl_backend {
     void (*on_suspend)(void *);   /* the host's store at a suspension (watch_suspend), and its argument */
     void *on_suspend_opaque;
     int suspended;   /* the watch saw a suspension, which the next poll hands to the host */
-    int turbo_held, rewind_held;   /* the right and the left trigger held (sb_sdl_speed): turbo, rewind */
+    /* The speed pairs (sb_sdl_speed): the game's B button held on a controller, with LB rewind, with RB turbo.
+     * pair_b_masked: the pair took B from the game (its release sent) until B is let go; pair_shoulders: the
+     * shoulders the pairs hold (1 LB, 2 RB), whose releases are theirs too. */
+    int pair_b_held, pair_b_masked;
+    unsigned pair_shoulders;
     int pause_unfocused;    /* the game is held while its window is without the focus (oracles_sdl_options) */
     int unfocused_pushed;   /* a loss of the focus the host has not waited out yet */
     SDL_AudioStream *audio;          /* bound to the device, which pulls from it */
