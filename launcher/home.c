@@ -627,7 +627,8 @@ static void handle(home_app *app, const SDL_Event *e)
     switch (e->type) {
         case SDL_EVENT_QUIT: app->running = 0; break;
         case SDL_EVENT_KEY_DOWN:
-            if (e->key.key == SDLK_F11 && !e->key.repeat) { toggle_fullscreen(app); break; }
+            /* F11 or ` (the key under Escape) toggles fullscreen. */
+            if ((e->key.key == SDLK_F11 || e->key.key == SDLK_GRAVE) && !e->key.repeat) { toggle_fullscreen(app); break; }
             /* A held arrow repeats; a held Enter or Escape does not. */
             if (oracles_home_key_action(e->key.key, &action) && (!e->key.repeat || action <= ORACLES_HOME_RIGHT)) act(app, action);
             break;

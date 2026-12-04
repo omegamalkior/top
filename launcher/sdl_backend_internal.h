@@ -101,6 +101,7 @@ typedef struct sdl_backend {
     unsigned pair_shoulders;
     /* F8's trio (close_trio): RB held (R1), then L3 and R3; the sticks it holds (1 L3, 2 R3), their releases its own. */
     int trio_rb_held;
+    int key_speed;   /* the keyboard's toggles (sb_sdl_speed): -1 F9's rewind, 1 F10's turbo, 0 neither */
     unsigned trio_sticks;
     int pause_unfocused;    /* the game is held while its window is without the focus (oracles_sdl_options) */
     int unfocused_pushed;   /* a loss of the focus the host has not waited out yet */

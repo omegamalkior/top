@@ -194,6 +194,14 @@ F8's controller combination is now RB (R1) held, then L3 and R3 in either order 
 are free for item hotkeys.  A stick pressed while RB is held, B not, is the trio's, its release too, never its
 hotkey's nor the menu's or F3's.  RB itself, pressed first, is still its item hotkey's.
 
+## F9, F10 and the ` key
+
+On the keyboard F9 toggles the rewind and F10 turbo: the other key's press switches to it, the same key's stops it
+(`key_speed`, `sb_sdl_speed` in `launcher/sdl_input.c`); the B pairs win while held.  ` (the key under Escape)
+toggles fullscreen as F11 does, in a game and on the home screen (`launcher/home.c`).  F9, F10 and ` join the keys
+Controls never binds (`fixed_keys` in `launcher/ui/ui_controls_nav.c`); the Controls page's list of shortcuts is
+unchanged.  `speed_pairs` in `oracles-launcher-sdl-backend` checks F9 and F10.
+
 ## The triggers as item hotkeys
 
 An item hotkey's controller cell in Controls takes a trigger, LT or RT, as Menu's does (`oracles_home_capture` in

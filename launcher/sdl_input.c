@@ -364,11 +364,18 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
                 sb_push_event(backend, backend->pause_menu ? ORACLES_HOST_EVENT_PAUSE : ORACLES_HOST_EVENT_QUIT);
                 break;
             }
-            if (e->key.key == SDLK_F11) { toggle_fullscreen(backend); break; }
+            if (e->key.key == SDLK_F11 || e->key.key == SDLK_GRAVE) { toggle_fullscreen(backend); break; }   /* ` too */
             if (e->key.key == SDLK_F2) { sb_push_command(backend, ORACLES_COMMAND_TOGGLE_COLOUR_CORRECTION); break; }
             if (e->key.key == SDLK_F3) { sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED); break; }
             if (e->key.key == SDLK_F5) { sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE); break; }
             if (e->key.key == SDLK_F7) { sb_push_command(backend, ORACLES_COMMAND_LOAD_STATE); break; }
+            /* F9 toggles the rewind, F10 turbo: the other one's press switches to it, the same one's stops it. */
+            if (e->key.key == SDLK_F9 || e->key.key == SDLK_F10) {
+                const int wanted = e->key.key == SDLK_F9 ? -1 : 1;
+                backend->key_speed = backend->key_speed == wanted ? 0 : wanted;
+                fprintf(stderr, "oracles: %s %s\n", wanted < 0 ? "F9: rewind" : "F10: turbo", backend->key_speed ? "on" : "off");
+                break;
+            }
             if (e->key.key == SDLK_F8) { if (!e->key.repeat) sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE_AND_CLOSE); break; }
             if (translate_key(backend, e->key.key, &button)) sb_push_button(backend, button, 1);
             else if (translate_hotkey(backend, e->key.key, &button)) push_hotkey(backend, button, 1, 1);
@@ -472,14 +479,13 @@ void sb_sdl_wait_focus(void *opaque)
 }
 
 /* The speed the player holds on a controller: the game's B button with LB rewinds, with RB is turbo (speed_pair); the
- * rewind wins. */
+ * rewind wins.  Otherwise the keyboard's toggle, F9 rewind or F10 turbo. */
 int sb_sdl_speed(void *opaque)
 {
     const sdl_backend *backend = opaque;
-    if (!backend->pair_b_held) return 0;
-    if (backend->pair_shoulders & 1u) return -1;
-    if (backend->pair_shoulders & 2u) return 1;
-    return 0;
+    if (backend->pair_b_held && (backend->pair_shoulders & 1u)) return -1;
+    if (backend->pair_b_held && (backend->pair_shoulders & 2u)) return 1;
+    return backend->key_speed;   /* F9's or F10's toggle */
 }
 
 /* The buttons and triggers as they are now, where their moves were not seen: the session starting, a pause or a wait

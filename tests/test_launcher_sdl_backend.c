@@ -1133,6 +1133,16 @@ static void speed_pairs(SDL_Window *window, SDL_Renderer *renderer)
             SDL_SetJoystickVirtualAxis(SDL_GetJoystickFromID(pad), SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0);
             SDL_UpdateJoysticks();
             pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_SOUTH, 0);
+            /* F9 toggles the rewind, F10 turbo; the other key switches, the same key stops. */
+            key(SDLK_F9); drained(&backend);
+            CHECK(backend.speed(backend.opaque) == -1);
+            key(SDLK_F10); drained(&backend);
+            CHECK(backend.speed(backend.opaque) == 1);
+            key(SDLK_F10); drained(&backend);
+            CHECK(backend.speed(backend.opaque) == 0);
+            key(SDLK_F9); drained(&backend);
+            key(SDLK_F9); drained(&backend);
+            CHECK(backend.speed(backend.opaque) == 0);
         }
         backend.stop(backend.opaque);
         oracles_sdl_backend_release(&backend);

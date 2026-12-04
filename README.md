@@ -28,7 +28,7 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 3. **F8** writes the savestate, then closes the game and the launcher. On a controller, **RB (R1) held, then L3 + R3** do the same; the sticks pressed then are the combo's, not their hotkeys'. A savestate that cannot be written keeps the game open.
 4. The home screen opens on Oracle of Seasons; a build configured with `-DORACLES_FIRST_GAME=ages` opens on Ages.
 5. On Windows the launcher is a windowed app with no console window, and still writes to a terminal it was started from.
-6. The launcher's window always opens in borderless fullscreen.
+6. The launcher's window always opens in borderless fullscreen. **`** (the key under Esc) toggles fullscreen too, as F11 does, on the home screen and in a game.
 7. Portable mode: a `user-data` folder one level above the executable's folder, when present, is used instead of the executable's own, so the Seasons and Ages folders side by side share one `settings.txt`.
 
 **Screen and picture**
@@ -54,7 +54,7 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 20. The game pauses, silent, while its window lacks focus (`pause_on_focus_loss=on|off`).
 21. **L3** alone opens the pause menu when released. **R3** alone does what F3 does (toggles Enhanced). Either can be bound to an item hotkey in Controls instead: R3 then stops toggling Enhanced, and L3 leaves opening the menu to Guide. **B + R3** always toggles Enhanced and **B + L3** always opens the pause menu, whatever the sticks are bound to.
 22. **Turbo** on **B + RB** (B held, then RB; the triggers did it before): the game at 2.5 times its speed, two frames in five heard. On a display of 150 Hz or more every frame is shown, one game frame apart, instead of two in five.
-23. **Rewind** on **B + LB** (B held, then LB): the last 3600 frames (a minute) are kept. Holding the pair goes back three states per frame shown, plays each frame's sound backwards, and keeps the wide Enhanced view (`rewind=on`, the default). With B held, LB and RB are the pair's and do not fire their item hotkeys; B is let go in the game as the pair starts, so the sword is not held through it. LB or RB alone are still item hotkeys.
+23. **Rewind** on **B + LB** (B held, then LB): the last 3600 frames (a minute) are kept. Holding the pair goes back three states per frame shown, plays each frame's sound backwards, and keeps the wide Enhanced view (`rewind=on`, the default). With B held, LB and RB are the pair's and do not fire their item hotkeys; B is let go in the game as the pair starts, so the sword is not held through it. LB or RB alone are still item hotkeys. On the keyboard, **F9** toggles rewind and **F10** toggles fast forward: the other key switches, the same key stops.
 24. Item hotkeys: pressing the button while its item is still lent gives the item back at once. The quiet time before the automatic return is 4 frames, not 30, and A is tried first as the carrier so the sword on B is left alone.
 25. The triggers can be item hotkeys too: in Controls, an item hotkey's controller cell takes **LT** or **RT** as it takes LB or RB (`pad_hotkeyN=lefttrigger|righttrigger`). That trigger is then the hotkey's, and its floating tile reads LT or RT. A trigger the menu had moves to the hotkey, Guide alone opening the menu then; the game's own buttons still take no trigger.
 

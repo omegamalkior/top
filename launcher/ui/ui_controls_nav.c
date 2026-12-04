@@ -28,7 +28,7 @@ int oracles_controls_shortcut_shown(const OraclesHomeNav *nav, int i)
 const char *oracles_controls_menu_label(const OraclesHomeNav *nav) { return nav->android ? "Menu \xc2\xb7 also Back" : "Menu"; }
 
 /* Keys the game never gets: the fixed shortcuts, and Escape, which cancels a capture, as Android's Back ("AC Back") does there. */
-static const char *const fixed_keys[] = { "F2", "F3", "F5", "F7", "F11" };
+static const char *const fixed_keys[] = { "F2", "F3", "F5", "F7", "F9", "F10", "F11", "`" };
 /* Buttons that always move. */
 static const char *const moving_buttons[] = { "dpup", "dpdown", "dpleft", "dpright" };
 
