@@ -117,7 +117,7 @@ static void push_menu(sdl_backend *backend, SDL_JoystickID id, const char *input
 static int speed_pair(sdl_backend *backend, SDL_GamepadButton pressed, int down, SDL_JoystickID id)
 {
     const SDL_GamepadButton b = backend->pad[1];
-    if (b == SDL_GAMEPAD_BUTTON_INVALID) return 0;
+    if (!backend->b_combos || b == SDL_GAMEPAD_BUTTON_INVALID) return 0;   /* b_combos=off: B and the others are their own */
     if (pressed == b) {
         backend->pair_b_held = down;
         if (down || !backend->pair_b_masked) return 0;

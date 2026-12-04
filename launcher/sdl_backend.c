@@ -409,6 +409,7 @@ int oracles_sdl_backend_init(oracles_host_backend *backend, const oracles_sdl_op
     state->borrowed = state->window != NULL;
     state->pause_menu = options ? options->pause_menu : 0;
     state->pause_unfocused = options ? options->pause_unfocused : 0;
+    state->b_combos = options ? options->b_combos : 0;
     state->fill = options && options->fill;
     state->overlay = options ? options->overlay : NULL;
     state->overlay_opaque = options ? options->overlay_opaque : NULL;

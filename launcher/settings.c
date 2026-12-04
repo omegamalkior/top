@@ -554,6 +554,10 @@ static int load_launcher(oracles_settings *s, const char *name, const char *valu
         if (!strcmp(word, "on") || !strcmp(word, "off")) s->rewind = !strcmp(word, "on");
         return 1;
     }
+    if (!strcmp(name, "b_combos")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->b_combos = !strcmp(word, "on");
+        return 1;
+    }
     if (!strcmp(name, "graphics_patch")) {
         if (!strcmp(word, "on") || !strcmp(word, "off")) s->graphics_patch = !strcmp(word, "on");
         return 1;
@@ -1000,10 +1004,13 @@ int oracles_settings_store(const oracles_settings *s)
                "# Oracle of Ages: Link redrawn): on (an original ROM is played with it, in memory; the ROM stays the original for\n"
                "# every profile, option and savestate) or off (the game as the ROM draws it).\n");
     put(&w, "graphics_patch=%s\n", s->graphics_patch ? "on" : "off");
-    put(&w, "# Rewind: on (a game keeps its last minute; on a controller, B held with LB plays it backwards) or off (nothing\n"
-               "# is kept).  B held with RB is turbo, the game two and a half times as fast, either way.  The triggers can be\n"
-               "# item hotkeys' buttons (pad_hotkeyN=lefttrigger or righttrigger).\n");
+    put(&w, "# Rewind: on (a game keeps its last minute; F9 toggles playing it backwards) or off (nothing is kept).  F10\n"
+               "# toggles turbo, the game two and a half times as fast, either way.  The triggers can be item hotkeys' buttons\n"
+               "# (pad_hotkeyN=lefttrigger or righttrigger).\n");
     put(&w, "rewind=%s\n", s->rewind ? "on" : "off");
+    put(&w, "# B button combos on a controller: on (B held, then LB rewinds, RB is turbo, R3 changes the view as F3 does and L3\n"
+               "# opens the pause menu; the button pressed with B is the combo's, not its item hotkey's) or off.\n");
+    put(&w, "b_combos=%s\n", s->b_combos ? "on" : "off");
     put(&w, "launcher_window=%dx%d\n", s->launcher_width, s->launcher_height);
     for (unsigned i = 0; i < ORACLES_BINDINGS; i++) put(&w, "key_%s=%s\n", oracles_sdl_binding_names[i], s->key_names[i]);
     for (unsigned i = 0; i < 4; i++) put(&w, "pad_%s=%s\n", pad_setting_names[i], s->pad_names[i]);

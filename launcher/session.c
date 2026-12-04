@@ -673,6 +673,7 @@ static void window_options(session *s, const OraclesSessionOptions *o)
     /* The game waits while its window is without the focus: a game played, not a route replayed or a run of counted
      * frames, which go on to their end wherever the window is. */
     s->sdl.pause_unfocused = prefs->pause_on_focus_loss && !o->no_window && !o->play_path && !o->frames;
+    s->sdl.b_combos = prefs->b_combos;
     /* Over the first frames in play, the pause's reminder when one is due (oracles_pause_reminder); dropped at once when
      * none is. */
     s->sdl.overlay = s->sdl.pause_menu ? reminder_overlay : NULL;

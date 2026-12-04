@@ -194,6 +194,15 @@ F8's controller combination is now RB (R1) held, then L3 and R3 in either order 
 are free for item hotkeys.  A stick pressed while RB is held, B not, is the trio's, its release too, never its
 hotkey's nor the menu's or F3's.  RB itself, pressed first, is still its item hotkey's.
 
+## B button combos, off by default
+
+The B combos (B held, then LB rewind, RB turbo, R3 F3's, L3 the menu) are a setting, `b_combos=on|off`, off by
+default: Settings › More options' "B button combos", the seventeenth option, right after Rewind, used by the next
+game started (`ORACLES_OPTION_B_COMBOS`; `b_combos` in `oracles_sdl_options`, read by `speed_pair` in
+`launcher/sdl_input.c`).  Off, B and the buttons pressed with it are each their own: LB and RB their item hotkeys,
+R3 F3's, L3 the menu's.  F9 and F10 rewind and turbo either way.  `b_combos_off` in `oracles-launcher-sdl-backend`
+checks the default; the More options tests count seventeen.
+
 ## F9, F10 and the ` key
 
 On the keyboard F9 toggles the rewind and F10 turbo: the other key's press switches to it, the same key's stops it
@@ -385,7 +394,7 @@ maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, 
 The settings this fork added (the Gambatte core's options, the sound's delay) and the ones upstream keeps in
 `settings.txt` alone (skipping the launcher, loading the savestate at launch, pausing in the background, rewind, the
 view's shape, the camera's profile, the graphics patch, Link in phase) can all be changed in the launcher: the home
-screen's Settings button, then More options. Sixteen options, four per page; up and down go through them, left and
+screen's Settings button, then More options. Seventeen options (with B button combos), four per page; up and down go through them, left and
 right change the highlighted one, and each change is written to `settings.txt` at once. The code is
 `launcher/ui/ui_page_options.c` (the options and their keys), `oracles_ui_layout_options` in
 `launcher/ui/ui_page_cheats.c` (the layout, the launcher's own list page), and `oracles_home_inspect_options` /

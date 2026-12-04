@@ -47,6 +47,7 @@ typedef struct oracles_sdl_options {
     /* The game is held (no frame, no sound) while its window is without the focus, and goes on when it has it again
      * (ORACLES_HOST_EVENT_UNFOCUSED); 0: it runs behind the other windows. */
     int pause_unfocused;
+    int b_combos;   /* the B combos (b_combos=): B held, then LB rewinds, RB turbo, R3 F3's, L3 the menu; 0: none */
     int touch_controls;   /* the game's buttons on a touch screen: always on Android, where the tests ask elsewhere */
     int fill;             /* Scaling's Fill: in fullscreen the image fills the screen in its proportions; a window keeps whole scales */
     int screen_margin;    /* screen_margin=, an OraclesScreenMargin: the band of the screen the image and the touch controls keep to */

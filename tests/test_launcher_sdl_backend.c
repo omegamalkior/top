@@ -1104,6 +1104,7 @@ static void speed_pairs(SDL_Window *window, SDL_Renderer *renderer)
     options.renderer = renderer;
     options.hotkey_pad_names[2] = "leftshoulder";
     options.hotkey_pad_names[3] = "rightshoulder";
+    options.b_combos = 1;
     oracles_host_backend backend;
     if (pad && oracles_sdl_backend_init(&backend, &options)) {
         if (backend.start(backend.opaque, 160, 144, 48000, 0)) {
@@ -1151,6 +1152,35 @@ static void speed_pairs(SDL_Window *window, SDL_Renderer *renderer)
     SDL_DetachVirtualJoystick(pad);
 }
 
+/* b_combos off (the default): B held, then LB, is B's and LB's hotkey, no rewind; R3 stays F3's. */
+static void b_combos_off(SDL_Window *window, SDL_Renderer *renderer)
+{
+    const SDL_JoystickID pad = attach_gamepad(0, 0);
+    oracles_sdl_options options = { 0 };
+    options.scale = 4;
+    options.window = window;
+    options.renderer = renderer;
+    options.hotkey_pad_names[2] = "leftshoulder";
+    oracles_host_backend backend;
+    if (pad && oracles_sdl_backend_init(&backend, &options)) {
+        if (backend.start(backend.opaque, 160, 144, 48000, 0)) {
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 1);
+            PairEvents e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 1);
+            CHECK(e.hotkeys == 1 && e.released == 0 && backend.speed(backend.opaque) == 0);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 0);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 1);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
+            CHECK(e.toggles == 1);
+            e = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 0);
+            CHECK(e.released == ORACLES_KEY_B);
+        }
+        backend.stop(backend.opaque);
+        oracles_sdl_backend_release(&backend);
+    }
+    else CHECK(0);
+    SDL_DetachVirtualJoystick(pad);
+}
+
 /* L3 and R3 bound to item hotkeys are theirs: R3 no longer F3's, L3 no longer the menu's. */
 static void stick_hotkeys(SDL_Window *window, SDL_Renderer *renderer)
 {
@@ -1162,6 +1192,7 @@ static void stick_hotkeys(SDL_Window *window, SDL_Renderer *renderer)
     options.pause_menu = 1;
     options.hotkey_pad_names[0] = "leftstick";
     options.hotkey_pad_names[1] = "rightstick";
+    options.b_combos = 1;
     oracles_host_backend backend;
     if (pad && oracles_sdl_backend_init(&backend, &options)) {
         if (backend.start(backend.opaque, 160, 144, 48000, 0)) {
@@ -2436,6 +2467,7 @@ int main(int argc, char **argv)
     CHECK(south == ORACLES_KEY_A && east == ORACLES_KEY_B);
     speed_pairs(window, renderer);
     stick_hotkeys(window, renderer);
+    b_combos_off(window, renderer);
     /* In play, with two gamepads plugged in, the buttons of the second are the game's too, as the first's: SDL gives a
      * pad that is not open as keys (on Android, its A as Enter, the game's Start). */
     CHECK(second_pad_buttons(window, renderer) == (ORACLES_KEY_A | (ORACLES_KEY_B << 8)));

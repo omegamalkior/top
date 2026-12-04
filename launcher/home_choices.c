@@ -262,6 +262,7 @@ void oracles_home_inspect_options(const oracles_settings *s, int more[ORACLES_OP
     more[ORACLES_OPTION_LOAD_STATE] = s->load_state_at_launch != 0;
     more[ORACLES_OPTION_PAUSE_UNFOCUSED] = s->pause_on_focus_loss != 0;
     more[ORACLES_OPTION_REWIND] = s->rewind != 0;
+    more[ORACLES_OPTION_B_COMBOS] = s->b_combos != 0;
     more[ORACLES_OPTION_ASPECT] = s->aspect;
     more[ORACLES_OPTION_CAMERA] = s->camera == 1 ? 1 : 2;
     more[ORACLES_OPTION_GRAPHICS_PATCH] = s->graphics_patch != 0;
@@ -282,6 +283,7 @@ void oracles_home_store_options(const int more[ORACLES_OPTIONS], oracles_setting
     s->load_state_at_launch = more[ORACLES_OPTION_LOAD_STATE];
     s->pause_on_focus_loss = more[ORACLES_OPTION_PAUSE_UNFOCUSED];
     s->rewind = more[ORACLES_OPTION_REWIND];
+    s->b_combos = more[ORACLES_OPTION_B_COMBOS];
     s->aspect = more[ORACLES_OPTION_ASPECT];
     s->camera = more[ORACLES_OPTION_CAMERA];
     s->graphics_patch = more[ORACLES_OPTION_GRAPHICS_PATCH];

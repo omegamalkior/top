@@ -100,6 +100,7 @@ typedef struct sdl_backend {
     int pair_b_held, pair_b_masked;
     unsigned pair_shoulders;
     /* F8's trio (close_trio): RB held (R1), then L3 and R3; the sticks it holds (1 L3, 2 R3), their releases its own. */
+    int b_combos;    /* oracles_sdl_options' b_combos: the B pairs (speed_pair) are on */
     int trio_rb_held;
     int key_speed;   /* the keyboard's toggles (sb_sdl_speed): -1 F9's rewind, 1 F10's turbo, 0 neither */
     unsigned trio_sticks;
