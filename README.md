@@ -37,7 +37,7 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 9. Window is chosen for the screen's shape: a 16:9 desktop gets Fullscreen, a 21:9 one UltraWide, also after a savestate load. A running game is carried over to the new surface without touching the player's savestate.
 10. **New Link sprite**: the "newlink" BPS graphics patch (Link redrawn, sprite data only) is applied in memory when the patch files sit beside the launcher or the ROM. The ROM stays the original for profiles, mods, languages and savestates. `graphics_patch=on`, the default.
 11. Floating status bar on wide screens: the panels are laid out for the 16:9 picture in the middle. In the near view they sit in a fixed, dungeon-room-wide area and never move, and where they are drawn at half scale the hearts keep the game's scale.
-12. Floating status bar corners: the rupees at the bottom left, the buttons at the top right (B and A, or a controller's tiles on the grid **L3 LT LB Y X** over **R3 RT RB B A**, each item hotkey in the cell of the button it is bound to, columns without a tile left out: LB Y X over RB B A by default). The sticks' tiles read L3 and R3.
+12. Floating status bar corners: the rupees at the bottom left, the buttons at the top right (B and A, or a controller's tiles on the grid **L3 LT LB Y X** over **R3 RT RB B A**, all ten cells always shown, each item hotkey in the cell of the button it is bound to, a cell without one an empty frame with its button's name). The sticks' tiles read L3 and R3.
 13. A floating B or A tile shows the item an item button lent it, not the slot's own. The underline for a pending request is gone because it only flickered.
 
 **Smooth camera and Enhanced view fixes**

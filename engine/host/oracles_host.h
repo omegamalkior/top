@@ -62,7 +62,7 @@ typedef struct oracles_host_event {
  * moved `layer_fx`, `layer_fy` 256ths of a pixel right and down, inside the band; then the `fixed` rectangles of the
  * frame (x, y, w, h) unmoved over them, and the panels.  The frame itself is whole: shown as it is, it is the picture at whole pixels. */
 #define ORACLES_HOST_SUBPIXEL_FIXED 16u
-#define ORACLES_HOST_SUBPIXEL_PANELS 8u
+#define ORACLES_HOST_SUBPIXEL_PANELS 12u
 typedef struct oracles_host_video_subpixel {
     int32_t x, y;
     uint32_t band_top, band_height;

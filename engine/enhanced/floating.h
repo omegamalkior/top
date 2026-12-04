@@ -27,7 +27,7 @@
 #define ORACLES_FLOATING_TILE_GAP 4u
 #define ORACLES_FLOATING_ALPHA 205u         /* the panels' opacity, of 256: 80 % */
 #define ORACLES_FLOATING_BADGE_ALPHA 230u   /* a key's badge's ground: 90 % */
-#define ORACLES_FLOATING_PANELS 8u
+#define ORACLES_FLOATING_PANELS 12u
 #define ORACLES_FLOATING_AVOID 4u
 /* The corner or edge a panel keeps to (OraclesFloatingPanel's anchor): the left and the top, or */
 #define ORACLES_FLOATING_RIGHT 1u
@@ -39,10 +39,13 @@ typedef enum OraclesFloatingKind {
     ORACLES_FLOATING_MONEY,
     ORACLES_FLOATING_BUTTONS,          /* B and A as the bar draws them */
     ORACLES_FLOATING_BAR,              /* the whole bar, its map signing no layout */
-    ORACLES_FLOATING_TILE              /* an item's tile in the pad's layout: `slot` 0 to 3 the hotkeys' slots, 4 B, 5 A */
+    ORACLES_FLOATING_TILE              /* an item's tile in the pad's layout: `slot` 0 to 3 the hotkeys' slots, 4 B, 5 A; from
+                                          ORACLES_FLOATING_SLOT_EMPTY on, a cell of the grid no tile takes, empty but for
+                                          its button's name (oracles_floating_pad_name) */
 } OraclesFloatingKind;
 #define ORACLES_FLOATING_SLOT_B 4u
 #define ORACLES_FLOATING_SLOT_A 5u
+#define ORACLES_FLOATING_SLOT_EMPTY 6u   /* + row * 5 + column: an empty cell of the pad's grid */
 
 typedef struct OraclesFloatingPanel {
     OraclesFloatingKind kind;
@@ -75,12 +78,14 @@ typedef struct OraclesFloatingLayout {
 } OraclesFloatingLayout;
 
 void oracles_floating_layout(const OraclesFloatingInput *in, OraclesFloatingLayout *out);
-/* The pad's place of an item's tile: the grid L3 LT LB Y X over R3 RT RB B A, each slot in its button's cell
- * (`keys`, the slots' tiles' names; NULL or a name not in the grid: the cell of the button the slot takes at first, X,
- * Y, LB, RB, else the first one free), B and A in theirs; the columns no tile stands in left out, `*columns` those
- * kept.  `cells` gets each of the six tiles' column and row. */
-void oracles_floating_pad_cells(const char (*keys)[3], unsigned cells[6][2], unsigned *columns);
-/* The same for one tile, the slots on their first buttons: LB Y X over RB B A. */
+/* The pad's place of an item's tile: the grid L3 LT LB Y X over R3 RT RB B A, all ten cells shown, each slot in its
+ * button's cell (`keys`, the slots' tiles' names; NULL or a name not in the grid: the cell of the button the slot takes
+ * at first, X, Y, LB, RB, else the first one free), B and A in theirs.  `cells` gets each of the six tiles' column and
+ * row; `empty`, when given, 1 for each cell (row, column) no tile takes. */
+void oracles_floating_pad_cells(const char (*keys)[3], unsigned cells[6][2], int empty[2][5]);
+/* The grid's name of a cell: "L3" for column 0, row 0. */
+const char *oracles_floating_pad_name(unsigned column, unsigned row);
+/* The same for one tile, the slots on their first buttons: X and Y at the right of the top row, LB left of them. */
 void oracles_floating_pad_cell(unsigned slot, unsigned *column, unsigned *row);
 /* The keyboard's place of an item's tile, column and row of two by three: LB and RB on top, X and Y in the middle, B and
  * A below. */

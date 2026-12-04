@@ -62,7 +62,7 @@ static uint16_t bar_background(const OraclesEnhancedBar *bar)
 }
 
 /* A panel's fade by its block: 0 shown, FLOATING_FADE gone. */
-static unsigned fade_index(const OraclesFloatingPanel *p) { return p->kind == ORACLES_FLOATING_TILE ? 4u + (p->slot < 6u ? p->slot : 0u) : (unsigned)p->kind; }
+static unsigned fade_index(const OraclesFloatingPanel *p) { return p->kind == ORACLES_FLOATING_TILE ? 4u + (p->slot < 16u ? p->slot : 0u) : (unsigned)p->kind; }
 
 /* The area blurb drawn apart (ev_overlay_area_blurb) under a pixel of the panels at (x, y): the surface's pixel there,
  * or at half the game's scale every pixel of the surface the panel's pixel meets where the screen shows it. */
@@ -515,6 +515,13 @@ static void draw_panels(OraclesEnhancedView *v, const struct ev_floating_frame *
             const int32_t px = p->x + (int32_t)ORACLES_FLOATING_PICTURE_X, py = p->y + (p->h - 16) / 2;
             const int32_t kx = p->x + (int32_t)ORACLES_FLOATING_BADGE_X, ky = p->y + (int32_t)ORACLES_FLOATING_BADGE_Y;
             const OraclesHotbarPalette *palette = &f->palette;
+            if (p->slot >= ORACLES_FLOATING_SLOT_EMPTY) {   /* a cell no hotkey takes: its button's name alone, faint */
+                const unsigned cell = p->slot - ORACLES_FLOATING_SLOT_EMPTY;
+                char name[3] = { 0 };
+                memcpy(name, oracles_floating_pad_name(cell % 5u, cell / 5u), 2);
+                badge(v, kx, ky, name, palette->faint, palette->badge_ink, shown);
+                break;
+            }
             if (p->slot >= ORACLES_FLOATING_SLOT_B) {   /* B's item or A's in the game's look, as the bar draws it */
                 const OraclesHotbarSlotView *button = &f->buttons[p->slot - ORACLES_FLOATING_SLOT_B];
                 hotkey_item(v, button, palette, f->background, px, py, f->fill, shown);

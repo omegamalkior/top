@@ -111,7 +111,7 @@ int oracles_pause_reminder_drawn(const OraclesPause *pause);
  * bar's sixteen (two with the bar floating); the floating bar's panels as the screen shows them, in the image's lines
  * (x, y, width, height): a notice whose box would meet one goes under it, two lines apart, and stays at the top beside
  * the others. */
-#define ORACLES_PAUSE_PANELS 8u
+#define ORACLES_PAUSE_PANELS 12u
 typedef struct OraclesPauseFrame {
     int in_play;
     int device;

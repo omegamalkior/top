@@ -106,19 +106,25 @@ static void layouts(void)
     memset(&in, 0, sizeof in);
     in.width = 480u; in.height = 270u; in.known = 1; in.buttons = 80u; in.hearts = 13u; in.per_row = 7u; in.pad = 1;
     oracles_floating_layout(&in, &l);
-    CHECK(l.count == 8u && l.radius == 2u && l.hearts_cols == 7u && l.hearts_rows == 2u);
+    CHECK(l.count == 12u && l.radius == 2u && l.hearts_cols == 7u && l.hearts_rows == 2u);
     CHECK(panel_is(&l.panels[0], ORACLES_FLOATING_HEARTS, 6, 6, 60, 20) && l.panels[0].top);
     CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 6, 270 - 6 - 20, 28, 20) && !l.panels[1].top);
     /* LB X RB on top, Y and A in the middle, B below, the slots X, Y, LB, RB: 107 x 68 at the bottom-left, tiles 33 x 20
      * four apart */
     static const int32_t at[6][2] = { { 441, 6 }, { 404, 6 }, { 367, 6 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };   /* LB Y X over RB B A, at the top-right */
     for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, at[s][0], at[s][1], 33, 20) && l.panels[2u + s].slot == s && l.panels[2u + s].top);
+    /* The four cells no tile takes, L3 LT over R3 RT, empty frames after the six, named by the grid. */
+    static const int32_t empty_at[4][2] = { { 293, 6 }, { 330, 6 }, { 293, 30 }, { 330, 30 } };
+    static const unsigned empty_slot[4] = { 6u, 7u, 11u, 12u };
+    for (unsigned e = 0; e < 4u; e++) CHECK(panel_is(&l.panels[8u + e], ORACLES_FLOATING_TILE, empty_at[e][0], empty_at[e][1], 33, 20) && l.panels[8u + e].slot == empty_slot[e]);
+    CHECK(!strcmp(oracles_floating_pad_name(0, 0), "L3") && !strcmp(oracles_floating_pad_name(1, 1), "RT") && !strcmp(oracles_floating_pad_name(4, 1), "A"));
     /* Each slot in its button's cell of L3 LT LB Y X over R3 RT RB B A, the columns without a tile left out: X, LT, R3
      * and RB take all five, 181 wide. */
     memcpy(in.pad_keys[0], "X", 2); memcpy(in.pad_keys[1], "LT", 3); memcpy(in.pad_keys[2], "R3", 3); memcpy(in.pad_keys[3], "RB", 3);
     oracles_floating_layout(&in, &l);
     static const int32_t five_at[6][2] = { { 441, 6 }, { 330, 6 }, { 293, 30 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };
     for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, five_at[s][0], five_at[s][1], 33, 20) && l.panels[2u + s].slot == s);
+    CHECK(l.count == 12u && l.panels[8].slot == 6u && l.panels[9].slot == 8u && l.panels[10].slot == 9u && l.panels[11].slot == 12u);   /* L3, LB, Y; RT */
     /* Two slots on one button, or one on a button off the grid: the slot's first cell, else the first free. */
     memcpy(in.pad_keys[1], "X", 2); memcpy(in.pad_keys[2], "ST", 3); memcpy(in.pad_keys[3], "", 1);
     oracles_floating_layout(&in, &l);
@@ -129,7 +135,7 @@ static void layouts(void)
     in.keyboard = 1;
     oracles_floating_layout(&in, &l);
     static const int32_t keys_at[6][2] = { { 404, 30 }, { 441, 30 }, { 404, 6 }, { 441, 6 }, { 404, 54 }, { 441, 54 } };
-    CHECK(l.count == 8u);
+    CHECK(l.count == 8u);   /* the keyboard's block: no empty cells */
     for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, keys_at[s][0], keys_at[s][1], 33, 20) && l.panels[2u + s].slot == s && l.panels[2u + s].anchor == ORACLES_FLOATING_RIGHT);
     in.keyboard = 0;
     in.hearts = 3u;   /* three hearts: one row of three */
@@ -157,9 +163,9 @@ static void layouts(void)
     memset(&in, 0, sizeof in);
     in.width = 2u * 213u; in.height = 2u * 160u; in.known = 1; in.buttons = 80u; in.hearts = 7u; in.per_row = 7u; in.pad = 1;
     oracles_floating_layout(&in, &l);
-    CHECK(l.count == 8u && panel_is(&l.panels[0], ORACLES_FLOATING_HEARTS, 6, 6, 60, 12) && l.panels[0].anchor == 0u);
+    CHECK(l.count == 12u && panel_is(&l.panels[0], ORACLES_FLOATING_HEARTS, 6, 6, 60, 12) && l.panels[0].anchor == 0u);
     CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 6, 320 - 6 - 20, 28, 20) && l.panels[1].anchor == ORACLES_FLOATING_BOTTOM);
-    for (unsigned i = 2; i < 8u; i++) CHECK(l.panels[i].kind == ORACLES_FLOATING_TILE && l.panels[i].anchor == ORACLES_FLOATING_RIGHT);
+    for (unsigned i = 2; i < 12u; i++) CHECK(l.panels[i].kind == ORACLES_FLOATING_TILE && l.panels[i].anchor == ORACLES_FLOATING_RIGHT);
     /* On the screen: a whole number of pixels a pixel from twice on, the near view's scale halved to the nearest, a half
      * up (7 at 1920x1080: 4; 3 at 640x480: 2), each panel as far from its corner's edges in them as in the layout */
     CHECK(oracles_floating_screen_unit(1792.0f, 512u) == 4.0f && oracles_floating_screen_unit(639.0f, 426u) == 2.0f && oracles_floating_screen_unit(1536.0f, 512u) == 3.0f);
@@ -199,11 +205,11 @@ static void layouts(void)
      * left out, the next and the one diagonal to the corner on the edge; the middle inside. */
     unsigned column, row;
     oracles_floating_pad_cell(ORACLES_FLOATING_SLOT_B, &column, &row);
-    CHECK(column == 1u && row == 1u);
+    CHECK(column == 3u && row == 1u);
     oracles_floating_pad_cell(ORACLES_FLOATING_SLOT_A, &column, &row);
-    CHECK(column == 2u && row == 1u);
+    CHECK(column == 4u && row == 1u);
     oracles_floating_pad_cell(0, &column, &row);   /* X, right of Y */
-    CHECK(column == 2u && row == 0u);
+    CHECK(column == 4u && row == 0u);
     oracles_floating_keys_cell(ORACLES_FLOATING_SLOT_B, &column, &row);
     CHECK(column == 0u && row == 2u);
     oracles_floating_keys_cell(ORACLES_FLOATING_SLOT_A, &column, &row);

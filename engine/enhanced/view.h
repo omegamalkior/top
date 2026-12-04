@@ -307,7 +307,7 @@ uint32_t oracles_enhanced_view_band_top(const OraclesEnhancedView *view);
 /* Savestates loaded under the other band, their camera started again from Link rather than the state refused. */
 unsigned oracles_enhanced_view_band_states_dropped(const OraclesEnhancedView *view);
 /* The panels the last composition drew over the world floating, x, y, width and height on the surface; their count. */
-#define ORACLES_ENHANCED_FLOATING_PANELS 8u
+#define ORACLES_ENHANCED_FLOATING_PANELS 12u
 unsigned oracles_enhanced_view_floating_panels(const OraclesEnhancedView *view, uint32_t rects[ORACLES_ENHANCED_FLOATING_PANELS][4]);
 /* The same panels' blocks of the bar, the core's image's x, y, width and height and the surface's place they stand at
  * whole, and the scale it is drawn at; width 0 for a hotkey's tile, or a panel fading. */
