@@ -236,16 +236,19 @@ static void companion_build(OraclesEnhancedView *v, const uint8_t *oam, unsigned
             c->dx = dx; c->dy = dy; best = far; found = 1;
         }
     }
+    const int32_t px = (int32_t)(companion[ORACLES_OBJ_XH] << 8 | companion[ORACLES_OBJ_X]) - (int32_t)(link[ORACLES_OBJ_XH] << 8 | link[ORACLES_OBJ_X]);
+    const int32_t py = (int32_t)(companion[ORACLES_OBJ_YH] << 8 | companion[ORACLES_OBJ_Y]) - (int32_t)(link[ORACLES_OBJ_YH] << 8 | link[ORACLES_OBJ_Y]);
+    c->with_link = index == WEAPON_ITEM || (px > -256 && px < 256 && py > -256 && py < 256);
     if (!found) {
         const OraclesGuestTables *t = oracles_guest_tables(v->guest);
         c->world_x = ob->world.origin_x + (int16_t)oracles_guest_read16(v->guest, t->camera_x);
         c->world_y = ob->world.origin_y + (int16_t)oracles_guest_read16(v->guest, t->camera_y);
-        c->dx = c->world_x - ob->window_left - ob->link_step_x;
-        c->dy = c->world_y - ob->window_top - ob->link_step_y;
+        /* Link's step of the frame is his alone, and of what stands at his place: a companion waiting elsewhere, whole
+         * past the window (none of his sprites in the OAM), keeps his place as Link walks.  Taken off him too, he
+         * moved a pixel against the ground on each frame Link moved. */
+        c->dx = c->world_x - ob->window_left - (c->with_link ? ob->link_step_x : 0);
+        c->dy = c->world_y - ob->window_top - (c->with_link ? ob->link_step_y : 0);
     }
-    const int32_t px = (int32_t)(companion[ORACLES_OBJ_XH] << 8 | companion[ORACLES_OBJ_X]) - (int32_t)(link[ORACLES_OBJ_XH] << 8 | link[ORACLES_OBJ_X]);
-    const int32_t py = (int32_t)(companion[ORACLES_OBJ_YH] << 8 | companion[ORACLES_OBJ_Y]) - (int32_t)(link[ORACLES_OBJ_YH] << 8 | link[ORACLES_OBJ_Y]);
-    c->with_link = index == WEAPON_ITEM || (px > -256 && px < 256 && py > -256 && py < 256);
     c->count = built;
 }
 

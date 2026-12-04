@@ -432,6 +432,11 @@ right edge (`companion_outside`), into Link's sub-pixel layer when he is ridden.
   the sprites drawn are those built the frame before, at their place in the world; taken from the same frame, the
   blade showed twice for a frame.  Checked on a savestate in Subrosia, Link on a room's right line swinging right:
   no blade before, the whole swing after.  Not checked: the bottom and left lines, a rod, the spin.
+- A companion waiting whole past the window (none of his sprites in the OAM) was placed as Link's built sprites
+  are, Link's step of the frame taken off: he moved a pixel against the ground on every frame Link moved.  The step
+  is now taken off only what stands at Link's place (`with_link`: the companion ridden, the weapon).  Checked on a
+  savestate in Seasons, Dimitri waiting on a room's right line and Link walking in the room beside: his picture
+  changed on the frames Link stepped before, and is the same on every frame after.
 
 ## Achievements' toasts at the bottom right
 
