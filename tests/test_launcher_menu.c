@@ -384,21 +384,33 @@ static void menu_in_launcher(void)
     e = pad_event(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
     CHECK(oracles_home_capture(&nav, &e, &command) && command == ORACLES_HOME_STORE && !strcmp(nav.controls.menu_pad, "rightstick"));
 
-    /* A slot's button waiting: the controller's Escape, the menu's button or Guide, gives up as the hint says ("R3
-     * Cancel"), the slot's button kept; another button binds. */
-    oracles_controls_click(&nav, 3, 0, -1);
+    /* A game's button waiting: the controller's Escape, the menu's button or Guide, gives up as the hint says ("R3
+     * Cancel"), the button kept. */
+    oracles_controls_click(&nav, 1, 4, -1);
+    char kept[ORACLES_HOME_NAME_LENGTH];
+    snprintf(kept, sizeof kept, "%s", nav.controls.pads[0]);
     e = pad_event(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
     CHECK(oracles_home_capture(&nav, &e, &command) && command == ORACLES_HOME_STAY && !nav.controls.capturing);
-    CHECK(!strcmp(nav.controls.hotkey_pads[0], "x") && !strcmp(nav.controls.menu_pad, "rightstick"));
+    CHECK(!strcmp(nav.controls.pads[0], kept) && !strcmp(nav.controls.menu_pad, "rightstick"));
     OraclesHomeHint hints[ORACLES_HOME_MAX_HINTS];
-    oracles_controls_click(&nav, 3, 0, -1);
+    oracles_controls_click(&nav, 1, 4, -1);
     oracles_home_input(&nav, ORACLES_INPUT_GAMEPAD);
     CHECK(oracles_home_hints(&nav, hints) == 1 && !strcmp(hints[0].key, "R3") && !strcmp(hints[0].label, "Cancel"));
     e = pad_event(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_GAMEPAD_BUTTON_GUIDE, 0);
     CHECK(oracles_home_capture(&nav, &e, &command) && command == ORACLES_HOME_STAY && !nav.controls.capturing);
+    /* An item hotkey's controller cell waiting: Guide gives up ("Guide Cancel"); the menu's button binds as any other,
+     * and the menu is left with Guide alone. */
     oracles_controls_click(&nav, 3, 0, -1);
+    CHECK(oracles_home_hints(&nav, hints) == 1 && !strcmp(hints[0].key, "Guide") && !strcmp(hints[0].label, "Cancel"));
+    e = pad_event(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_GAMEPAD_BUTTON_GUIDE, 0);
+    CHECK(oracles_home_capture(&nav, &e, &command) && command == ORACLES_HOME_STAY && !nav.controls.capturing && !strcmp(nav.controls.hotkey_pads[0], "x"));
+    oracles_controls_click(&nav, 3, 0, -1);
+    e = pad_event(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
+    CHECK(oracles_home_capture(&nav, &e, &command) && command == ORACLES_HOME_STORE && !nav.controls.capturing);
+    CHECK(!strcmp(nav.controls.hotkey_pads[0], "rightstick") && nav.controls.menu_pad[0] == 0);
+    oracles_controls_click(&nav, 3, 1, -1);
     e = pad_event(SDL_EVENT_GAMEPAD_BUTTON_DOWN, SDL_GAMEPAD_BUTTON_LEFT_STICK, 0);
-    CHECK(oracles_home_capture(&nav, &e, &command) && command == ORACLES_HOME_STORE && !strcmp(nav.controls.hotkey_pads[0], "leftstick"));
+    CHECK(oracles_home_capture(&nav, &e, &command) && command == ORACLES_HOME_STORE && !strcmp(nav.controls.hotkey_pads[1], "leftstick"));
 }
 
 /* The device an event comes from, which the key hints follow: a key, a controller's button, its stick or trigger past

@@ -350,8 +350,12 @@ static const char *device_key(const OraclesHomeNav *nav, const char *key, Oracle
     static const char *const gamepad[5] = { "D-pad " UP_DOWN, "D-pad " LEFT_RIGHT, "D-pad", "A", "B" };
     static const char *const keyboard[5] = { UP_DOWN, LEFT_RIGHT, UP_DOWN LEFT_RIGHT, "Enter", "Esc" };
     if (device == ORACLES_INPUT_POINTER) return key;
-    if (!strcmp(key, "Esc"))
-        return device == ORACLES_INPUT_KEYBOARD ? key : nav->controls.menu_pad[0] ? oracles_controls_button_label(nav->controls.menu_pad) : "Guide";
+    if (!strcmp(key, "Esc")) {
+        /* An item hotkey's controller cell waiting takes the menu's button: Guide gives up there. */
+        const int slot_waits = nav->screen == ORACLES_SCREEN_CONTROLS && nav->controls.capturing && nav->controls.column == 3
+                               && nav->controls.row >= 0 && nav->controls.row < ORACLES_HOME_SLOTS;
+        return device == ORACLES_INPUT_KEYBOARD ? key : nav->controls.menu_pad[0] && !slot_waits ? oracles_controls_button_label(nav->controls.menu_pad) : "Guide";
+    }
     for (int i = 0; i < 5; i++) if (!strcmp(key, both[i])) return device == ORACLES_INPUT_GAMEPAD ? gamepad[i] : keyboard[i];
     return key;
 }

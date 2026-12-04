@@ -187,6 +187,11 @@ Controls already took L3 and R3 for an item hotkey's controller cell, and L3 tak
 alone), but in a game R3 was always F3's.  R3 an item hotkey has is now the hotkey's (`handle_event` in
 `launcher/sdl_input.c`).  `stick_hotkeys` in `oracles-launcher-sdl-backend` checks both.
 
+The menu's own button (L3 at first) gave up a waiting cell in Controls, so it could never be bound there.  An item
+hotkey's controller cell now takes it as any other button (`oracles_home_capture` in `launcher/home_input.c`), the
+menu left with Guide alone; Guide gives up waiting there, and the hint says so (`device_key` in
+`launcher/ui/ui_home_nav.c`).  `oracles-launcher-menu` checks the capture by its events.
+
 Whatever L3 and R3 are bound to, B held then R3 does what F3 does, and B held then L3 opens the pause menu
 (`speed_pair`, with the B pairs for rewind and turbo: the stick is the pair's, B let go in the game).
 

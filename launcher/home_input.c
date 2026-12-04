@@ -77,7 +77,10 @@ int oracles_home_capture(OraclesHomeNav *nav, const SDL_Event *event, OraclesHom
         const SDL_GamepadButton button = (SDL_GamepadButton)oracles_sdl_pad_button(event);
         int menu_button, menu_trigger;
         oracles_sdl_menu_input(nav->controls.menu_pad, &menu_button, &menu_trigger);
-        if (button == SDL_GAMEPAD_BUTTON_GUIDE || (int)button == menu_button) { oracles_controls_cancel(nav); return 1; }
+        /* Guide gives up waiting, and the menu's button too, but in an item hotkey's controller cell: there the menu's
+         * button (L3 at first) binds as any other, and Guide alone opens the menu from then on. */
+        const int slot_cell = !menu && nav->controls.column == 3 && nav->controls.row >= 0 && nav->controls.row < ORACLES_HOME_SLOTS;
+        if (button == SDL_GAMEPAD_BUTTON_GUIDE || ((int)button == menu_button && !slot_cell)) { oracles_controls_cancel(nav); return 1; }
         const int keyboard_cell = !menu && (nav->controls.column == 0 || nav->controls.column == 2);
         /* A keyboard cell waits for a key; a controller's B gives up waiting, as Escape does, and so in Menu's cell
          * while the game has B. */
