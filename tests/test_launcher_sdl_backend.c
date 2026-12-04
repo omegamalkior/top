@@ -1072,10 +1072,10 @@ static void face_buttons(SDL_Window *window, SDL_Renderer *renderer, Uint16 vend
 }
 
 /* The events of the virtual gamepad's `button` set to `down`: the game's buttons pressed and released, the commands. */
-typedef struct PairEvents { unsigned pressed, released; int commands, hotkeys; } PairEvents;
+typedef struct PairEvents { unsigned pressed, released; int commands, hotkeys, toggles, pauses, closes; } PairEvents;
 static PairEvents pad_set(oracles_host_backend *backend, SDL_JoystickID pad, SDL_GamepadButton button, int down)
 {
-    PairEvents out = { 0, 0, 0, 0 };
+    PairEvents out = { 0, 0, 0, 0, 0, 0, 0 };
     SDL_SetJoystickVirtualButton(SDL_GetJoystickFromID(pad), (int)button, down != 0);
     SDL_UpdateJoysticks();
     oracles_host_event event;
@@ -1086,6 +1086,9 @@ static PairEvents pad_set(oracles_host_backend *backend, SDL_JoystickID pad, SDL
         if (event.type == ORACLES_HOST_EVENT_COMMAND) out.commands++;
         if (event.type == ORACLES_HOST_EVENT_COMMAND && event.command >= ORACLES_COMMAND_HOTKEY && event.command < ORACLES_COMMAND_HOTKEY_END)
             out.hotkeys++;
+        if (event.type == ORACLES_HOST_EVENT_COMMAND && event.command == ORACLES_COMMAND_TOGGLE_ENHANCED) out.toggles++;
+        if (event.type == ORACLES_HOST_EVENT_PAUSE) out.pauses++;
+        if (event.type == ORACLES_HOST_EVENT_COMMAND && event.command == ORACLES_COMMAND_SAVE_STATE_AND_CLOSE) out.closes++;
     }
     return out;
 }
@@ -1157,6 +1160,31 @@ static void stick_hotkeys(SDL_Window *window, SDL_Renderer *renderer)
             down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 1);
             up = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 0);
             CHECK(down.hotkeys == 1 && up.hotkeys == 1 && up.commands == 1);
+            /* B held: R3 is F3's, L3 opens the menu; neither is the hotkey's, and B is let go in the game. */
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 1);
+            down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 1);
+            up = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
+            CHECK(down.toggles == 1 && down.hotkeys == 0 && down.released == ORACLES_KEY_B && up.commands == 0);
+            down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 1);
+            up = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 0);
+            CHECK(down.pauses == 1 && down.hotkeys == 0 && up.hotkeys == 0);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_EAST, 0);
+            /* L3 and R3 alone close nothing (each its hotkey's); RB held, then L3 and R3, is F8's, the sticks the trio's. */
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 1);
+            down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 1);
+            CHECK(down.closes == 0 && down.hotkeys == 1);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 0);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 1);
+            down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 1);
+            CHECK(down.closes == 0 && down.hotkeys == 0 && down.toggles == 0);
+            down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 1);
+            CHECK(down.closes == 1 && down.hotkeys == 0 && down.pauses == 0);
+            up = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 0);
+            CHECK(up.hotkeys == 0 && up.pauses == 0);
+            up = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
+            CHECK(up.hotkeys == 0 && up.toggles == 0);
+            pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 0);
         }
         backend.stop(backend.opaque);
         oracles_sdl_backend_release(&backend);

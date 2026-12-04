@@ -111,8 +111,10 @@ static int translate_hotkey_button(const sdl_backend *backend, SDL_GamepadButton
 
 /* The speed pairs: the game's B button held, then LB, rewinds; then RB, turbo, while both are held.  The shoulder
  * pressed with B is the pair's, not its item hotkey's, and its release too; B is let go in the game as the pair starts
- * (no sword held through it) and comes back with its next press.  1 when the event is the pair's alone. */
-static int speed_pair(sdl_backend *backend, SDL_GamepadButton pressed, int down)
+ * (no sword held through it) and comes back with its next press.  B held, then R3, does what F3 does, and then L3
+ * opens the pause menu, whatever L3 and R3 are bound to (an item hotkey's).  1 when the event is the pair's alone. */
+static void push_menu(sdl_backend *backend, SDL_JoystickID id, const char *input);
+static int speed_pair(sdl_backend *backend, SDL_GamepadButton pressed, int down, SDL_JoystickID id)
 {
     const SDL_GamepadButton b = backend->pad[1];
     if (b == SDL_GAMEPAD_BUTTON_INVALID) return 0;
@@ -122,7 +124,8 @@ static int speed_pair(sdl_backend *backend, SDL_GamepadButton pressed, int down)
         backend->pair_b_masked = 0;   /* the game had its release when the pair started */
         return 1;
     }
-    const unsigned bit = pressed == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? 1u : pressed == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ? 2u : 0u;
+    const unsigned bit = pressed == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ? 1u : pressed == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ? 2u
+                       : pressed == SDL_GAMEPAD_BUTTON_LEFT_STICK ? 4u : pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK ? 8u : 0u;
     if (!bit) return 0;
     if (!down) {
         if (!(backend->pair_shoulders & bit)) return 0;
@@ -136,6 +139,8 @@ static int speed_pair(sdl_backend *backend, SDL_GamepadButton pressed, int down)
         backend->pair_b_masked = 1;
         if (translate_controller_button(backend, b, &key)) sb_push_button(backend, key, 0);
     }
+    if (bit == 4u) push_menu(backend, id, "b+leftstick");
+    if (bit == 8u) sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED);
     return 1;
 }
 
@@ -247,26 +252,30 @@ static void push_menu(sdl_backend *backend, SDL_JoystickID id, const char *input
     sb_push_event(backend, ORACLES_HOST_EVENT_PAUSE);
 }
 
-/* A pair of buttons held together on a controller, in either order: 1 when `pressed`, which just went down on the
- * controller `id`, is one of `first` and `second` and the other is held. */
 static int view_stick_waits;   /* R3 is held and has made no pair yet: its release is F3's */
 static int menu_stick_waits;   /* L3 is held and has made no pair yet: its release opens the menu */
 
-static int pad_pair(SDL_JoystickID id, SDL_GamepadButton pressed, SDL_GamepadButton first, SDL_GamepadButton second)
+/* F8's trio: RB (R1) held, then L3 and R3 pressed in, in either order: the savestate written, then the game and the
+ * launcher closed.  A stick pressed while RB is held (and B is not, speed_pair's) is the trio's, its release too, not
+ * its item hotkey's nor the menu's or F3's.  1 when the event is the trio's alone. */
+static int close_trio(sdl_backend *backend, SDL_GamepadButton pressed, int down)
 {
-    if (pressed != first && pressed != second) return 0;
-    SDL_Gamepad *pad = SDL_GetGamepadFromID(id);
-    return pad && SDL_GetGamepadButton(pad, pressed == first ? second : first);
-}
-
-/* The pair that opens the pause menu on any controller, beside the menu's own button and Guide: the right shoulder
- * button (R, R1, RB) with the left stick pressed in (L3). */
-
-/* The pair that is F8's: both sticks pressed in (L3 and R3), the savestate written and the game and the launcher
- * closed. */
-static int close_combination(SDL_JoystickID id, SDL_GamepadButton pressed)
-{
-    return pad_pair(id, pressed, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK);
+    if (pressed == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) { backend->trio_rb_held = down; return 0; }
+    const unsigned bit = pressed == SDL_GAMEPAD_BUTTON_LEFT_STICK ? 1u : pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK ? 2u : 0u;
+    if (!bit) return 0;
+    if (!down) {
+        if (!(backend->trio_sticks & bit)) return 0;
+        backend->trio_sticks &= ~bit;
+        return 1;
+    }
+    if (!backend->trio_rb_held || backend->pair_b_held) return 0;
+    backend->trio_sticks |= bit;
+    menu_stick_waits = view_stick_waits = 0;
+    if (backend->trio_sticks == 3u) {
+        fprintf(stderr, "oracles: controller inputs rightshoulder+leftstick+rightstick: the savestate, then the game closes\n");
+        sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE_AND_CLOSE);
+    }
+    return 1;
 }
 
 /* Android's Back, said with the device it came from, as the activity saw it: a handheld's Back is often its built-in
@@ -371,32 +380,25 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP: {
             const SDL_GamepadButton pressed = (SDL_GamepadButton)oracles_sdl_pad_button(e);
-            /* R and L3 together are Escape's too: the press that completes the pair opens the pause menu and is nobody
-             * else's, whatever that button is bound to. */
-            /* L3 and R3 together are F8's: the savestate, then everything closed.  Looked at first: with all three held,
-             * closing is what the sticks asked for. */
-            if (e->gbutton.down && close_combination(e->gbutton.which, pressed)) {
-                fprintf(stderr, "oracles: controller inputs leftstick+rightstick: the savestate, then the game closes\n");
-                menu_stick_waits = view_stick_waits = 0;
-                sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE_AND_CLOSE);
-                break;
-            }
-            /* L3 alone opens the menu where it is the menu's button (it is by default), as its release: it is also half
-             * of L3 with R3, which closes, and a press that opened the menu at once would never let that pair be made
-             * from L3 first.  Released with no pair made meanwhile, it is the menu's. */
+            /* RB, then L3 and R3, are F8's: the savestate, then everything closed. */
+            if (close_trio(backend, pressed, e->gbutton.down)) break;
+            /* B held with a shoulder or a stick: speed_pair's. */
+            if (speed_pair(backend, pressed, e->gbutton.down, e->gbutton.which)) break;
+            /* L3 alone opens the menu where it is the menu's button (it is by default), as its release: it may become part
+             * of RB, L3 and R3 (F8), and a press that opened the menu at once would never let that trio be made
+             * from L3 first.  Released with no trio made meanwhile, it is the menu's. */
             if (pressed == SDL_GAMEPAD_BUTTON_LEFT_STICK && pressed == backend->menu_pad) {
                 if (e->gbutton.down) menu_stick_waits = 1;
                 else if (menu_stick_waits) { menu_stick_waits = 0; push_menu(backend, e->gbutton.which, SDL_GetGamepadStringForButton(pressed)); }
                 break;
             }
             /* R3 alone is F3's, the wide world or the framed core, as it is released, unless an item hotkey has it: it is
-             * half of L3 with R3 too.  L3 an item hotkey has is not the menu's (sb_resolve_menu) and comes to the hotkey. */
+             * part of RB, L3 and R3 too.  L3 an item hotkey has is not the menu's (sb_resolve_menu) and comes to the hotkey. */
             if (pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK && pressed != backend->menu_pad && !translate_hotkey_button(backend, pressed, &button)) {
                 if (e->gbutton.down) view_stick_waits = 1;
                 else if (view_stick_waits) { view_stick_waits = 0; sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED); }
                 break;
             }
-            if (speed_pair(backend, pressed, e->gbutton.down)) break;
             if (translate_controller_button(backend, pressed, &button)) sb_push_button(backend, button, e->gbutton.down);
             else if (translate_hotkey_button(backend, pressed, &button)) push_hotkey(backend, button, e->gbutton.down, 0);
             /* Escape's, never the game's: its release, perhaps after the pause, is nobody's. */
@@ -488,6 +490,8 @@ void sb_sdl_speed_read(sdl_backend *backend)
      * which the controller's state read here would not. */
     backend->pair_b_held = backend->pair_b_masked = 0;
     backend->pair_shoulders = 0;
+    backend->trio_rb_held = 0;
+    backend->trio_sticks = 0;
     for (unsigned i = 0; i < ORACLES_SDL_HOTKEY_SLOTS; i++) {
         if (backend->hotkey_trigger[i] == SDL_GAMEPAD_AXIS_INVALID) continue;
         const int held = oracles_sdl_trigger_held(backend->hotkey_trigger[i]);

@@ -83,7 +83,7 @@ the exact difference (https://github.com/omegamalkior/top/compare/9f7475c...orac
 12. On a controller, the right shoulder button (R) held with the left stick pressed in (L3), in either order, opens
     the pause menu as Escape does (`menu_combination` in `launcher/sdl_input.c`).
 
-13. On a controller, both sticks pressed in together (L3 and R3) do what F8 does: the savestate written, then the
+13. On a controller, both sticks pressed in together (L3 and R3; now RB held, then L3 and R3) do what F8 does: the savestate written, then the
     game and the launcher closed (`close_combination` in `launcher/sdl_input.c`).
 
     L3 alone opens the menu too, as it is released with no pair made (see the end of this file); so do Guide and
@@ -185,8 +185,14 @@ virtual gamepad through the pairs (`speed_pairs`).
 
 Controls already took L3 and R3 for an item hotkey's controller cell, and L3 taken there leaves the menu (Guide
 alone), but in a game R3 was always F3's.  R3 an item hotkey has is now the hotkey's (`handle_event` in
-`launcher/sdl_input.c`); L3 and R3 pressed together still save and close.  `stick_hotkeys` in
-`oracles-launcher-sdl-backend` checks both.
+`launcher/sdl_input.c`).  `stick_hotkeys` in `oracles-launcher-sdl-backend` checks both.
+
+Whatever L3 and R3 are bound to, B held then R3 does what F3 does, and B held then L3 opens the pause menu
+(`speed_pair`, with the B pairs for rewind and turbo: the stick is the pair's, B let go in the game).
+
+F8's controller combination is now RB (R1) held, then L3 and R3 in either order (`close_trio`): both sticks alone
+are free for item hotkeys.  A stick pressed while RB is held, B not, is the trio's, its release too, never its
+hotkey's nor the menu's or F3's.  RB itself, pressed first, is still its item hotkey's.
 
 ## The triggers as item hotkeys
 

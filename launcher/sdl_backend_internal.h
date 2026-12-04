@@ -99,6 +99,9 @@ typedef struct sdl_backend {
      * shoulders the pairs hold (1 LB, 2 RB), whose releases are theirs too. */
     int pair_b_held, pair_b_masked;
     unsigned pair_shoulders;
+    /* F8's trio (close_trio): RB held (R1), then L3 and R3; the sticks it holds (1 L3, 2 R3), their releases its own. */
+    int trio_rb_held;
+    unsigned trio_sticks;
     int pause_unfocused;    /* the game is held while its window is without the focus (oracles_sdl_options) */
     int unfocused_pushed;   /* a loss of the focus the host has not waited out yet */
     SDL_AudioStream *audio;          /* bound to the device, which pulls from it */
