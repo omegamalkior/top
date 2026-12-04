@@ -108,13 +108,18 @@ int oracles_pause_reminder_drawn(const OraclesPause *pause);
  * the bar has been in play for two seconds of frames in a row, not for a flash of it before a cutscene), the device used
  * last in the game (an OraclesInputDevice; -1 none yet: the one the pause knows), and the game's image as the session
  * presents it, its size in the game's pixels and Fill; the lines at its top the notices stay under, 0 for the status
- * bar's sixteen (the panels of the bar floating, else). */
+ * bar's sixteen (two with the bar floating); the floating bar's panels as the screen shows them, in the image's lines
+ * (x, y, width, height): a notice whose box would meet one goes under it, two lines apart, and stays at the top beside
+ * the others. */
+#define ORACLES_PAUSE_PANELS 8u
 typedef struct OraclesPauseFrame {
     int in_play;
     int device;
     int width, height;
     int fill;
     int top_lines;
+    unsigned panels;
+    float panel[ORACLES_PAUSE_PANELS][4];
 } OraclesPauseFrame;
 /* Draws the reminder over that frame (the SDL backend's overlay, through the session): 1 while it waits or shows, 0 once
  * it is gone. */

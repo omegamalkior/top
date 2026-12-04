@@ -620,13 +620,12 @@ static int reminder_overlay(void *opaque, SDL_Renderer *renderer)
     session *s = opaque;
     if (!oracles_pause_overlay_pending(s->pause)) return 1;   /* kept for a notice to come (F7's) */
     s->bar_frames = bar_in_play(s) ? s->bar_frames + 1u : 0u;
-    OraclesPauseFrame frame = { s->bar_frames >= ORACLES_ENHANCED_BAR_SETTLE, oracles_home_menu_device((int)oracles_sdl_backend_last_input(&s->backend)), 0, 0, 0, 0 };
+    OraclesPauseFrame frame = { s->bar_frames >= ORACLES_ENHANCED_BAR_SETTLE, oracles_home_menu_device((int)oracles_sdl_backend_last_input(&s->backend)), 0, 0, 0, 0, 0, { { 0 } } };
     oracles_sdl_backend_pause_size(&s->backend, &frame.width, &frame.height);
     if (s->view && !oracles_enhanced_view_band_top(s->view)) {
-        /* The bar floating: at the top of the picture, two lines from its edge, in the middle, which the panels at the
-         * corners leave free; under a panel that reaches the middle, two lines apart. */
+        /* The bar floating: at the top of the picture, two lines from its edge, in the middle; the panels of its top
+         * half given with it, as the screen shows them, for a notice wide enough to meet one to go under it. */
         frame.top_lines = 2;
-        const float middle_left = (float)frame.width * 0.3f, middle_right = (float)frame.width * 0.7f;
         uint32_t panels[ORACLES_ENHANCED_FLOATING_PANELS][4];
         /* At half the game's scale, the panels drawn where the presenter puts them on the screen, in the frame's lines. */
         const unsigned half = oracles_enhanced_view_floating_scale(s->view);
@@ -641,9 +640,8 @@ static int reminder_overlay(void *opaque, SDL_Renderer *renderer)
             const int32_t rect[4] = { (int32_t)panels[i][0], (int32_t)panels[i][1], (int32_t)panels[i][2], (int32_t)panels[i][3] };
             float at[4] = { (float)rect[0], (float)rect[1], (float)rect[2], (float)rect[3] };
             if (half > 1u) oracles_floating_surface_place(rect, anchors[i], 2u * (uint32_t)frame.width, 2u * (uint32_t)frame.height, scale, at);
-            const int bottom = (int)ceilf(at[1] + at[3]);
-            if (at[0] >= middle_right || at[0] + at[2] <= middle_left) continue;   /* a corner's: beside the notice */
-            if (at[1] < (float)frame.height / 2.0f && bottom + 2 > frame.top_lines) frame.top_lines = bottom + 2;
+            if (at[1] >= (float)frame.height / 2.0f || frame.panels >= ORACLES_PAUSE_PANELS) continue;   /* the bottom's: far from it */
+            memcpy(frame.panel[frame.panels++], at, sizeof at);
         }
     }
     SDL_Window *window = SDL_GetRenderWindow(renderer);
@@ -653,7 +651,8 @@ static int reminder_overlay(void *opaque, SDL_Renderer *renderer)
     /* An unlock's toast showing: its sound with it, Achievements' Unlock sound read now. */
     if (oracles_pause_unlock_sound(s->pause) && s->settings->achievements_sound) oracles_sdl_backend_unlock_sound(&s->backend);
 #endif
-    return keep;
+    (void)keep;
+    return 1;   /* kept after the reminder and the launch's notice are gone, for a notice to come (F5's, F7's) */
 }
 
 /* The window's options from the settings: vsync (unless --vsync gave it), keys, buttons, and the hotkeys' when they are on. */

@@ -362,6 +362,21 @@ int oracles_pause_overlay(OraclesPause *pause, SDL_Renderer *renderer, const Ora
     return keep;
 }
 
+#define PANEL_GAP 2.0f   /* the lines between a floating panel and a notice beside or under it */
+
+/* The box of the reminder or of a notice, laid out under `bar_bottom`. */
+static OraclesUiBox toast_box(OraclesUiLayout layout, const char *text, int notice, float bar_bottom)
+{
+    if (notice) {
+        OraclesUiNoticeLayout l;
+        oracles_ui_layout_notice(layout, text, bar_bottom, &l);
+        return l.box;
+    }
+    OraclesUiToastLayout l;
+    oracles_ui_layout_pad_toast(layout, text, bar_bottom, &l);
+    return l.box;
+}
+
 /* The reminder's line, or a notice's lines, under the status bar of the image as the session presents it; 1 when drawn. */
 static int draw_toast(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame, const char *text, int notice, float opacity, double now)
 {
@@ -383,8 +398,27 @@ static int draw_toast(OraclesPause *pause, SDL_Renderer *renderer, const Oracles
         float bar_bottom = 0.0f, x = 0.0f;
         if (frame->width > 0 && frame->height > 0) {
             const OraclesTouchBox image = oracles_touch_frame(w, band_height, frame->width, frame->height, frame->fill);
-            oracles_ui_draw_to_scene_anchored(pause->draw, 0.0f, (float)band_top + image.y + image.h * (frame->top_lines > 0 ? (float)frame->top_lines : STATUS_BAR_LINES) / (float)frame->height,
-                                              0.5f, 0.0f, &x, &bar_bottom);
+            const float kx = image.w / (float)frame->width, ky = image.h / (float)frame->height;
+            const unsigned panels = frame->panels < ORACLES_PAUSE_PANELS ? frame->panels : ORACLES_PAUSE_PANELS;
+            float lines = frame->top_lines > 0 ? (float)frame->top_lines : STATUS_BAR_LINES;
+            /* At the top; under a floating panel its box would meet, then under the next one that place meets. */
+            for (unsigned pass = 0;; pass++) {
+                oracles_ui_draw_to_scene_anchored(pause->draw, 0.0f, (float)band_top + image.y + ky * lines, 0.5f, 0.0f, &x, &bar_bottom);
+                if (pass >= panels) break;
+                const OraclesUiBox box = toast_box(layout, text, notice, bar_bottom);
+                float under = lines;
+                for (unsigned i = 0; i < panels; i++) {
+                    const float *p = frame->panel[i];
+                    float left, top, right, bottom;
+                    oracles_ui_draw_to_scene_anchored(pause->draw, image.x + kx * (p[0] - PANEL_GAP), (float)band_top + image.y + ky * (p[1] - PANEL_GAP), 0.5f, 0.0f, &left, &top);
+                    oracles_ui_draw_to_scene_anchored(pause->draw, image.x + kx * (p[0] + p[2] + PANEL_GAP), (float)band_top + image.y + ky * (p[1] + p[3] + PANEL_GAP), 0.5f, 0.0f, &right, &bottom);
+                    if (box.x >= right || box.x + box.w <= left || box.y >= bottom || box.y + box.h <= top) continue;
+                    const float below = ceilf(p[1] + p[3]) + PANEL_GAP;
+                    if (below > under) under = below;
+                }
+                if (under <= lines) break;
+                lines = under;
+            }
         }
         if (notice) oracles_ui_home_notice(pause->draw, layout, text, bar_bottom, opacity);
         else oracles_ui_home_pad_toast(pause->draw, layout, text, bar_bottom, opacity);

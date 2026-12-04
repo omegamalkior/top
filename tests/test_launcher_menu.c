@@ -493,7 +493,7 @@ static void reminder(SDL_Renderer *renderer)
     OraclesPause *pause = draw ? oracles_pause_create(draw, NULL, ORACLES_HOME_GAME_AGES, ORACLES_PROFILE_ENHANCED, 0, 0, &nav) : NULL;
     CHECK(pause != NULL);
     if (pause) {
-        const OraclesPauseFrame title = { 0, ORACLES_INPUT_GAMEPAD, 480, 270, 0, 0 }, play = { 1, ORACLES_INPUT_GAMEPAD, 480, 270, 0, 0 };
+        const OraclesPauseFrame title = { 0, ORACLES_INPUT_GAMEPAD, 480, 270, 0, 0, 0, { { 0 } } }, play = { 1, ORACLES_INPUT_GAMEPAD, 480, 270, 0, 0, 0, { { 0 } } };
         CHECK(!oracles_pause_overlay(pause, renderer, &play) && !oracles_pause_reminder_drawn(pause) && !oracles_pause_reminder_pending(pause));
         oracles_pause_reminder(pause, "leftstick");
         CHECK(oracles_pause_reminder_pending(pause) && !oracles_pause_reminder_drawn(pause));
@@ -519,7 +519,7 @@ static void achievement_toast_corner(SDL_Renderer *renderer)
     CHECK(pause != NULL);
     if (pause) {
         oracles_achievements_toast_unlock(oracles_pause_achievements(pause, "."), "I Love Summer", 5, "");
-        const OraclesPauseFrame play = { 1, ORACLES_INPUT_GAMEPAD, 256, 144, 0, 0 };
+        const OraclesPauseFrame play = { 1, ORACLES_INPUT_GAMEPAD, 256, 144, 0, 0, 0, { { 0 } } };
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         CHECK(oracles_pause_overlay(pause, renderer, &play));
@@ -566,7 +566,7 @@ static void achievement_toast_ultrawide(void)
     CHECK(pause != NULL);
     if (pause) {
         oracles_achievements_toast_unlock(oracles_pause_achievements(pause, "."), "I Love Summer", 5, "");
-        const OraclesPauseFrame play = { 1, ORACLES_INPUT_GAMEPAD, 344, 144, 1, 0 };
+        const OraclesPauseFrame play = { 1, ORACLES_INPUT_GAMEPAD, 344, 144, 1, 0, 0, { { 0 } } };
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         CHECK(oracles_pause_overlay(pause, renderer, &play));
@@ -641,6 +641,64 @@ static int filter_changed(void *opaque)
     filter_pause *f = opaque;
     oracles_sdl_renderer_swap(SDL_GetRenderer(f->window), f->filters[f->changes++ % 2]);
     return 0;
+}
+
+/* The first and last rows a notice drawn over a black frame lights. */
+static void notice_rows(OraclesPause *pause, SDL_Renderer *renderer, const OraclesPauseFrame *frame, int *top, int *bottom)
+{
+    *top = *bottom = -1;
+    oracles_pause_notice(pause, "State saved");
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    CHECK(oracles_pause_overlay(pause, renderer, frame));
+    SDL_Surface *shot = SDL_RenderReadPixels(renderer, NULL);
+    SDL_Surface *rgb = shot ? SDL_ConvertSurface(shot, SDL_PIXELFORMAT_XRGB8888) : NULL;
+    CHECK(rgb != NULL);
+    for (int y = 0; rgb && y < rgb->h; y++)
+        for (int x = 0; x < rgb->w; x++)
+            if (((const Uint32 *)((const Uint8 *)rgb->pixels + y * rgb->pitch))[x] & 0xffffffu) {
+                if (*top < 0) *top = y;
+                *bottom = y;
+                break;
+            }
+    SDL_DestroySurface(rgb);
+    SDL_DestroySurface(shot);
+}
+
+/* On a 3440x1440 screen the floating bar's panels are ten pixels a line: the item buttons start left of 70% of the
+ * width.  A short notice in the middle meets none of them and stays at the top, two lines down; under a panel that
+ * does stand in the middle it goes, two lines apart. */
+static void notice_beside_panels(void)
+{
+    SDL_Window *window = SDL_CreateWindow("notice", 3440, 1440, 0);
+    SDL_Renderer *renderer = window ? SDL_CreateRenderer(window, SDL_SOFTWARE_RENDERER) : NULL;
+    OraclesUiDraw *draw = renderer ? oracles_ui_draw_create(renderer) : NULL;
+    OraclesHomeNav nav;
+    oracles_home_init(&nav);
+    OraclesPause *pause = draw ? oracles_pause_create(draw, NULL, ORACLES_HOME_GAME_SEASONS, ORACLES_PROFILE_ENHANCED, 0, 0, &nav) : NULL;
+    CHECK(pause != NULL);
+    if (pause) {
+        int top, bottom, plain_top, plain_bottom;
+        OraclesPauseFrame play = { 1, ORACLES_INPUT_GAMEPAD, 344, 144, 1, 2, 0, { { 0 } } };
+        notice_rows(pause, renderer, &play, &plain_top, &plain_bottom);
+        CHECK(plain_top > 20 && plain_top < 60 && plain_bottom > plain_top && plain_bottom < 160);
+        /* The hearts and the six item buttons, as the session gives them at this scale. */
+        static const float corners[7][4] = { { 55.0f, 3.0f, 42.0f, 10.0f }, { 235.5f, 3.0f, 16.5f, 10.0f }, { 254.0f, 3.0f, 16.5f, 10.0f }, { 272.5f, 3.0f, 16.5f, 10.0f },
+                                             { 235.5f, 15.0f, 16.5f, 10.0f }, { 254.0f, 15.0f, 16.5f, 10.0f }, { 272.5f, 15.0f, 16.5f, 10.0f } };
+        play.panels = 7;
+        memcpy(play.panel, corners, sizeof corners);
+        notice_rows(pause, renderer, &play, &top, &bottom);
+        CHECK(top == plain_top && bottom == plain_bottom);
+        /* One more in the middle, down to line 13: the notice under line 15. */
+        static const float middle[4] = { 150.0f, 3.0f, 44.0f, 10.0f };
+        memcpy(play.panel[play.panels++], middle, sizeof middle);
+        notice_rows(pause, renderer, &play, &top, &bottom);
+        CHECK(top == plain_top + 130 && bottom == plain_bottom + 130);
+    }
+    oracles_pause_destroy(pause);
+    oracles_ui_draw_destroy(draw);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
 }
 
 static void filter_heard(void *opaque, SDL_Renderer *renderer) { oracles_ui_draw_rebind(((filter_pause *)opaque)->draw, renderer); }
@@ -1012,6 +1070,7 @@ int main(void)
     input_devices();
     device_kept(renderer);
     reminder(renderer);
+    notice_beside_panels();
 #ifdef ORACLES_RETROACHIEVEMENTS
     achievement_toast_corner(renderer);
     achievement_toast_ultrawide();

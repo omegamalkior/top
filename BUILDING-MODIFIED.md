@@ -159,6 +159,16 @@ Turbo shows two frames in five (item 14's "twice as fast" is now two and a half 
 states in two frames and plays each frame's sound backwards, without the fade in a load starts
 (`engine/host/host.c`, `oracles_core_audio_unfaded`).
 
+## A notice stays at the top beside the panels
+
+With the bar floating, a notice over the game (State saved, State loaded, the reminder) stands two lines from the top,
+in the middle.  It went under any top panel reaching between 30% and 70% of the width: on a 3440x1440 screen, ten
+pixels a line, the item buttons start at 68% and every notice stood 27 lines down, over Link.  The session now gives
+the pause the top panels as the screen shows them (`OraclesPauseFrame.panel`, `launcher/session.c`) and `draw_toast`
+(`launcher/pause.c`) lays the box out at the top, moving it under a panel only when the box itself would come within
+two lines of it.  `oracles-launcher-menu` checks both at 3440x1440.  The overlay is also kept once the reminder and
+the launch's notice are gone: without RetroAchievements it was dropped then, and F5's and F7's notices never showed.
+
 ## A thrown boomerang is not Link's
 
 The smooth camera draws Link and what he holds apart, at his fraction of a pixel; an object counted as held when its
@@ -188,9 +198,8 @@ menu.
 ## The notices at the top, the Link sprite's option named
 
 With the status bar floating, the reminder and the notices over a game ("State saved") are drawn two lines from the
-picture's top, in the middle, between the panels at the corners; only a panel that reaches the middle three fifths of
-the width pushes them under it (`reminder_overlay` in `launcher/session.c`).  Before, they went under the lowest panel
-of the top half.  More options' "Graphics patch" row is named "New Link sprite", Off the game's own Link
+picture's top, in the middle, between the panels at the corners; only a panel their box would meet pushes them under
+it (see "A notice stays at the top beside the panels").  Before, they went under the lowest panel of the top half.  More options' "Graphics patch" row is named "New Link sprite", Off the game's own Link
 (`launcher/ui/ui_page_options.c`; the setting is still `graphics_patch=`).
 
 ## The rewind three times as fast, in the wide world
