@@ -71,6 +71,11 @@ void sb_resolve_hotkeys(sdl_backend *backend, const oracles_sdl_options *options
         for (unsigned k = 0; k < 4; k++) if (backend->hotkey_pad[i] == backend->pad[k]) backend->hotkey_pad[i] = SDL_GAMEPAD_BUTTON_INVALID;
         if (options && options->hotkey_key_names[i] && !options->hotkey_key_names[i][0]) backend->hotkey_keys[i] = SDLK_UNKNOWN;
         if (options && options->hotkey_pad_names[i] && !options->hotkey_pad_names[i][0]) backend->hotkey_pad[i] = SDL_GAMEPAD_BUTTON_INVALID;
+        /* A trigger, which the game never reads: the slot's, no longer rewind's or turbo's. */
+        const SDL_GamepadAxis axis = options && options->hotkey_pad_names[i] && options->hotkey_pad_names[i][0]
+                                   ? SDL_GetGamepadAxisFromString(options->hotkey_pad_names[i]) : SDL_GAMEPAD_AXIS_INVALID;
+        backend->hotkey_trigger[i] = axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ? axis : SDL_GAMEPAD_AXIS_INVALID;
+        backend->hotkey_trigger_held[i] = oracles_sdl_trigger_held(backend->hotkey_trigger[i]);
     }
     backend->hotkey_bind_b = options && options->hotkey_bind_b ? SDL_GetKeyFromName(options->hotkey_bind_b) : SDLK_UNKNOWN;
     backend->hotkey_bind_a = options && options->hotkey_bind_a ? SDL_GetKeyFromName(options->hotkey_bind_a) : SDLK_UNKNOWN;
@@ -102,6 +107,28 @@ static int translate_hotkey_button(const sdl_backend *backend, SDL_GamepadButton
     for (unsigned i = 0; i < ORACLES_SDL_HOTKEY_SLOTS; i++)
         if (backend->hotkey_pad[i] != SDL_GAMEPAD_BUTTON_INVALID && backend->hotkey_pad[i] == button) { *slot = i; return 1; }
     return 0;
+}
+
+/* A trigger an item hotkey has. */
+static int hotkey_trigger(const sdl_backend *backend, int axis)
+{
+    for (unsigned i = 0; i < ORACLES_SDL_HOTKEY_SLOTS; i++)
+        if (axis != SDL_GAMEPAD_AXIS_INVALID && backend->hotkey_trigger[i] == axis) return 1;
+    return 0;
+}
+
+/* A trigger of an item hotkey moved: its press past half the travel and its release below a quarter, as a button's. */
+static int hotkey_trigger_moved(sdl_backend *backend, const SDL_Event *e)
+{
+    int ours = 0;
+    for (unsigned i = 0; i < ORACLES_SDL_HOTKEY_SLOTS; i++) {
+        if (backend->hotkey_trigger[i] == SDL_GAMEPAD_AXIS_INVALID || e->gaxis.axis != backend->hotkey_trigger[i]) continue;
+        ours = 1;
+        const int was = backend->hotkey_trigger_held[i];
+        oracles_sdl_trigger_moved(e, backend->hotkey_trigger[i], &backend->hotkey_trigger_held[i]);
+        if (backend->hotkey_trigger_held[i] != was) push_hotkey(backend, i, backend->hotkey_trigger_held[i], 0);
+    }
+    return ours;
 }
 
 int oracles_sdl_menu_input(const char *name, int *button, int *axis)
@@ -165,11 +192,13 @@ void sb_resolve_menu(sdl_backend *backend, const oracles_sdl_options *options)
     if (button >= SDL_GAMEPAD_BUTTON_DPAD_UP && button <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT) owner = "the d-pad's";
     else if (button != SDL_GAMEPAD_BUTTON_INVALID && translate_controller_button(backend, (SDL_GamepadButton)button, &taken)) owner = "the game's";
     else if (button != SDL_GAMEPAD_BUTTON_INVALID && translate_hotkey_button(backend, (SDL_GamepadButton)button, &taken)) owner = "an item hotkey's";
+    else if (hotkey_trigger(backend, axis)) owner = "an item hotkey's";
     if (owner && backend->pause_menu) {
         fprintf(stderr, "oracles: menu_pad=%s is %s already and stays so: Guide alone opens the menu\n",
-                SDL_GetGamepadStringForButton((SDL_GamepadButton)button), owner);
+                button != SDL_GAMEPAD_BUTTON_INVALID ? SDL_GetGamepadStringForButton((SDL_GamepadButton)button)
+                                                     : SDL_GetGamepadStringForAxis((SDL_GamepadAxis)axis), owner);
     }
-    if (owner) button = SDL_GAMEPAD_BUTTON_INVALID;
+    if (owner) { button = SDL_GAMEPAD_BUTTON_INVALID; axis = SDL_GAMEPAD_AXIS_INVALID; }
     backend->menu_pad = (SDL_GamepadButton)button;
     backend->menu_trigger = (SDL_GamepadAxis)axis;
     backend->menu_trigger_held = oracles_sdl_trigger_held(axis);
@@ -348,7 +377,9 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
             else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) update_axis(backend, ORACLES_KEY_UP, ORACLES_KEY_DOWN, e->gaxis.value);
             else if (oracles_sdl_trigger_moved(e, backend->menu_trigger, &backend->menu_trigger_held))
                 push_menu(backend, e->gaxis.which, SDL_GetGamepadStringForAxis((SDL_GamepadAxis)e->gaxis.axis));
-            /* The triggers that are not the menu's: the right one held is turbo, the left one rewind. */
+            /* A trigger an item hotkey has is that hotkey's. */
+            else if (hotkey_trigger_moved(backend, e)) {}
+            /* The other triggers: the right one held is turbo, the left one rewind. */
             else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) oracles_sdl_trigger_moved(e, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, &backend->turbo_held);
             else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER) oracles_sdl_trigger_moved(e, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, &backend->rewind_held);
             break;
@@ -410,18 +441,28 @@ void sb_sdl_wait_focus(void *opaque)
 }
 
 /* The speed the player holds on a controller: the left trigger (L2, LT) rewinds, the right one (R2, RT) is turbo; the
- * rewind wins.  A trigger that is the menu's (menu_pad=lefttrigger or righttrigger) stays the menu's alone. */
+ * rewind wins.  A trigger that is the menu's (menu_pad=lefttrigger or righttrigger) or an item hotkey's
+ * (pad_hotkeyN=) stays theirs alone. */
 int sb_sdl_speed(void *opaque)
 {
     const sdl_backend *backend = opaque;
-    if (backend->rewind_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_LEFT_TRIGGER) return -1;
-    if (backend->turbo_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) return 1;
+    if (backend->rewind_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_LEFT_TRIGGER
+        && !hotkey_trigger(backend, SDL_GAMEPAD_AXIS_LEFT_TRIGGER)) return -1;
+    if (backend->turbo_held && backend->menu_trigger != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER
+        && !hotkey_trigger(backend, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) return 1;
     return 0;
 }
 
-/* The triggers as they are now, where their moves were not seen: the session starting, a pause or a wait ended. */
+/* The triggers as they are now, where their moves were not seen: the session starting, a pause or a wait ended.  A
+ * hotkey's trigger let go meanwhile is let go now. */
 void sb_sdl_speed_read(sdl_backend *backend)
 {
     backend->turbo_held = oracles_sdl_trigger_held(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
     backend->rewind_held = oracles_sdl_trigger_held(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    for (unsigned i = 0; i < ORACLES_SDL_HOTKEY_SLOTS; i++) {
+        if (backend->hotkey_trigger[i] == SDL_GAMEPAD_AXIS_INVALID) continue;
+        const int held = oracles_sdl_trigger_held(backend->hotkey_trigger[i]);
+        if (backend->hotkey_trigger_held[i] && !held) push_hotkey(backend, i, 0, 0);
+        backend->hotkey_trigger_held[i] = held;
+    }
 }

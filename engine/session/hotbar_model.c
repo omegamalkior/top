@@ -6,7 +6,7 @@
 /* Two characters for a key or a controller's button: the shoulders have their usual names, anything else its first letters. */
 static void key_text(const char *name, int controller, char out[3])
 {
-    static const char *const pads[][2] = { { "leftshoulder", "LB" }, { "rightshoulder", "RB" }, { "leftstick", "LS" }, { "rightstick", "RS" }, { "back", "BK" }, { "start", "ST" } };
+    static const char *const pads[][2] = { { "leftshoulder", "LB" }, { "rightshoulder", "RB" }, { "lefttrigger", "LT" }, { "righttrigger", "RT" }, { "leftstick", "LS" }, { "rightstick", "RS" }, { "back", "BK" }, { "start", "ST" } };
     out[0] = out[1] = out[2] = 0;
     for (unsigned i = 0; controller && i < sizeof pads / sizeof pads[0]; i++) if (!strcmp(name, pads[i][0])) { memcpy(out, pads[i][1], 2); return; }
     const size_t length = strlen(name);

@@ -473,6 +473,8 @@ static OraclesHomeCommand take(OraclesHomeControls *c, const char *name, int key
             char *other = name_of(c, column, row);
             if (other && other != target && same_name(other, name)) other[0] = 0;
         }
+    /* A trigger the menu had, taken by an item hotkey: Guide alone opens the menu then. */
+    if (!keyboard && target != c->menu_pad && same_name(c->menu_pad, name)) c->menu_pad[0] = 0;
     copy_name(target, name);
     c->capturing = 0;
     return ORACLES_HOME_STORE;
@@ -505,6 +507,9 @@ OraclesHomeCommand oracles_controls_capture_button(OraclesHomeNav *nav, const ch
     if (!c->capturing || !name || !name[0]) return ORACLES_HOME_STAY;
     if (c->row == ORACLES_CONTROLS_ROW_MENU) return oracles_controls_menu_free(c, name) ? take(c, name, 0) : ORACLES_HOME_STAY;
     if ((c->column != 1 && c->column != 3) || listed(name, moving_buttons, sizeof moving_buttons / sizeof moving_buttons[0])) return ORACLES_HOME_STAY;
+    /* The triggers bind to the menu and to the item hotkeys, never to the game's buttons. */
+    if ((same_name(name, "lefttrigger") || same_name(name, "righttrigger")) && (c->column != 3 || c->row >= ORACLES_HOME_SLOTS))
+        return ORACLES_HOME_STAY;
     return take(c, name, 0);
 }
 

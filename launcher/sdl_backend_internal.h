@@ -32,6 +32,10 @@ typedef struct sdl_backend {
     SDL_GamepadButton pad[4];   /* A, B, Select, Start */
     SDL_Keycode hotkey_keys[ORACLES_SDL_HOTKEY_SLOTS], hotkey_bind_b, hotkey_bind_a;   /* SDLK_UNKNOWN: none */
     SDL_GamepadButton hotkey_pad[ORACLES_SDL_HOTKEY_SLOTS];
+    /* Or a trigger's (pad_hotkeyN=lefttrigger or righttrigger; SDL_GAMEPAD_AXIS_INVALID: none), then neither rewind nor
+     * turbo; held as oracles_sdl_trigger_pressed says. */
+    SDL_GamepadAxis hotkey_trigger[ORACLES_SDL_HOTKEY_SLOTS];
+    int hotkey_trigger_held[ORACLES_SDL_HOTKEY_SLOTS];
     SDL_GamepadButton menu_pad;   /* Escape's on a controller, besides Guide; SDL_GAMEPAD_BUTTON_INVALID: none */
     SDL_GamepadAxis menu_trigger; /* or a trigger's (SDL_GAMEPAD_AXIS_INVALID: none), pressed as oracles_sdl_trigger_pressed says */
     int menu_trigger_held;

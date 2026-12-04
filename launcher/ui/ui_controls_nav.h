@@ -136,8 +136,8 @@ OraclesHomeCommand oracles_controls_act(OraclesHomeNav *nav, OraclesHomeAction a
 void oracles_controls_hover(OraclesHomeNav *nav, int column, int row);
 OraclesHomeCommand oracles_controls_click(OraclesHomeNav *nav, int column, int row, int option);
 
-/* While a cell waits: a key by its SDL name, a controller button (or, for Menu, a trigger: "lefttrigger",
- * "righttrigger") by its SDL name.  STORE when the cell took it; STAY when it does not bind there (a button for a
+/* While a cell waits: a key by its SDL name, a controller button (or, for Menu and an item hotkey's controller cell, a
+ * trigger: "lefttrigger", "righttrigger", which is then neither rewind nor turbo) by its SDL name.  STORE when the cell took it; STAY when it does not bind there (a button for a
  * keyboard cell, a fixed shortcut, the d-pad, a button the game or the hotkeys have for Menu).  Escape cancels. */
 OraclesHomeCommand oracles_controls_capture_key(OraclesHomeNav *nav, const char *name);
 OraclesHomeCommand oracles_controls_capture_button(OraclesHomeNav *nav, const char *name);

@@ -86,8 +86,9 @@ int oracles_home_capture(OraclesHomeNav *nav, const SDL_Event *event, OraclesHom
         else *command = oracles_controls_capture_button(nav, SDL_GetGamepadStringForButton(button));
         return 1;
     }
-    /* Menu's cell takes a trigger pressed past half its travel too. */
-    if (event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && menu
+    /* Menu's cell and an item hotkey's controller cell take a trigger pressed past half its travel too. */
+    const int hotkey_pad_cell = nav->controls.column == 3 && nav->controls.row >= 0 && nav->controls.row < ORACLES_HOME_SLOTS;
+    if (event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && (menu || hotkey_pad_cell)
         && (event->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || event->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) {
         int held = 0;
         if (oracles_sdl_trigger_pressed(event->gaxis.value, &held))

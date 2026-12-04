@@ -796,6 +796,22 @@ static void menu(void)
     CHECK(!oracles_controls_menu_free(c, "b") && oracles_controls_menu_free(c, "lefttrigger") && oracles_controls_menu_free(c, "rightstick"));
     CHECK(oracles_controls_capture_button(&nav, "righttrigger") == ORACLES_HOME_STORE && !c->capturing && !strcmp(c->menu_pad, "righttrigger"));
     CHECK(!strcmp(oracles_controls_cell_text(&nav, 2, ORACLES_CONTROLS_ROW_MENU), "RT"));
+    /* An item hotkey's controller cell takes a trigger, the menu's too (Guide alone then); a game button's never. */
+    const OraclesHomeControls kept = *c;
+    oracles_controls_click(&nav, 3, 2, -1);
+    CHECK(c->capturing && oracles_controls_capture_button(&nav, "righttrigger") == ORACLES_HOME_STORE
+          && !strcmp(c->hotkey_pads[2], "righttrigger") && c->menu_pad[0] == 0);
+    CHECK(!strcmp(oracles_controls_cell_text(&nav, 3, 2), "RT"));
+    oracles_controls_click(&nav, 3, 3, -1);
+    CHECK(oracles_controls_capture_button(&nav, "lefttrigger") == ORACLES_HOME_STORE && !strcmp(c->hotkey_pads[3], "lefttrigger"));
+    CHECK(!oracles_controls_menu_free(c, "lefttrigger") && !oracles_controls_menu_free(c, "righttrigger"));
+    c->column = 1; c->row = 5; c->capturing = 1;
+    CHECK(oracles_controls_capture_button(&nav, "lefttrigger") == ORACLES_HOME_STAY && c->capturing);
+    oracles_controls_cancel(&nav);
+    oracles_controls_click(&nav, 2, ORACLES_CONTROLS_ROW_MENU, -1);
+    CHECK(oracles_controls_capture_button(&nav, "righttrigger") == ORACLES_HOME_STAY && c->capturing);
+    CHECK(oracles_controls_capture_button(&nav, "rightstick") == ORACLES_HOME_STORE && !strcmp(c->menu_pad, "rightstick"));
+    *c = kept;
     char tip[64];
     oracles_controls_menu_tip(ORACLES_INPUT_GAMEPAD, 0, c->menu_pad, tip, sizeof tip);
     CHECK(!strcmp(tip, "RT opens the menu"));

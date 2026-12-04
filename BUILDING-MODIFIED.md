@@ -170,6 +170,17 @@ the one before (`pacer_advance_turbo` in `engine/host/host.c`, the remainder car
 present is left out for those frames.  `oracles-host` checks both: 100 turbo frames give 100 presents and 40 frames'
 sound in 669 to 700 ms of paced time, and 40 presents without host pacing.
 
+## The triggers as item hotkeys
+
+An item hotkey's controller cell in Controls takes a trigger, LT or RT, as Menu's does (`oracles_home_capture` in
+`launcher/home_input.c`, `oracles_controls_capture_button` in `launcher/ui/ui_controls_nav.c`); a game button's cell
+still takes none, and a trigger the menu had is left to the hotkey, Guide alone opening the menu then.
+`pad_hotkeyN=lefttrigger|righttrigger` in settings.txt.  In a game the trigger is the slot's (`hotkey_trigger`,
+`hotkey_trigger_moved` in `launcher/sdl_input.c`): pressed past half its travel and let go under a quarter, as the
+menu's trigger, and no longer rewind's or turbo's (`sb_sdl_speed`); one let go while the game waited is let go when
+it goes on (`sb_sdl_speed_read`).  The floating tile names it LT or RT (`engine/session/hotbar_model.c`).
+`oracles-launcher-controls` checks the capture.
+
 ## A notice stays at the top beside the panels
 
 With the bar floating, a notice over the game (State saved, State loaded, the reminder) stands two lines from the top,
