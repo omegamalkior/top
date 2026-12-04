@@ -437,6 +437,16 @@ right edge (`companion_outside`), into Link's sub-pixel layer when he is ridden.
   is now taken off only what stands at Link's place (`with_link`: the companion ridden, the weapon).  Checked on a
   savestate in Seasons, Dimitri waiting on a room's right line and Link walking in the room beside: his picture
   changed on the frames Link stepped before, and is the same on every frame after.
+- In a large room the objects past the game's window are drawn from the drawing kept whose wOam is the OAM on
+  screen (`ev_overlay_large_objects`).  Link walking as the camera follows him keeps his place on the screen, so two
+  drawings in a row wrote the same OAM under two cameras, and the latest was taken: for as long as the scroll lasted,
+  what stood past the window was a pixel off the ground.  Of a companion waiting there the two sprites nearest the
+  window were drawn over at the right place by `companion_outside`, the two further ones (x 192 and over) were not:
+  his halves a pixel apart.  The drawing taken is now the one placed by the window's camera, the latest that matches
+  the OAM only when none was.  Checked on a savestate in Seasons at the 344x144 view, Dimitri waiting right of the
+  window and Link walking up as the room scrolls: his two right sprites a line low on most frames of the scroll
+  before, all four at one place against the ground on every frame after.  No test covers it; not checked: a
+  horizontal scroll, a screen shake, other objects than the companion.
 
 ## Achievements' toasts at the bottom right
 

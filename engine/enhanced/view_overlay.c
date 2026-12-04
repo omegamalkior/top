@@ -873,11 +873,17 @@ void ev_overlay_large_objects(OraclesEnhancedView *v, int32_t camera_x, int32_t 
     if (!ob->large || ob->in_scroll || !oam || !io || !(io[IO_LCDC] & 0x02u) || !v->rom) return;
     const unsigned height = (io[IO_LCDC] & 0x04u) ? 16u : 8u;
     const large_object_frame *f = NULL;
-    for (unsigned k = 0; k < LARGE_OBJECT_FRAMES && !f; k++) {
+    for (unsigned k = 0; k < LARGE_OBJECT_FRAMES; k++) {
         const unsigned at = (v->large_objects_head + LARGE_OBJECT_FRAMES - 1u - k) % LARGE_OBJECT_FRAMES;
         const large_object_frame *g = &v->large_objects[at];
         /* A drawing of another room is not this one's, whatever its OAM. */
-        if (g->valid && g->group == ob->group && g->room == ob->room && memcmp(g->oam, oam, 160u) == 0) f = g;
+        if (!g->valid || g->group != ob->group || g->room != ob->room || memcmp(g->oam, oam, 160u) != 0) continue;
+        /* Link walking as the camera follows him keeps his place on the screen: two drawings in a row then wrote the
+         * same OAM under two cameras, and the later one, taken for the one on screen, put what stands past the window
+         * (a companion waiting there) a pixel off the ground for as long as the scroll lasted.  The one on screen is
+         * the one placed by the window's camera; the latest that matches stands for it when none was. */
+        if (!f) f = g;
+        if (ob->world.origin_x + g->camera_x == ob->window_left && ob->world.origin_y + g->camera_y == ob->window_top) { f = g; break; }
     }
     if (!f) {
         v->large_object_frames_unmatched++;
