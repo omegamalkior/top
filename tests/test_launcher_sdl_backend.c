@@ -1072,10 +1072,10 @@ static void face_buttons(SDL_Window *window, SDL_Renderer *renderer, Uint16 vend
 }
 
 /* The events of the virtual gamepad's `button` set to `down`: the game's buttons pressed and released, the commands. */
-typedef struct PairEvents { unsigned pressed, released; int commands; } PairEvents;
+typedef struct PairEvents { unsigned pressed, released; int commands, hotkeys; } PairEvents;
 static PairEvents pad_set(oracles_host_backend *backend, SDL_JoystickID pad, SDL_GamepadButton button, int down)
 {
-    PairEvents out = { 0, 0, 0 };
+    PairEvents out = { 0, 0, 0, 0 };
     SDL_SetJoystickVirtualButton(SDL_GetJoystickFromID(pad), (int)button, down != 0);
     SDL_UpdateJoysticks();
     oracles_host_event event;
@@ -1084,6 +1084,8 @@ static PairEvents pad_set(oracles_host_backend *backend, SDL_JoystickID pad, SDL
         if (!has_event) break;
         if (event.type == ORACLES_HOST_EVENT_BUTTON) { if (event.pressed) out.pressed |= event.button; else out.released |= event.button; }
         if (event.type == ORACLES_HOST_EVENT_COMMAND) out.commands++;
+        if (event.type == ORACLES_HOST_EVENT_COMMAND && event.command >= ORACLES_COMMAND_HOTKEY && event.command < ORACLES_COMMAND_HOTKEY_END)
+            out.hotkeys++;
     }
     return out;
 }
@@ -1128,6 +1130,33 @@ static void speed_pairs(SDL_Window *window, SDL_Renderer *renderer)
             SDL_SetJoystickVirtualAxis(SDL_GetJoystickFromID(pad), SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 0);
             SDL_UpdateJoysticks();
             pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_SOUTH, 0);
+        }
+        backend.stop(backend.opaque);
+        oracles_sdl_backend_release(&backend);
+    }
+    else CHECK(0);
+    SDL_DetachVirtualJoystick(pad);
+}
+
+/* L3 and R3 bound to item hotkeys are theirs: R3 no longer F3's, L3 no longer the menu's. */
+static void stick_hotkeys(SDL_Window *window, SDL_Renderer *renderer)
+{
+    const SDL_JoystickID pad = attach_gamepad(0, 0);
+    oracles_sdl_options options = { 0 };
+    options.scale = 4;
+    options.window = window;
+    options.renderer = renderer;
+    options.pause_menu = 1;
+    options.hotkey_pad_names[0] = "leftstick";
+    options.hotkey_pad_names[1] = "rightstick";
+    oracles_host_backend backend;
+    if (pad && oracles_sdl_backend_init(&backend, &options)) {
+        if (backend.start(backend.opaque, 160, 144, 48000, 0)) {
+            PairEvents down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 1), up = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, 0);
+            CHECK(down.hotkeys == 1 && down.commands == 1 && up.hotkeys == 1 && up.commands == 1);
+            down = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 1);
+            up = pad_set(&backend, pad, SDL_GAMEPAD_BUTTON_LEFT_STICK, 0);
+            CHECK(down.hotkeys == 1 && up.hotkeys == 1 && up.commands == 1);
         }
         backend.stop(backend.opaque);
         oracles_sdl_backend_release(&backend);
@@ -2368,6 +2397,7 @@ int main(int argc, char **argv)
     face_buttons(window, renderer, 0, 0, NULL, &south, &east);
     CHECK(south == ORACLES_KEY_A && east == ORACLES_KEY_B);
     speed_pairs(window, renderer);
+    stick_hotkeys(window, renderer);
     /* In play, with two gamepads plugged in, the buttons of the second are the game's too, as the first's: SDL gives a
      * pad that is not open as keys (on Android, its A as Enter, the game's Start). */
     CHECK(second_pad_buttons(window, renderer) == (ORACLES_KEY_A | (ORACLES_KEY_B << 8)));

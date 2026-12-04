@@ -177,9 +177,16 @@ rewind wins when both shoulders are held, and the speed ends as either button is
 in `launcher/sdl_input.c`).  The shoulder pressed with B is the pair's, its release too, never its item hotkey's; LB
 or RB alone are the hotkeys' as before.  B, pressed first, reaches the game; as the pair starts the game is given its
 release, so the sword is not held (nor a spin charged) through a rewind or a turbo, and B's own release then is the
-pair's.  `sb_sdl_speed_read` reads the buttons again after a pause or a wait.  "B" is the button `pad_b=` names.
+pair's.  After a pause or a wait the pairs start again from B's next press (`sb_sdl_speed_read`): the events name a face button by its label, which the controller's state would not.  "B" is the button `pad_b=` names.
 The triggers do nothing in a game unless an item hotkey or the menu has one.  `oracles-launcher-sdl-backend` drives a
 virtual gamepad through the pairs (`speed_pairs`).
+
+## L3 and R3 as item hotkeys
+
+Controls already took L3 and R3 for an item hotkey's controller cell, and L3 taken there leaves the menu (Guide
+alone), but in a game R3 was always F3's.  R3 an item hotkey has is now the hotkey's (`handle_event` in
+`launcher/sdl_input.c`); L3 and R3 pressed together still save and close.  `stick_hotkeys` in
+`oracles-launcher-sdl-backend` checks both.
 
 ## The triggers as item hotkeys
 

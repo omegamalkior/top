@@ -109,19 +109,6 @@ static int translate_hotkey_button(const sdl_backend *backend, SDL_GamepadButton
     return 0;
 }
 
-/* `button` down on any controller. */
-static int pad_button_down(SDL_GamepadButton button)
-{
-    int count = 0, down = 0;
-    SDL_JoystickID *ids = button == SDL_GAMEPAD_BUTTON_INVALID ? NULL : SDL_GetGamepads(&count);
-    for (int i = 0; i < count && !down; i++) {
-        SDL_Gamepad *pad = SDL_GetGamepadFromID(ids[i]);
-        down = pad && SDL_GetGamepadButton(pad, button);
-    }
-    SDL_free(ids);
-    return down;
-}
-
 /* The speed pairs: the game's B button held, then LB, rewinds; then RB, turbo, while both are held.  The shoulder
  * pressed with B is the pair's, not its item hotkey's, and its release too; B is let go in the game as the pair starts
  * (no sword held through it) and comes back with its next press.  1 when the event is the pair's alone. */
@@ -402,8 +389,9 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
                 else if (menu_stick_waits) { menu_stick_waits = 0; push_menu(backend, e->gbutton.which, SDL_GetGamepadStringForButton(pressed)); }
                 break;
             }
-            /* R3 alone is F3's, the wide world or the framed core, as it is released: it is half of L3 with R3 too. */
-            if (pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK && pressed != backend->menu_pad) {
+            /* R3 alone is F3's, the wide world or the framed core, as it is released, unless an item hotkey has it: it is
+             * half of L3 with R3 too.  L3 an item hotkey has is not the menu's (sb_resolve_menu) and comes to the hotkey. */
+            if (pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK && pressed != backend->menu_pad && !translate_hotkey_button(backend, pressed, &button)) {
                 if (e->gbutton.down) view_stick_waits = 1;
                 else if (view_stick_waits) { view_stick_waits = 0; sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED); }
                 break;
@@ -493,13 +481,13 @@ int sb_sdl_speed(void *opaque)
 }
 
 /* The buttons and triggers as they are now, where their moves were not seen: the session starting, a pause or a wait
- * ended.  A pair or a hotkey's trigger let go meanwhile is let go now. */
+ * ended.  A hotkey's trigger let go meanwhile is let go now. */
 void sb_sdl_speed_read(sdl_backend *backend)
 {
-    backend->pair_b_held = pad_button_down(backend->pad[1]);
-    if (!backend->pair_b_held) backend->pair_b_masked = 0;
-    if (!pad_button_down(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) backend->pair_shoulders &= ~1u;
-    if (!pad_button_down(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) backend->pair_shoulders &= ~2u;
+    /* The pairs start again from B's next press: the events name a face button by its label (oracles_sdl_pad_button),
+     * which the controller's state read here would not. */
+    backend->pair_b_held = backend->pair_b_masked = 0;
+    backend->pair_shoulders = 0;
     for (unsigned i = 0; i < ORACLES_SDL_HOTKEY_SLOTS; i++) {
         if (backend->hotkey_trigger[i] == SDL_GAMEPAD_AXIS_INVALID) continue;
         const int held = oracles_sdl_trigger_held(backend->hotkey_trigger[i]);
