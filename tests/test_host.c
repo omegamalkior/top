@@ -353,6 +353,27 @@ static void speeds(OraclesCore *core)
     /* Turbo for the frames 20 to 40 only: twelve of them unseen. */
     speeds_run(&backend, core, 1, 1, 20, 40, 1, &report);
     CHECK(report.frames_presented == 100 && speed_presents == 88);
+    /* On a display fast enough, with the host pacing: every frame of turbo shown, two in five heard, each two fifths of
+     * a frame after the last on the clock. */
+    {
+        oracles_host_run_config config;
+        memset(&config, 0, sizeof config);
+        config.core = core; config.sample_rate_hz = 48000; config.quit_after_frames = 100; config.speeds = 1;
+        config.pace_frames = 1; config.turbo_every_frame = 1;
+        speed_calls = speed_presents = speed_chunks = 0; speed_held = 1; speed_from = 0; speed_to = 1000;
+        char error[128];
+        const uint64_t start = backend.monotonic_ns(backend.opaque);
+        CHECK(oracles_host_run(&config, &backend, &report, error, sizeof error) == ORACLES_HOST_OK);
+        const uint64_t spent = backend.monotonic_ns(backend.opaque) - start;
+        CHECK(report.frames_presented == 100 && speed_presents == 100);
+        CHECK(speed_chunks <= 41 * (chunks_a_frame + 1) && speed_chunks >= 39 * chunks_a_frame);
+        /* 100 x 2/5 frames = 40 frames of 16.74 ms: 669.7 ms, the null clock's microseconds a reading besides. */
+        CHECK(spent >= UINT64_C(669000000) && spent < UINT64_C(700000000));
+        /* Without the host pacing (the display paces) the old way holds: two in five shown. */
+        config.pace_frames = 0; speed_calls = speed_presents = 0;
+        CHECK(oracles_host_run(&config, &backend, &report, error, sizeof error) == ORACLES_HOST_OK);
+        CHECK(speed_presents == 40);
+    }
     /* A run that does not take the speeds: the triggers do nothing. */
     speeds_run(&backend, core, 0, 1, 0, 1000, 1, &report);
     CHECK(speed_presents == 100 && speed_calls == 0);

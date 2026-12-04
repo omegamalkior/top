@@ -83,6 +83,7 @@ static void guard_settle(present_guard *g, oracles_host_run_report *report, int 
 typedef struct pacer {
     uint64_t deadline_ns;
     uint64_t remainder;
+    uint64_t turbo_remainder;   /* pacer_advance_turbo's, in fifths */
 } pacer;
 
 typedef struct display_watch {
@@ -117,6 +118,15 @@ static void pacer_advance(pacer *p)
     const uint64_t remainder = p->remainder + fraction;
     p->deadline_ns += whole + remainder / CPU_HZ;
     p->remainder = remainder % CPU_HZ;
+}
+
+/* Turbo's step, two fifths of a frame (two and a half times the game's speed), the fraction carried over as above. */
+static void pacer_advance_turbo(pacer *p)
+{
+    const uint64_t numerator = FRAME_DURATION_NUMERATOR * 2u, denominator = CPU_HZ * 5u;
+    const uint64_t remainder = p->turbo_remainder + numerator % denominator;
+    p->deadline_ns += numerator / denominator + remainder / denominator;
+    p->turbo_remainder = remainder % denominator;
 }
 
 /* Sleeps until the deadline.  A deadline already passed counts a late frame;
@@ -225,7 +235,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
     oracles_host_run_report local;
     memset(&local, 0, sizeof local);
     save_state save = { NULL, NULL, 0, 0 };
-    pacer p = { 0, 0 };
+    pacer p = { 0, 0, 0 };
     display_watch watch = { 0, 0, 0 };
     const int can_unwait = backend->present_unpaced && backend->present_waits_again;
     const int wants = config->pace_frames && config->present_waits;
@@ -236,6 +246,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
     int started = 0, quit = 0;
     unsigned turbo_phase = 0;   /* turbo's frame of five */
     int rewinding = 0, turbo_skip = 0;   /* the speeds held (config->speeds): going back; turbo's frame in between */
+    int turbo_shown = 0;   /* this frame is turbo's, shown and paced at its own step (config->turbo_every_frame) */
     int result = ORACLES_HOST_BACKEND_FAILED;
     static int16_t audio_chunk[AUDIO_CHUNK_SAMPLES];
     double audio_level = -1.0;   /* the queue's level the rate control follows, in frames of sound; none yet below 0 */
@@ -390,8 +401,9 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
         const int speed = config->speeds && backend->speed ? backend->speed(backend->opaque) : 0;
         int unheard = 0, unseen = 0;
         /* The rewind goes back three states a frame (three times the game's speed), and is heard: each frame's sound
-         * backwards, without the fade in a load starts.  Turbo shows two frames in five (two and a half
-         * times the speed), the three between unseen, unheard and unwaited. */
+         * backwards, without the fade in a load starts.  Turbo plays two and a half times the speed, two frames in five
+         * heard: on a display fast enough (turbo_every_frame, the host pacing) every frame is shown, each two fifths of
+         * a frame after the last, else the three between are unseen and unwaited. */
         int backwards = 0;
         if (speed < 0 && config->on_rewind && config->on_rewind(config->rewind_opaque, ORACLES_HOST_REWIND_STATES)) {
             rewinding = 1;
@@ -399,7 +411,13 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
             backwards = 1;
         }
         else if (rewinding) { rewinding = 0; config->on_rewind(config->rewind_opaque, 0); }
-        if (speed > 0 && !rewinding) { turbo_skip = !(turbo_phase == 0u || turbo_phase == 2u); turbo_phase = (turbo_phase + 1u) % 5u; if (turbo_skip) unheard = unseen = 1; }
+        turbo_shown = 0;
+        if (speed > 0 && !rewinding) {
+            turbo_skip = !(turbo_phase == 0u || turbo_phase == 2u);
+            turbo_phase = (turbo_phase + 1u) % 5u;
+            turbo_shown = config->turbo_every_frame && pacing;
+            if (turbo_skip) { unheard = 1; unseen = !turbo_shown; }
+        }
         else { turbo_skip = 0; turbo_phase = 0; }
         const uint64_t frame_started_ns = (pacing || watching || (config->measure_frames && backend->monotonic_ns)) ? backend->monotonic_ns(backend->opaque) : 0;
         if (config->on_frame_begin) config->on_frame_begin(config->frame_opaque, local.frames_presented);
@@ -513,13 +531,14 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
                 if (p.deadline_ns == 0) { set_error(error, error_capacity, "backend clock failed"); goto done; }
             }
         } else if (pacing) {
-            pacer_advance(&p);
+            if (turbo_shown) pacer_advance_turbo(&p); else pacer_advance(&p);
             uint32_t late = 0;
             if (!pace_frame(backend, &p, budget_ns, &late, &local.pacing_resyncs)) {
                 set_error(error, error_capacity, "backend pacing failed");
                 goto done;
             }
-            const int guarded = guard.state == PRESENT_WATCHED || guard.state == PRESENT_UNWAITED;
+            /* Turbo's short frames say nothing of whether the presentation's wait costs the game a frame. */
+            const int guarded = !turbo_shown && (guard.state == PRESENT_WATCHED || guard.state == PRESENT_UNWAITED);
             uint64_t now = 0, slot = 0;
             if (guarded) {
                 now = backend->monotonic_ns(backend->opaque);

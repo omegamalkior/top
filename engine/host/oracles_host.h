@@ -149,7 +149,7 @@ typedef struct oracles_host_backend {
      * window closed there ends the wait, its quit polled next.  NULL: the backend never sends that event. */
     void (*wait_focus)(void *opaque);
     /* The speed the player holds, read once a frame where the run allows it (oracles_host_run_config's speeds): 0 the
-     * game's own, 1 turbo (twice as fast), -1 rewind.  NULL: always the game's own. */
+     * game's own, 1 turbo (two and a half times as fast), -1 rewind.  NULL: always the game's own. */
     int (*speed)(void *opaque);
     void (*stop)(void *opaque);
 } oracles_host_backend;
@@ -188,12 +188,15 @@ typedef struct oracles_host_run_config {
     void (*on_command)(void *opaque, int command);
     void *on_command_opaque;
     /* The speeds a player holds (the backend's speed): 1 when this run takes them.
-     * Turbo: every other frame is played but neither shown nor heard nor waited for, so the game goes twice as fast.
+     * Turbo: the game goes two and a half times as fast, two frames in five heard.  Where the host paces and
+     * turbo_every_frame is set (a display of 150 Hz or more), every frame is shown, each given two fifths of a frame's
+     * time; otherwise two frames in five are shown and waited for, the three between neither shown nor waited for.
      * Rewind: before each frame on_rewind(opaque, ORACLES_HOST_REWIND_STATES) puts the game that many states back, or
      * as far as it can (1 when it went back at all; the frame then played from it is shown, its sound backwards); once
      * the player lets go, on_rewind(opaque, 0) says the game goes forward again.  Without on_rewind the rewind does
      * nothing. */
     int speeds;
+    int turbo_every_frame;
     int (*on_rewind)(void *opaque, int back);
     void *rewind_opaque;
     /* Input replay: when it returns 1, *mask replaces the player's keys for

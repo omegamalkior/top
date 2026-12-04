@@ -994,6 +994,8 @@ static void configure(session *s, const OraclesSessionOptions *o, oracles_host_r
      * the rewind through the states kept for it. */
     if (s->pause && !o->no_window && !o->play_path && !o->record_path) {
         config->speeds = 1;
+        /* Turbo shows every frame where the display can: 2.5 x 59.7275 = 149.3 frames a second. */
+        config->turbo_every_frame = s->display_hz >= 150u;
         oracles_session_rewind_start(s);
         if (s->rewind) { config->on_rewind = oracles_session_rewind; config->rewind_opaque = s; }
     }

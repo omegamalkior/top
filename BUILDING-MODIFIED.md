@@ -1,7 +1,9 @@
 # The Oracles Project 1.5.0, modified build
 
 This tree is the upstream source at tag v1.5.0 (https://github.com/thibautbus/top, commit 9f7475c)
-with fifteen changes. `oracles-qol-changes.patch` at the top of this tree is the exact difference from upstream.
+with the changes below: the fifteen numbered first, then one section for each change made since.  README.md's
+"How this build differs from upstream" lists every one of them in short; `git diff 9f7475c` in this repository is
+the exact difference (https://github.com/omegamalkior/top/compare/9f7475c...oracles-modified).
 
 1. The mouse pointer hides after 2.5 s without mouse activity and returns on movement
    (new files `launcher/cursor_idle.c`, `launcher/cursor_idle.h`; hooks in `launcher/home.c`,
@@ -86,8 +88,8 @@ with fifteen changes. `oracles-qol-changes.patch` at the top of this tree is the
 
     L3 alone opens the menu too, as it is released with no pair made (see the end of this file); so do Guide and
     the menu's button set to another one.
-14. Turbo: a controller's right trigger (R2, RT) held plays the game twice as fast: one frame in two is played but
-    neither shown nor heard nor waited for (`speeds`, `on_rewind` in `engine/host/oracles_host.h`, the loop of
+14. Turbo: a controller's right trigger (R2, RT) held plays the game faster, now two and a half times (see "Turbo at
+    250%, the rewind faster and heard" below; on a display of 150 Hz or more every frame is shown) (`speeds`, `on_rewind` in `engine/host/oracles_host.h`, the loop of
     `engine/host/host.c`; `sb_sdl_speed` in `launcher/sdl_input.c`; `tests/test_host.c`).
 15. Rewind: the left trigger (L2, LT) held plays the game backwards.  A game keeps the state of each of its last
     3600 frames (a minute), only the latest whole and the others as what differs from the one after (new files
@@ -155,9 +157,18 @@ of the executable's own (`oracles_user_dir` in `launcher/portable.c`): the game 
 
 ## Turbo at 250%, the rewind faster and heard
 
-Turbo shows two frames in five (item 14's "twice as fast" is now two and a half times); the rewind goes back three
-states in two frames and plays each frame's sound backwards, without the fade in a load starts
-(`engine/host/host.c`, `oracles_core_audio_unfaded`).
+Turbo plays the game at two and a half times its speed (item 14's "twice as fast" was the first version); the
+rewind goes back three states in two frames and plays each frame's sound backwards, without the fade in a load
+starts (`engine/host/host.c`, `oracles_core_audio_unfaded`).
+
+Of each five frames turbo plays, two are heard.  On a display under 150 Hz only those two are shown and waited for,
+the other three played unseen.  The shown frames then stood two and three game frames apart in turn, an uneven step
+that read as judder.  On a display of 150 Hz or more (`turbo_every_frame` in `oracles_host_run_config`, set by
+`launcher/session.c` from the display's rate) every one of the five is shown, each paced 2/5 of a game frame after
+the one before (`pacer_advance_turbo` in `engine/host/host.c`, the remainder carried so the pace stays exact): about
+150 pictures a second, every one a step of one game frame.  The present guard that would drop vsync on a late
+present is left out for those frames.  `oracles-host` checks both: 100 turbo frames give 100 presents and 40 frames'
+sound in 669 to 700 ms of paced time, and 40 presents without host pacing.
 
 ## A notice stays at the top beside the panels
 
