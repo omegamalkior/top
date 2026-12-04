@@ -111,8 +111,20 @@ static void layouts(void)
     CHECK(panel_is(&l.panels[1], ORACLES_FLOATING_MONEY, 6, 270 - 6 - 20, 28, 20) && !l.panels[1].top);
     /* LB X RB on top, Y and A in the middle, B below, the slots X, Y, LB, RB: 107 x 68 at the bottom-left, tiles 33 x 20
      * four apart */
-    static const int32_t at[6][2] = { { 404, 6 }, { 441, 6 }, { 367, 6 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };   /* LB X Y over RB B A, at the top-right */
+    static const int32_t at[6][2] = { { 441, 6 }, { 404, 6 }, { 367, 6 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };   /* LB Y X over RB B A, at the top-right */
     for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, at[s][0], at[s][1], 33, 20) && l.panels[2u + s].slot == s && l.panels[2u + s].top);
+    /* Each slot in its button's cell of L3 LT LB Y X over R3 RT RB B A, the columns without a tile left out: X, LT, R3
+     * and RB take all five, 181 wide. */
+    memcpy(in.pad_keys[0], "X", 2); memcpy(in.pad_keys[1], "LT", 3); memcpy(in.pad_keys[2], "R3", 3); memcpy(in.pad_keys[3], "RB", 3);
+    oracles_floating_layout(&in, &l);
+    static const int32_t five_at[6][2] = { { 441, 6 }, { 330, 6 }, { 293, 30 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };
+    for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, five_at[s][0], five_at[s][1], 33, 20) && l.panels[2u + s].slot == s);
+    /* Two slots on one button, or one on a button off the grid: the slot's first cell, else the first free. */
+    memcpy(in.pad_keys[1], "X", 2); memcpy(in.pad_keys[2], "ST", 3); memcpy(in.pad_keys[3], "", 1);
+    oracles_floating_layout(&in, &l);
+    static const int32_t odd_at[6][2] = { { 441, 6 }, { 404, 6 }, { 367, 6 }, { 367, 30 }, { 404, 30 }, { 441, 30 } };
+    for (unsigned s = 0; s < 6u; s++) CHECK(panel_is(&l.panels[2u + s], ORACLES_FLOATING_TILE, odd_at[s][0], odd_at[s][1], 33, 20));
+    memset(in.pad_keys, 0, sizeof in.pad_keys);
     /* The keys taken from the keyboard: LB RB on top, X Y in the middle, B A below, 70 x 68 at the bottom-left */
     in.keyboard = 1;
     oracles_floating_layout(&in, &l);
@@ -190,6 +202,8 @@ static void layouts(void)
     CHECK(column == 1u && row == 1u);
     oracles_floating_pad_cell(ORACLES_FLOATING_SLOT_A, &column, &row);
     CHECK(column == 2u && row == 1u);
+    oracles_floating_pad_cell(0, &column, &row);   /* X, right of Y */
+    CHECK(column == 2u && row == 0u);
     oracles_floating_keys_cell(ORACLES_FLOATING_SLOT_B, &column, &row);
     CHECK(column == 0u && row == 2u);
     oracles_floating_keys_cell(ORACLES_FLOATING_SLOT_A, &column, &row);

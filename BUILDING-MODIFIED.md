@@ -194,6 +194,17 @@ F8's controller combination is now RB (R1) held, then L3 and R3 in either order 
 are free for item hotkeys.  A stick pressed while RB is held, B not, is the trio's, its release too, never its
 hotkey's nor the menu's or F3's.  RB itself, pressed first, is still its item hotkey's.
 
+## The controller's tiles on one grid
+
+The floating tiles of a controller stand on the grid L3 LT LB Y X over R3 RT RB B A: each item hotkey's tile in the
+cell of the button it is bound to, B and A in theirs, the columns no tile stands in left out
+(`oracles_floating_pad_cells` in `engine/enhanced/floating.c`, the slots' buttons handed in as `pad_keys` by
+`engine/enhanced/view_floating.c`).  With the first buttons, X Y LB RB, that is LB Y X over RB B A (Y and X swapped
+from before); a hotkey on L3 or LT adds their column at the left.  A slot on a button off the grid (Back, Start) or on
+one another slot has takes its first button's cell, else the first one free.  The sticks' tiles read L3 and R3, not LS
+and RS (`engine/session/hotbar_model.c`).  `oracles-hud-floating` checks the default, all five columns, and the
+fallbacks.
+
 ## B button combos, off by default
 
 The B combos (B held, then LB rewind, RB turbo, R3 F3's, L3 the menu) are a setting, `b_combos=on|off`, off by

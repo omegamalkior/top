@@ -2,13 +2,44 @@
 
 #include <string.h>
 
-static const uint8_t pad_cells[6][2] = { { 1, 0 }, { 2, 0 }, { 0, 0 }, { 0, 1 }, { 1, 1 }, { 2, 1 } };   /* X Y LB RB, then B and A: LB X Y over RB B A */
+/* The pad's grid, five columns over two rows: L3 LT LB Y X over R3 RT RB B A. */
+static const char *const pad_grid[2][5] = { { "L3", "LT", "LB", "Y", "X" }, { "R3", "RT", "RB", "B", "A" } };
+static const uint8_t pad_first[4][2] = { { 4, 0 }, { 3, 0 }, { 2, 0 }, { 2, 1 } };   /* the slots' first buttons: X, Y, LB, RB */
+
+void oracles_floating_pad_cells(const char (*keys)[3], unsigned cells[6][2], unsigned *columns)
+{
+    int taken[2][5] = { { 0 } };
+    unsigned col[6], row[6];
+    col[ORACLES_FLOATING_SLOT_B] = 3u; row[ORACLES_FLOATING_SLOT_B] = 1u;
+    col[ORACLES_FLOATING_SLOT_A] = 4u; row[ORACLES_FLOATING_SLOT_A] = 1u;
+    taken[1][3] = taken[1][4] = 1;
+    int placed[4] = { 0 };
+    /* A slot on a button of the grid: that button's cell (B's and A's are theirs). */
+    for (unsigned s = 0; s < 4u && keys; s++)
+        for (unsigned r = 0; r < 2u && !placed[s]; r++)
+            for (unsigned c = 0; c < 5u && !placed[s]; c++)
+                if (keys[s][0] && !strcmp(keys[s], pad_grid[r][c]) && !taken[r][c]) { col[s] = c; row[s] = r; taken[r][c] = placed[s] = 1; }
+    /* The others: the cell of the slot's first button, else the first free, the top row from X leftwards, then the bottom. */
+    for (unsigned s = 0; s < 4u; s++) {
+        if (placed[s]) continue;
+        unsigned c = pad_first[s][0], r = pad_first[s][1];
+        for (unsigned i = 0; taken[r][c] && i < 10u; i++) { r = i < 5u ? 0u : 1u; c = 4u - i % 5u; }
+        col[s] = c; row[s] = r; taken[r][c] = 1;
+    }
+    /* The columns no tile stands in left out. */
+    unsigned index[5], kept = 0;
+    for (unsigned c = 0; c < 5u; c++) { index[c] = kept; if (taken[0][c] || taken[1][c]) kept++; }
+    for (unsigned s = 0; s < 6u; s++) { cells[s][0] = index[col[s]]; cells[s][1] = row[s]; }
+    if (columns) *columns = kept;
+}
 
 void oracles_floating_pad_cell(unsigned slot, unsigned *column, unsigned *row)
 {
+    unsigned cells[6][2];
+    oracles_floating_pad_cells(NULL, cells, NULL);
     const unsigned s = slot < 6u ? slot : 0u;
-    *column = pad_cells[s][0];
-    *row = pad_cells[s][1];
+    *column = cells[s][0];
+    *row = cells[s][1];
 }
 
 static const uint8_t keys_cells[6][2] = { { 0, 1 }, { 1, 1 }, { 0, 0 }, { 1, 0 }, { 0, 2 }, { 1, 2 } };   /* X Y LB RB, then B and A */
@@ -104,11 +135,13 @@ static void lay_out(const OraclesFloatingInput *in, OraclesFloatingLayout *out)
         return;
     }
     const int32_t tw = (int32_t)ORACLES_FLOATING_TILE_W, th = (int32_t)ORACLES_FLOATING_TILE_H, gap = (int32_t)ORACLES_FLOATING_TILE_GAP;
-    const int32_t columns = in->keyboard ? 2 : 3, top = m, left = W - m - columns * tw - (columns - 1) * gap;
+    unsigned cells[6][2], pad_columns = 3u;
+    oracles_floating_pad_cells(in->pad_keys, cells, &pad_columns);
+    const int32_t columns = in->keyboard ? 2 : (int32_t)pad_columns, top = m, left = W - m - columns * tw - (columns - 1) * gap;
     for (unsigned slot = 0; slot < 6u; slot++) {
         unsigned column, row;
         if (in->keyboard) oracles_floating_keys_cell(slot, &column, &row);
-        else oracles_floating_pad_cell(slot, &column, &row);
+        else { column = cells[slot][0]; row = cells[slot][1]; }
         add(out, ORACLES_FLOATING_TILE, slot, left + (int32_t)column * (tw + gap), top + (int32_t)row * (th + gap), tw, th, 1);
     }
 }

@@ -596,6 +596,7 @@ void ev_draw_floating(OraclesEnhancedView *v)
     in.hearts = max_health ? (*max_health + 3u) / 4u : 0u;
     in.pad = v->hotbar_shown;
     in.keyboard = v->hotbar.keyboard;
+    for (unsigned n = 0; n < 4u && n < ORACLES_ENHANCED_HOTBAR_SLOTS; n++) memcpy(in.pad_keys[n], v->hotbar.slots[n].key, sizeof in.pad_keys[n]);
     in.avoid_count = v->floating_avoid_count;
     /* At half the game's scale, the touch controls' rectangles as far from the screen's right edge in the panels' pixels
      * as they stand in the screen's: the money kept left of the pause there. */
