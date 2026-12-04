@@ -33,10 +33,10 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 
 **Screen and picture**
 
-8. **UltraWide**, a fifth Window choice: fullscreen with Enhanced in a 21:9 picture (Near 344x144, Medium and Far 480x200), at the largest whole scale. A dungeon's large room keeps the normal framing, centred. Savestates load across Fullscreen and UltraWide.
+8. **UltraWide**, a fifth Window choice: fullscreen with Enhanced in a 21:9 picture (Near 344x144, Medium and Far 480x200), at the largest whole scale (`ultrawide=on|off`). A dungeon's large room keeps the normal framing, centred. Savestates load across Fullscreen and UltraWide, and choosing either from the pause menu carries the running game over to it.
 9. Window is chosen for the screen's shape: a 16:9 desktop gets Fullscreen, a 21:9 one UltraWide, also after a savestate load. A running game is carried over to the new surface without touching the player's savestate.
 10. **New Link sprite**: the "newlink" BPS graphics patch (Link redrawn, sprite data only) is applied in memory when the patch files sit beside the launcher or the ROM. The ROM stays the original for profiles, mods, languages and savestates. `graphics_patch=on`, the default.
-11. Floating status bar on wide screens: the panels are laid out for the 16:9 picture in the middle. In the near view they sit in a fixed, dungeon-room-wide area and never move. They are drawn at half scale, with the hearts at the game's scale.
+11. Floating status bar on wide screens: the panels are laid out for the 16:9 picture in the middle. In the near view they sit in a fixed, dungeon-room-wide area and never move, and where they are drawn at half scale the hearts keep the game's scale.
 12. Floating status bar corners: the rupees at the bottom left, the buttons at the top right (B and A, or a controller's LB X Y over RB B A).
 13. A floating B or A tile shows the item an item button lent it, not the slot's own. The underline for a pending request is gone because it only flickered.
 
@@ -53,7 +53,7 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 19. The mouse pointer hides after 2.5 s without mouse activity and comes back when the mouse moves.
 20. The game pauses, silent, while its window lacks focus (`pause_on_focus_loss=on|off`).
 21. **L3** alone opens the pause menu when released. **R3** alone does what F3 does (toggles Enhanced).
-22. **Turbo** on the right trigger (R2/RT): the game at 2.5 times its speed, two frames in five heard. On a display of 150 Hz or more every frame is shown, evenly paced, so fast forward is smooth.
+22. **Turbo** on the right trigger (R2/RT): the game at 2.5 times its speed, two frames in five heard. On a display of 150 Hz or more every frame is shown, one game frame apart, instead of two in five.
 23. **Rewind** on the left trigger (L2/LT): the last 3600 frames (a minute) are kept. Holding it goes back three states per frame shown, plays each frame's sound backwards, and keeps the wide Enhanced view (`rewind=on`, the default).
 24. Item hotkeys: pressing the button while its item is still lent gives the item back at once. The quiet time before the automatic return is 4 frames, not 30, and A is tried first as the carrier so the sword on B is left alone.
 
@@ -62,12 +62,12 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 25. "State saved" and "State loaded" notices appear for F5/F7 and the pause menu, even without RetroAchievements.
 26. Those notices and the reminder stand two lines from the top, centred between the floating panels, moving down only when a panel is in the way. Before, they sat over Link on a 3440x1440 screen.
 27. RetroAchievements toasts appear at the bottom right of the picture, not the top left. They stay inside the 16:9 scene on a 21:9 screen.
-28. **Settings › More options** in the launcher: sixteen options (Gambatte's options, the sound delay, skipping the launcher, loading the savestate at launch, pausing in the background, rewind, the view's shape, the camera profile, New Link sprite, Link in phase), four per page. Each change is saved to `settings.txt` at once. The mouse wheel turns pages, and the Settings page fits in 4:3.
+28. **Settings › More options** in the launcher: sixteen options (Gambatte's options, the sound delay, skipping the launcher, loading the savestate at launch, pausing in the background, rewind, the view's shape, the camera profile, New Link sprite, Link in phase), four per page. Each change is saved to `settings.txt` at once. The mouse wheel turns pages, the Settings page fits in 4:3, and the Console row says it applies from the game's next power on.
 29. The pause menu has a **More options** item above Quit to launcher. It opens that same page and changes apply from the next game started. More options' "Graphics patch" row is named "New Link sprite".
 
 **Emulation and sound**
 
-30. **Gambatte**, a third core besides SameBoy and mGBA: libgambatte from gambatte-core commit 5a41a68, with hooks, frame ends and a savestate for the launcher (`core=gambatte`, `--core gambatte`). RetroArch's Gambatte options that apply are settings: colour correction, front light, dark filter, opposing directions, GBA hardware, interframe blending and resampler. A build with Gambatte is GPL-2.0 as a whole; the rest of the source stays MIT.
+30. **Gambatte**, a third core besides SameBoy and mGBA: libgambatte from gambatte-core commit 5a41a68, with hooks, frame ends and a savestate for the launcher (`core=gambatte`, `--core gambatte`). RetroArch's Gambatte options that apply are settings: colour correction, front light, dark filter, opposing directions, GBA hardware, interframe blending and resampler. Routes and savestates record the core (a Gambatte savestate loads only on Gambatte); the harness takes `--core gambatte` and `--gba`, `tools/check_routes.py` knows it, `config/gambatte.json` pins the commit, and the credits name it. `Gambatte-COPYING.txt` and `Gambatte-NOTICE.txt` ship beside the exe: a build with Gambatte is GPL-2.0 as a whole; the rest of the source stays MIT.
 31. Gambatte's sound can go through RetroArch's Sinc resampler (`gambatte_resampler=sinc`), 45 to 51 dB clean instead of 21 to 27 dB, and its level is brought down to SameBoy's (it was 5.4 dB louder).
 32. `sound_delay=20..70` sets how many milliseconds of sound are kept queued (70 by default, as before).
 33. The audio rate control follows the queue over 16 frames instead of one, which removes a 20 Hz pitch wobble on every note.
@@ -75,7 +75,8 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 **Tests and tools**
 
 34. The tests link `cursor_idle.c`, the SDL backend makes no calls without a window (`--no-window`), and the harness compares the floating hearts at the scale they are drawn. Tests were added for R3, the notices beside the panels, the achievement toast's corner and turbo's pacing.
-35. Known differences are documented in `BUILDING-MODIFIED.md`: Gambatte's `render.verdict` on about 0.3% of frames, outdated `floating_blurb_frames` counts, and the SDL backend test with a real controller plugged in.
+35. `docs/PLAYING.md` and `docs/REFERENCE.md` describe the toasts' new corner, `sound_delay` and the More options rows; `.gitattributes` exempts `third_party/gambatte` from whitespace checks.
+36. Known differences are documented in `BUILDING-MODIFIED.md`: Gambatte's `render.verdict` on about 0.3% of frames, outdated `floating_blurb_frames` counts, and the SDL backend test with a real controller plugged in.
 
 ## What it is
 
