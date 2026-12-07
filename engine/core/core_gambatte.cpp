@@ -523,6 +523,10 @@ void write_vram(OraclesCore *core, size_t offset, const uint8_t *bytes, size_t c
     if (vram && offset + count <= size) std::memcpy(vram + offset, bytes, count);
 }
 
+/* Gambatte's sprite mapper keeps its own copy of the OAM, which only the bus's writes update: one written in place
+ * is told to it, or the LCD would go on drawing the sprites where they were. */
+void oam_written(OraclesCore *core) { gambatte_of(core)->gb->oraclesOamChanged(); }
+
 OraclesCoreRegisters registers(const OraclesCore *core)
 {
     int r[10];   /* pc, sp, a, b, c, d, e, f, h, l */
@@ -611,5 +615,5 @@ extern "C" void oracles_core_gambatte_set_options(OraclesCore *core, const Oracl
 extern "C" const OraclesCoreOps oracles_core_gambatte_ops = {
     destroy, set_joypad_bouncing, set_keys, set_colour_correction, convert_rgb555, set_sample_rate, run_frame,
     sram_size, load_sram, save_sram, state_size, save_state, load_state, memory, peek, write_vram, registers, set_registers,
-    hooks_changed, "gambatte-" ORACLES_GAMBATTE_VERSION,
+    hooks_changed, "gambatte-" ORACLES_GAMBATTE_VERSION, oam_written,
 };

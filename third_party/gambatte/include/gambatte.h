@@ -465,6 +465,8 @@ public:
 	unsigned oraclesSp() const;
 	/* which: 0 WRAM, 1 VRAM, 2 OAM, 3 HRAM, 4 IO, 5 ROM, 6 cartridge RAM, 7 BG palettes, 8 OBJ palettes (raw bytes). */
 	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank);
+	/* The OAM that oraclesArea gave written in place at the frame's hook: the PPU's copy of it taken again. */
+	void oraclesOamChanged();
 	unsigned char oraclesPeek(unsigned short address);
 	std::size_t oraclesStateSize();
 	bool oraclesSaveState(char *data, std::size_t size);

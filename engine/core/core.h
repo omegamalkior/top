@@ -169,6 +169,9 @@ uint8_t oracles_core_peek(OraclesCore *core, uint16_t address);
 /* `count` bytes written into the VRAM at `offset` of ORACLES_CORE_VRAM's layout (bank 1 from 0x2000), as the PPU will
  * read them, its caches told: the compact text's reveal, from the vblank hook alone (guest.h). */
 void oracles_core_write_vram(OraclesCore *core, size_t offset, const uint8_t *bytes, size_t count);
+/* The OAM that oracles_core_memory gave written in place, at the vblank hook: the core's PPU told, where it keeps a
+ * copy of it (Gambatte), so that the next frame draws the sprites where they now stand. */
+void oracles_core_oam_written(OraclesCore *core);
 
 typedef struct OraclesCoreRegisters {
     uint16_t af, bc, de, hl, sp, pc;

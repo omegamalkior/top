@@ -42,6 +42,9 @@ typedef struct OraclesCoreOps {
     /* Called after core->hooks changed: arms the core's own callbacks for the members set, disarms the others. */
     void (*hooks_changed)(OraclesCore *core);
     const char *version;
+    /* The OAM that `memory` gave written in place at the vblank hook: for a core whose PPU keeps a copy of it (Gambatte's
+     * sprite mapper), taken again, as a write through the bus would; NULL where the PPU reads the OAM itself. */
+    void (*oam_written)(OraclesCore *core);
 } OraclesCoreOps;
 
 struct OraclesCore {

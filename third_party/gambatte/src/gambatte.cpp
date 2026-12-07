@@ -534,6 +534,8 @@ unsigned GB::oraclesSp() const { return p_->cpu.oraclesSp(); }
 
 unsigned char *GB::oraclesArea(int which, std::size_t *size, unsigned *bank) { return p_->cpu.oraclesArea(which, size, bank); }
 
+void GB::oraclesOamChanged() { p_->cpu.oraclesOamChanged(); }
+
 unsigned char GB::oraclesPeek(unsigned short address) { return p_->cpu.externalRead(address); }
 
 std::size_t GB::oraclesStateSize() {

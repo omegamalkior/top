@@ -510,3 +510,21 @@ Rewind kept the last minute (3600 states).  It now keeps the last half hour, `RE
 XOR difference from the next, a few hundred bytes for a frame of walking, so a half hour is typically some tens of MB;
 past the byte bound the oldest states are let go, as before.  The Options page and the settings' comments say "half
 hour".
+
+## Link's after-image at a room's edge
+
+Walking off a room's edge outdoors, Link showed doubled for a few frames: the half of him inside the game's window a
+pixel or more behind the half past its edge.  Seen from the player's savestate, walking right off the bridge east of the
+tower (0:6f): on the scroll's first frames, which the game does not finish (`wVBlankChecker` not `$ff`, no copy of
+wOam), the transaction moves his sprites itself, in the core's OAM as well (`guest_transaction.c`).  Gambatte's PPU
+draws its sprites from the copy its sprite mapper keeps of the OAM, which only writes through the bus update: a write
+in place went unseen, and the LCD kept drawing him where the last finished frame left him, for three frames, while the
+edge overlay drew the half past the window from the OAM as written, a pixel further each frame.  The sub-pixel camera's
+layer could not hide it either: the window's pixels left of the move were unexplained, and the layer was refused on
+those frames.
+
+The core now has `oracles_core_oam_written`, which the transaction calls after writing the OAM in place: Gambatte's
+`GB::oraclesOamChanged` tells the sprite mapper (`LCD::oamChange` at the vblank's cycle), as a write through the bus
+does.  mGBA's renderer and SameBoy read the OAM itself as they draw, and need nothing.  Checked on the replay: his
+sprites now step a pixel a frame through the scroll's start, and the sub-pixel layer is refused on no frame (3 before).
+No test covers it: the suite's transition tests do not compare the core's picture of him with the OAM.

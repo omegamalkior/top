@@ -525,7 +525,7 @@ static void apply_transition_mutation(OraclesGuest *guest, const OraclesGuestTra
                 size_t size = 0;
                 uint16_t bank = 0;
                 uint8_t *oam = oracles_core_memory(guest->core, ORACLES_CORE_OAM, &size, &bank);
-                if (oam && size >= 160u) shift_link_sprites(oam, s, dx, dy, lower, swim_safe || floor_safe);
+                if (oam && size >= 160u) { shift_link_sprites(oam, s, dx, dy, lower, swim_safe || floor_safe); oracles_core_oam_written(guest->core); }
             }
         }
     }
@@ -549,7 +549,7 @@ static void apply_transition_mutation(OraclesGuest *guest, const OraclesGuestTra
             uint16_t bank = 0;
             uint8_t *oam = oracles_core_memory(guest->core, ORACLES_CORE_OAM, &size, &bank);
             shift_link_sprites(bank0_field(guest, t->oam, 160), &drawn, dx, dy, lower, 1);
-            if (oam && size >= 160u) shift_link_sprites(oam, &drawn, dx, dy, lower, 1);
+            if (oam && size >= 160u) { shift_link_sprites(oam, &drawn, dx, dy, lower, 1); oracles_core_oam_written(guest->core); }
             guest->link_next_x = nx;
             guest->link_next_y = ny;
             wrote = 1;

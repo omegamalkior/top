@@ -327,6 +327,9 @@ public:
 	}
 	unsigned char *oraclesArea(int which, std::size_t *size, unsigned *bank);
 	void oraclesStop(unsigned long cc) { intreq_.setEventTime<intevent_end>(cc); }
+	/* The Oracles Project: the OAM written in place by the host at the frame's hook (oraclesArea), which the sprite
+	 * mapper's copy of it takes as a write through the bus would give it. */
+	void oraclesOamChanged() { lcd_.oamChange(oraclesLastVblank_); }
 
 	void setEndtime(unsigned long cc, unsigned long inc);
 
