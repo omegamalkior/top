@@ -486,3 +486,19 @@ Not checked by a test: the inventory's assignment to a slot of 5 to 8 with a ROM
 The tiles are smaller and closer: `ORACLES_FLOATING_TILE_W` 32 (a pixel right of the picture, not the pad's two),
 `ORACLES_FLOATING_TILE_H` 18 (a pixel above and under the picture's 16) and `ORACLES_FLOATING_TILE_GAP` 2, from 33, 20
 and 4 (`engine/enhanced/floating.h`); `oracles-hud-floating` has their places.
+
+## The lake's trees in their own tiles
+
+A tileset whose unique graphics carry bit 7 (`wTilesetUniqueGfx`, Seasons' set `$8a`: the lake below Sunken City) has
+them loaded once the scroll has ended, not before it: the transfer is queued for the vblank after the frame the
+transition ends on.  The ghost took its capture on that frame, so a neighbour run from a room of another set kept that
+set's tiles: from the house's island (`$0b`, room 0:5e), the trees of 0:5f, 0:5d and 0:6e drawn with the island's
+tiles, their lower halves dark arches.  From a room of the lake's own set the tiles are the same, so it only showed
+when the room was run from the island, or chained from it.
+
+The capture now waits, besides the frame after the transition, for the vblank function queue to be empty
+(`hVBlankFunctionQueueTail` zero, `vblank_transfer_queued` in `engine/ghost/ghost.c`), for 8 frames at most
+(`SETTLE_TRANSFER_WAIT`), so that a queue the game keeps filling never holds a capture back.  Checked by replaying the
+player's savestate with Link warped to 0:5e and the band's cache reset: 0:5f now settles a frame later, its tile
+`$168` of bank 1 the lake's (`87 ff c7 ff`), not the island's (`ff 39 d7 d7`).  No test covers it: the suite's ghost
+tests run synthetic code, not the lake's rooms.

@@ -611,6 +611,24 @@ unsigned oracles_ghost_retake_copied_palettes(const uint8_t before[64], const ui
 
 static int run_finished(const OraclesGhost *g) { return g->initialized && (!g->settle || g->settled); }
 
+/* Frames past the transition's end the capture waits at most for the vblank
+ * queue to drain (vblank_transfer_queued). */
+#define SETTLE_TRANSFER_WAIT 8u
+
+/* A transfer still waiting in the vblank function queue (hVBlankFunctionQueueTail
+ * past the queue's start): it reaches the VRAM at the next vblank.  The unique
+ * graphics of a tileset that loads them once the scroll has ended (bit 7 of
+ * wTilesetUniqueGfx: Seasons' lake below Sunken City, set $8a) are queued on
+ * the frame after the transition's: captured then, the room kept the unique
+ * graphics of the room the run started in (from the island of the house, set
+ * $0b, the trees of the room beside it in that set's tiles). */
+static int vblank_transfer_queued(const OraclesGhost *g)
+{
+    const OraclesGuestTables *t = oracles_guest_tables(g->guest);
+    if (t->vblank_function_queue_tail.bank == ORACLES_GUEST_ABSENT || t->vblank_function_queue_tail.addr < 0xff80u) return 0;
+    return oracles_guest_read8(g->guest, t->vblank_function_queue_tail) != 0;
+}
+
 /* What the host needs besides the pixels: the map, the registers, the tileset, the state. */
 static void capture_settled(OraclesGhost *g, OraclesGhostResult *result)
 {
@@ -843,10 +861,13 @@ int oracles_ghost_step(OraclesGhost *g, unsigned frame_budget, unsigned max_fram
                 result->guest_frames = g->frames_run;
                 return -1;
             }
-            if (g->settle_pending && g->frames_run > g->settled_frame && !palette_busy) {
-                /* One frame after the transition ended: the vblank handler of
-                 * that frame has drained the DMA queue of the last rows and of
-                 * the unique graphics; the VRAM is the room's. */
+            /* A transfer still queued for the next vblank, for a few frames at most. */
+            const int transfer_queued = vblank_transfer_queued(g) && g->frames_run <= g->settled_frame + SETTLE_TRANSFER_WAIT;
+            if (g->settle_pending && g->frames_run > g->settled_frame && !palette_busy && !transfer_queued) {
+                /* One frame after the transition ended at least, the vblank
+                 * queue empty: the vblank handler has drained the DMA queue
+                 * of the last rows and of the unique graphics; the VRAM is
+                 * the room's. */
                 g->settled = 1;
                 render_terrain(g, result->game_area);
                 capture_settled(g, result);
