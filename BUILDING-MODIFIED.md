@@ -502,3 +502,11 @@ The capture now waits, besides the frame after the transition, for the vblank fu
 player's savestate with Link warped to 0:5e and the band's cache reset: 0:5f now settles a frame later, its tile
 `$168` of bank 1 the lake's (`87 ff c7 ff`), not the island's (`ff 39 d7 d7`).  No test covers it: the suite's ghost
 tests run synthetic code, not the lake's rooms.
+
+## A half hour of rewind
+
+Rewind kept the last minute (3600 states).  It now keeps the last half hour, `REWIND_STATES` 108000 in
+`launcher/session_state.c`, with its byte bound raised to 1 GB (`REWIND_BYTES`).  The history stores each state as its
+XOR difference from the next, a few hundred bytes for a frame of walking, so a half hour is typically some tens of MB;
+past the byte bound the oldest states are let go, as before.  The Options page and the settings' comments say "half
+hour".

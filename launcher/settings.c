@@ -1005,7 +1005,7 @@ int oracles_settings_store(const oracles_settings *s)
                "# Oracle of Ages: Link redrawn): on (an original ROM is played with it, in memory; the ROM stays the original for\n"
                "# every profile, option and savestate) or off (the game as the ROM draws it).\n");
     put(&w, "graphics_patch=%s\n", s->graphics_patch ? "on" : "off");
-    put(&w, "# Rewind: on (a game keeps its last minute; F9 toggles playing it backwards) or off (nothing is kept).  F10\n"
+    put(&w, "# Rewind: on (a game keeps its last half hour; F9 toggles playing it backwards) or off (nothing is kept).  F10\n"
                "# toggles turbo, the game two and a half times as fast, either way.  The triggers can be item hotkeys' buttons\n"
                "# (pad_hotkeyN=lefttrigger or righttrigger).\n");
     put(&w, "rewind=%s\n", s->rewind ? "on" : "off");

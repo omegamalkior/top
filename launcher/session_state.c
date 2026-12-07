@@ -401,7 +401,7 @@ int oracles_session_load_switch_state(session *s, char *message, size_t capacity
 }
 
 /* ---- Rewind -------------------------------------------------------------------------------------------------------
- * The game's last minute, kept a state a frame (rewind.h) while a player plays, and gone back through while the
+ * The game's last half hour, kept a state a frame (rewind.h) while a player plays, and gone back through while the
  * player holds the rewind (the host's on_rewind): each frame the state before is loaded, as a savestate of this very
  * session is, and the frame played from it is shown, so the game is seen running backwards.
  *
@@ -409,8 +409,10 @@ int oracles_session_load_switch_state(session *s, char *message, size_t capacity
  * (oracles_enhanced_view_rewind_state), those the rewind changed drawn again, and the view's observer is put back
  * from the record each kept state carries.  Not while a route is replayed or
  * recorded, which a state loaded would end. */
-#define REWIND_STATES (60u * 60u)                 /* a minute of frames */
-#define REWIND_BYTES ((size_t)192u * 1024u * 1024u)
+/* Half an hour of frames: a frame's difference is a few hundred bytes (a minute about 1 MB, a scroll more), so the
+ * history stays far below its bound of bytes, past which its oldest states are let go. */
+#define REWIND_STATES (30u * 60u * 60u)
+#define REWIND_BYTES ((size_t)1024u * 1024u * 1024u)
 
 void oracles_session_rewind_start(session *s)
 {

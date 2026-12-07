@@ -204,7 +204,7 @@ typedef struct oracles_settings {
      * 2, or off once they were turned on or after three.  Controls' Reset to defaults brings both back.  The 1.3 versions'
      * menu_toast= is read and dropped: the reminder shows again to those who saw its toast. */
     int menu_tip, hotkeys_tip;
-    int rewind;                   /* rewind=on|off: a game keeps its last minute, a state a frame, and F9 (or B held with LB on a
+    int rewind;                   /* rewind=on|off: a game keeps its last half hour, a state a frame, and F9 (or B held with LB on a
                                    * controller, b_combos) goes back through it; on by default */
     int b_combos;                 /* b_combos=on|off: on a controller, B held, then LB rewinds, RB is turbo, R3 is F3's and L3
                                    * opens the menu; off by default */
