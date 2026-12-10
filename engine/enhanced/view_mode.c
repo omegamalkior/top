@@ -189,6 +189,7 @@ static int framed_area(OraclesEnhancedView *v)
     if (v->have_agreed_scroll && scx == v->agreed_scx && scy == v->agreed_scy && v->lag_frames < LAG_FRAMES
         && dx >= -LAG_REACH && dx <= LAG_REACH && dy >= -LAG_REACH && dy <= LAG_REACH) {
         v->lag_frames++;
+        v->lag_dx = (int8_t)dx; v->lag_dy = (int8_t)dy;
         return 0;
     }
     v->have_agreed_scroll = 0;
@@ -227,7 +228,16 @@ OraclesEnhancedMode ev_choose_mode(OraclesEnhancedView *v, int tracking)
     v->have_wave = ob->playing && !loading && !menus && line_scroll_shifts(v, v->line_shift, v->line_shift_y);
     v->shake_history = (v->shake_history << 1) | (unsigned)shaking(v);
     if (room_load || v->have_wave) v->have_agreed_scroll = 0;   /* not judged: no frame to be a lag frame of */
+    v->lag_dx = v->lag_dy = 0;
     const int off_camera = !room_load && !v->have_wave && framed_area(v);
+    /* A lag frame shows the window where the registers it was drawn with put it, a pixel or a few from the camera it
+     * was taken for: the room's image is placed there, the core's window and the band's sources with it, or the whole
+     * room would stand that far aside for the frame (an item taken out by a hotkey, its graphics loaded, while the
+     * game's camera follows Link).  Not in a scroll, whose band follows the window it was reduced from. */
+    if (!off_camera && !ob->in_scroll && (v->lag_dx || v->lag_dy)) {
+        v->observation.window_left += v->lag_dx; v->observation.window_top += v->lag_dy;
+        v->observation.drawn_camera_x += v->lag_dx; v->observation.drawn_camera_y += v->lag_dy;
+    }
     v->framed_load = !v->framed_only && !menus && !off_camera && (ob->loading_room || (ob->playing && (loading || room_load || ob->link_warping)));
     if (v->framed_only || !ob->playing || loading || menus || off_camera || !tracking) return ORACLES_ENHANCED_FRAMED;
     v->framed_load = 0;

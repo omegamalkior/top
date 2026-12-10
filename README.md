@@ -44,7 +44,7 @@ This is a **modified build** of [thibautbus/top](https://github.com/thibautbus/t
 
 14. The sword swung while walking stays with Link instead of flickering a fraction of a pixel off his hand.
 15. A thrown boomerang is no longer taken as something Link holds, which made it tremble and made Link flick back a pixel near its turn.
-16. A lag frame (an item hotkey on a moving platform) keeps the wide world instead of flashing the framed core with its status bar.
+16. A lag frame (an item hotkey on a moving platform) keeps the wide world instead of flashing the framed core with its status bar. It is also placed where the game drew it, so the whole room no longer jumps a pixel sideways for a frame, with a thin strip at its edge, when an item hotkey (the feather) is used while the camera follows Link in a dungeon's large room.
 17. Ricky, Dimitri or Moosh stopped on the line between two rooms is drawn whole, not cut along the line. Waiting past a room's line, he no longer shifts a pixel each time Link takes a step. In a large room, what stands past the game's screen (a companion waiting there) no longer sits a pixel off the ground while the screen scrolls with Link.
 18. The sword or a rod swung across a room's right or bottom line, which has no sprite entry there, is drawn instead of missing.
 19. The rooms of the lake below Sunken City (Seasons) are drawn with their own tiles. Shown beside the house's island, the trees there could take that island's tiles: their lower halves turned to dark arches. The view waited one frame too few for the tiles those rooms load after the scroll.

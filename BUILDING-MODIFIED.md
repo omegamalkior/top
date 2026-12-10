@@ -528,3 +528,20 @@ The core now has `oracles_core_oam_written`, which the transaction calls after w
 does.  mGBA's renderer and SameBoy read the OAM itself as they draw, and need nothing.  Checked on the replay: his
 sprites now step a pixel a frame through the scroll's start, and the sub-pixel layer is refused on no frame (3 before).
 No test covers it: the suite's transition tests do not compare the core's picture of him with the OAM.
+
+## A lag frame placed where it was drawn
+
+Jumping with the feather from an item hotkey in a dungeon's large room, while the game's camera followed Link, moved
+the whole room a pixel sideways for one frame, a thin strip opening at its edge (seen from the player's savestate and
+a capture, both directions).  The hotkey lends the item, whose graphics load on that frame: the game does not finish
+its logic in time, and the LCD draws the frame again with the scroll registers of the frame before (SCX 79), while the
+observation places the window by the camera that frame was taken for (80).  `framed_area` (`view_mode.c`) already
+recognised that as a lag frame and kept the band, but composed it where the camera said, the core's window and the
+band's sources a pixel off what the screen showed.
+
+`ev_choose_mode` now moves the observation's window and drawn camera by the registers' difference on a lag frame
+(`lag_dx`, `lag_dy`), so the room is composed where it was drawn.  Not in a scroll, whose band is reduced from the
+window before the mode is chosen: scrolls are drawn as before.  Checked on the replay with the feather hotkey, walking
+right and left: without the change the room stood a pixel aside on the hotkey's frame (twice), with it on none, and
+the sub-pixel layer is refused on no frame (2 before).  The B button alone, the feather already on it, loads nothing
+and never lagged.  No test covers it: the suite presses no item hotkey in a large room.
