@@ -217,6 +217,7 @@ int oracles_enhanced_view_subpixel(const OraclesEnhancedView *v, int32_t *x, int
                                    const uint32_t **layer, int32_t *layer_x, int32_t *layer_y, uint32_t *layer_w, uint32_t *layer_h,
                                    int32_t *layer_fx, int32_t *layer_fy)
 {
+    if (v->menu_drawn) return 0;
     *x = v->sub_x; *y = v->sub_y;
     *layer_fx = v->sub_layer_fx; *layer_fy = v->sub_layer_fy;
     *band_top = v->band_top; *band_height = v->band_height;

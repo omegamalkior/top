@@ -71,6 +71,7 @@ static void heal_lanes(OraclesEnhancedView *v)
 static void half_switched(void *opaque)
 {
     OraclesEnhancedView *v = opaque;
+    v->menu_held = v->menu_drawn = 0;
     const OraclesCompatProfile *profile = oracles_guest_profile(v->guest);
     ev_lane_serve(v, 0);
     const unsigned lanes = v->lane_count;
@@ -134,7 +135,7 @@ OraclesEnhancedView *oracles_enhanced_view_start(OraclesCore *core, OraclesGuest
     v->shown_width = v->size.width; v->shown_height = v->band_height;
     v->slot_count = NORMAL_SLOTS;
     v->slots = calloc(v->slot_count, sizeof *v->slots);
-    v->surface = calloc((size_t)v->size.width * v->size.height, sizeof *v->surface);
+    v->surface = calloc((size_t)v->size.width * v->size.height, 2u * sizeof *v->surface);
     if (!v->slots || !v->surface) { free(v->slots); free(v->surface); oracles_enhanced_camera_stop(v->camera); free(v); return NULL; }
     const OraclesCompatProfile *profile = oracles_guest_profile(guest);
     v->observer.map_width = oracles_compat_map_width(profile);
@@ -223,10 +224,11 @@ void oracles_enhanced_view_set_size(OraclesEnhancedView *v, OraclesEnhancedSize 
     if (!oracles_enhanced_size_known(size, NULL)) return;
     const unsigned slots = size.width > ORACLES_ENHANCED_NARROW_WIDTH ? SLOTS : NORMAL_SLOTS;
     entry *fresh = calloc(slots, sizeof *fresh);
-    uint32_t *surface = calloc((size_t)size.width * size.height, sizeof *surface);
+    uint32_t *surface = calloc((size_t)size.width * size.height, 2u * sizeof *surface);
     if (!fresh || !surface) { free(fresh); free(surface); return; }   /* the view keeps its size */
     for (unsigned i = 0; i < v->slot_count; i++) free(v->slots[i].settled_state);
     free(v->slots); free(v->surface);
+    v->menu_held = v->menu_drawn = 0;
     v->slots = fresh; v->surface = surface;
     v->size = size;
     v->band_height = v->size.height - v->band_top;
@@ -688,6 +690,187 @@ static unsigned add_large_room_sources(OraclesEnhancedView *v, OraclesEnhancedNe
     return count;
 }
 
+/* Extend the space around the live page without resampling its text,
+ * cursor or map squares. These coordinates are native pixels. */
+enum {
+    PAGE_INVENTORY = 1, PAGE_MAP, PAGE_SAVE, PAGE_APPRAISAL, PAGE_WARP,
+    PAGE_SECRET, PAGE_NAME, PAGE_RING_LINK, PAGE_RESET, PAGE_SECRETS
+};
+
+/* These screens can contain text or a cursor right up to the outer
+ * tiles. Extend only their background colours, keeping all 160 columns. */
+static uint32_t menu_background(const uint32_t *core, unsigned type, unsigned row)
+{
+    const uint32_t *line = core + 160u * row;
+    switch (type) {
+    case PAGE_APPRAISAL:
+        if (row < 16) return core[0];
+        return line[12];
+    case PAGE_WARP:
+        return line[0];
+    case PAGE_SECRET:
+    case PAGE_NAME:
+    case PAGE_RING_LINK:
+        return core[120 * 160 + 32];
+    case PAGE_SECRETS:
+        return core[(row < 96 ? 24 : 102) * 160 + 8];
+    default:
+        return core[0];
+    }
+}
+
+static void draw_menu_page(OraclesEnhancedView *v, const uint32_t *core, unsigned type, int sliding)
+{
+    const unsigned width = v->size.width, height = v->size.height;
+    const unsigned scale = width >= 320 && height >= 288 ? 2u : 1u;
+    const unsigned w = (width + scale - 1) / scale, h = (height + scale - 1) / scale;
+    const unsigned left = (w - 160) / 2, top = (h - 144) / 2;
+    const unsigned bar = type == PAGE_INVENTORY ? ORACLES_ENHANCED_HUD_HEIGHT : 0;
+    const int dungeon = type == PAGE_MAP && v->observation.large
+        && oracles_guest_read8(v->guest, oracles_guest_tables(v->guest)->dungeon_index) != 0xffu;
+    const int quest = bar && oracles_guest_read8(v->guest, oracles_guest_tables(v->guest)->inventory_submenu) == 2;
+    if (bar) {
+        OraclesEnhancedCompose in = {0};
+        in.mode = ORACLES_ENHANCED_WORLD;
+        in.size = v->size;
+        in.border = core[0];
+        in.hud_fill = ev_hud_fill(v, in.mode, 0);
+        in.hud_place = ev_hud_place(v, in.mode, 0);
+        oracles_enhanced_compose_hud(core, &in, v->surface);
+        if (v->band_top) ev_draw_hotbar(v);
+    }
+    for (unsigned dy = bar; dy < height; dy++) {
+        uint32_t *dst = v->surface + dy * width;
+        const unsigned y = dy / scale;
+        const int inside = y >= top + bar && y < top + 144;
+        const unsigned row = inside ? y - top : y < top + bar ? 0 : 143;
+        const uint32_t *line = core + 160 * row;
+        /* A sliding inventory page scrolls the edges too. Keep the last
+         * stationary rails until the new page is in place. */
+        if (bar && sliding && inside) {
+            for (unsigned x = 0; x < 160 * scale; x++) dst[left * scale + x] = line[x / scale];
+            continue;
+        }
+        const uint32_t margin = menu_background(core, type, row);
+        const int divider = bar && !memcmp(line + 8, line + 16, 8 * sizeof *line);
+        for (unsigned dx = 0; dx < width; dx++) {
+            const unsigned x = dx / scale;
+            const unsigned edge = x < w / 2 ? x : w - 1 - x;
+            const unsigned side = x < w / 2 ? edge : 159u - edge;   /* used only within the outer 32 pixels */
+            const unsigned sx = x - left;   /* outside to the left wraps above 159 */
+            if (bar) {
+                if (!inside) dst[dx] = edge < 8 ? core[(24 + (y & 7)) * 160 + side] : core[120 * 160 + 12];
+                else if (sx >= 8 && (sx < 152 || (quest && sx < 160 && row < 120))) dst[dx] = line[sx];
+                else if (edge < 8) dst[dx] = line[side];
+                else dst[dx] = divider ? line[8 + (sx & 7)] : core[120 * 160 + 12];
+            } else if (dungeon) {
+                /* Its left 64 pixels are the floor selector and legend.
+                 * Two eight-pixel posts frame the scrolling map. Keep
+                 * the live stack of floors intact, including both arrows. */
+                const unsigned split = w / 2 - 16;
+                const unsigned legend = (split - 64) / 2;
+                const unsigned map = split + (w - split - 80) / 2;
+                if (x < split) {
+                    if (inside && x - legend < 64) dst[dx] = line[x - legend];
+                    else dst[dx] = line[0];
+                } else if (x < split + 8) dst[dx] = line[64 + x - split];
+                else if (x >= w - 8) dst[dx] = line[160 + x - w];
+                else if (inside && x - map < 80) dst[dx] = line[72 + x - map];
+                else dst[dx] = line[72];
+            } else if (type == PAGE_MAP) {
+                /* Only the outer scenery, beyond the 16 by 16 grid. */
+                if (inside && sx < 160) dst[dx] = line[sx];
+                else dst[dx] = line[(x < w / 2 ? 0 : 152) + (sx & 7)];
+            } else if (type == PAGE_SAVE) {
+                /* Anchor the trees at the sides and the title at the top.
+                 * Leave the complete stack of choices around the centre. */
+                const unsigned sy = y < 40 ? y : h - y <= 24 ? 144 - (h - y) :
+                                    inside && row >= 40 && row < 120 ? row : 40;
+                const uint32_t *tree = core + 160 * sy;
+                if (edge < 32) dst[dx] = tree[side];
+                else if (sy < 24) dst[dx] = tree[sx >= 56 && sx < 104 ? sx : 32 + (sx & 15)];
+                else if (inside && row >= 40 && row < 120 && sx >= 32 && sx < 128) dst[dx] = line[sx];
+                else dst[dx] = core[80 * 160 + 24];
+            } else {
+                dst[dx] = inside && sx < 160 ? line[sx] : margin;
+            }
+        }
+    }
+}
+
+/* The game replaces the entire tile map when Start or Select opens. Keep
+ * the previous world, including its camera reducer and fractional offsets,
+ * until the game has finished restoring that map. The second half of the
+ * surface is a clean backing store, never a previous menu page. */
+static int compose_menu(OraclesEnhancedView *v)
+{
+    const OraclesGuestTables *t = oracles_guest_tables(v->guest);
+    const unsigned menu = oracles_guest_read8(v->guest, t->opened_menu_type);
+    /* Save & Quit resets the game. Its last page can still be on the LCD
+     * when WRAM is cleared. Hold that page through the reset frame, then
+     * fill the entire surface with the blank until the first logo. */
+    if (!menu && !v->framed_only && v->menu_drawn == PAGE_SAVE &&
+        oracles_guest_read8(v->guest, t->game_state) == 0) {
+        const uint32_t *screen = oracles_core_pixels(v->core);
+        if (screen) {
+            unsigned n = 1;
+            while (n < ORACLES_ENHANCED_CORE_WIDTH * ORACLES_PPU_HEIGHT && screen[n] == screen[0]) n++;
+            if (n == ORACLES_ENHANCED_CORE_WIDTH * ORACLES_PPU_HEIGHT) {
+                v->menu_held = 2;
+                for (size_t i = 0; i < (size_t)v->size.width * v->size.height; i++) v->surface[i] = screen[0];
+                return 1;
+            }
+            if (v->menu_held == 1) {
+                v->menu_held = 2;
+                return 1;
+            }
+        }
+    }
+    if (!menu || v->framed_only || t->menu_load_state.bank == ORACLES_GUEST_ABSENT) {
+        v->menu_held = v->menu_drawn = 0;
+        return 0;
+    }
+    const unsigned w = v->size.width, h = v->size.height;
+    const size_t pixels = (size_t)w * h;
+    uint32_t *back = v->surface + pixels;
+    if (!v->menu_held) {
+        /* A state loaded inside a menu has no preceding world to reuse. */
+        if (v->have_view) memcpy(back, v->surface, pixels * sizeof *back);
+        else for (size_t i = 0; i < pixels; i++) back[i] = BORDER_COLOUR;
+        v->menu_layer_w = v->sub_layer_w;
+        v->menu_layer_h = v->sub_layer_h;
+        v->menu_floating = v->floating_layered;
+        v->menu_held = 1;
+    }
+    v->wide_shown = v->scaled_shown = v->enlarged_noted = 0;
+    v->sub_layer_w = v->menu_layer_w;
+    v->sub_layer_h = v->menu_layer_h;
+    v->floating_layered = v->menu_floating;
+
+    /* 0 and 3 are the outgoing and returning gameplay fades. The core
+     * contains a second, differently framed picture of the room there. */
+    const unsigned phase = oracles_guest_read8(v->guest, t->menu_load_state);
+    const uint32_t *core = oracles_core_pixels(v->core);
+    const unsigned previous = v->menu_drawn;
+    v->menu_drawn = core && (phase == 1 || phase == 2) ? menu : 0;
+    if (!v->menu_drawn) {
+        memcpy(v->surface, back, pixels * sizeof *back);
+        return 1;
+    }
+
+    /* The game changes the type one frame before it replaces the inventory
+     * tiles with the save artwork. Keep that last inventory page intact. */
+    const int sliding = previous == PAGE_INVENTORY && menu == PAGE_INVENTORY
+        && oracles_guest_read8(v->guest, t->menu_active_state) == 3;
+    if (!(menu == PAGE_SAVE && previous == PAGE_INVENTORY))
+        draw_menu_page(v, core, menu, sliding);
+    /* The host draws these after the surface. No player sprite or floating
+     * button may be placed over a page or its pointer. */
+    v->sub_layer_w = v->sub_layer_h = 0;
+    v->floating_layered = 0;
+    return 1;
+}
+
 const uint32_t *oracles_enhanced_view_compose(OraclesEnhancedView *v, OraclesEnhancedMode *mode_out, int32_t *camera_x_out, int32_t *camera_y_out)
 {
     int32_t camera_x = 0, camera_y = 0;
@@ -699,6 +882,12 @@ const uint32_t *oracles_enhanced_view_compose(OraclesEnhancedView *v, OraclesEnh
         return v->surface;
     }
     v->passage_loaded = 0;
+    if (compose_menu(v)) {
+        if (mode_out) *mode_out = ORACLES_ENHANCED_WORLD;
+        if (camera_x_out) *camera_x_out = v->view_left;
+        if (camera_y_out) *camera_y_out = v->view_top;
+        return v->surface;
+    }
     ev_apply_band(v);
     heal_lanes(v);
     if (v->half_cache_check) {   /* nothing the view held of the other half survives the switch */
@@ -982,7 +1171,7 @@ const uint32_t *oracles_enhanced_view_frame_source(void *opaque)
 int oracles_enhanced_view_framed_crop(void *opaque, uint32_t rect[4])
 {
     const OraclesEnhancedView *v = opaque;
-    if (v->have_view || v->framed_load) return 0;
+    if (v->menu_held || v->have_view || v->framed_load) return 0;
     rect[0] = oracles_enhanced_hud_x(v->size);   /* as the compositor frames it */
     rect[1] = (v->size.height - ORACLES_PPU_HEIGHT) / 2u;
     rect[2] = ORACLES_ENHANCED_CORE_WIDTH;
