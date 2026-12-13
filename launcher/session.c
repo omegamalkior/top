@@ -473,11 +473,19 @@ static void read_graphics_patch(session *s, const OraclesSessionOptions *o)
     if (base) snprintf(path, sizeof path, "%s%s", base, name);
     if (!path[0] || !file_exists(path)) {
         /* Beside the ROM. */
-        snprintf(path, sizeof path, "%s", o->rom_path ? o->rom_path : "");
-        char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
-        char *end = slash > back ? slash : back;
-        if (!end) return;
-        snprintf(end + 1, sizeof path - (size_t)(end + 1 - path), "%s", name);
+        const char *rom = o->rom_path;
+        if (!rom || !*rom) return;
+        const char *end = strrchr(rom, '/'), *back = strrchr(rom, '\\');
+        if (back && (!end || back > end)) end = back;
+        /* A bare filename is relative to the working directory. Keep the
+         * drive prefix for a Windows drive-relative path such as C:game.gbc. */
+        size_t prefix = end ? (size_t)(end + 1 - rom) : 0;
+#ifdef _WIN32
+        if (!end && rom[1] == ':') prefix = 2;
+#endif
+        if (prefix + strlen(name) >= sizeof path) return;
+        memcpy(path, rom, prefix);
+        strcpy(path + prefix, name);
         if (!file_exists(path)) return;
     }
     char error[256] = "";
