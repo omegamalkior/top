@@ -967,7 +967,7 @@ struct OraclesEnhancedView {
 #define SUB_SLOTS 64u
     uint32_t sub_slot_frame[SUB_SLOTS];   /* a special object's slot: the frame after the one it was last weighed on (0: never), */
     int32_t sub_slot_dx[SUB_SLOTS], sub_slot_dy[SUB_SLOTS];   /* and how far from Link it stood then, in 256ths of a pixel */
-    int menu_held, menu_drawn;
+    int menu_held, menu_drawn, menu_sliding;
     unsigned menu_layer_w, menu_layer_h;
     int menu_floating;
 };

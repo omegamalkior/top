@@ -71,7 +71,7 @@ static void heal_lanes(OraclesEnhancedView *v)
 static void half_switched(void *opaque)
 {
     OraclesEnhancedView *v = opaque;
-    v->menu_held = v->menu_drawn = 0;
+    v->menu_held = v->menu_drawn = v->menu_sliding = 0;
     const OraclesCompatProfile *profile = oracles_guest_profile(v->guest);
     ev_lane_serve(v, 0);
     const unsigned lanes = v->lane_count;
@@ -228,7 +228,7 @@ void oracles_enhanced_view_set_size(OraclesEnhancedView *v, OraclesEnhancedSize 
     if (!fresh || !surface) { free(fresh); free(surface); return; }   /* the view keeps its size */
     for (unsigned i = 0; i < v->slot_count; i++) free(v->slots[i].settled_state);
     free(v->slots); free(v->surface);
-    v->menu_held = v->menu_drawn = 0;
+    v->menu_held = v->menu_drawn = v->menu_sliding = 0;
     v->slots = fresh; v->surface = surface;
     v->size = size;
     v->band_height = v->size.height - v->band_top;
@@ -747,7 +747,8 @@ static void draw_menu_page(OraclesEnhancedView *v, const uint32_t *core, unsigne
         const uint32_t *line = core + 160 * row;
         /* A sliding inventory page scrolls the edges too. Keep the last
          * stationary rails until the new page is in place. */
-        if (bar && sliding && inside) {
+        if (bar && sliding) {
+            if (!inside) continue;
             for (unsigned x = 0; x < 160 * scale; x++) dst[left * scale + x] = line[x / scale];
             continue;
         }
@@ -827,7 +828,7 @@ static int compose_menu(OraclesEnhancedView *v)
         }
     }
     if (!menu || v->framed_only || t->menu_load_state.bank == ORACLES_GUEST_ABSENT) {
-        v->menu_held = v->menu_drawn = 0;
+        v->menu_held = v->menu_drawn = v->menu_sliding = 0;
         return 0;
     }
     const unsigned w = v->size.width, h = v->size.height;
@@ -852,18 +853,24 @@ static int compose_menu(OraclesEnhancedView *v)
     const unsigned phase = oracles_guest_read8(v->guest, t->menu_load_state);
     const uint32_t *core = oracles_core_pixels(v->core);
     const unsigned previous = v->menu_drawn;
+    const int was_sliding = v->menu_sliding;
+    v->menu_sliding = 0;
     v->menu_drawn = core && (phase == 1 || phase == 2) ? menu : 0;
     if (!v->menu_drawn) {
         memcpy(v->surface, back, pixels * sizeof *back);
         return 1;
     }
 
+    /* Both games clear the slide state one frame before the last scrolled
+     * image leaves the PPU. Keep the surrounding artwork stationary for
+     * that frame too, while still drawing the live page in the centre. */
+    if (previous == PAGE_INVENTORY && menu == PAGE_INVENTORY)
+        v->menu_sliding = oracles_guest_read8(v->guest, t->menu_active_state) == 3;
+
     /* The game changes the type one frame before it replaces the inventory
      * tiles with the save artwork. Keep that last inventory page intact. */
-    const int sliding = previous == PAGE_INVENTORY && menu == PAGE_INVENTORY
-        && oracles_guest_read8(v->guest, t->menu_active_state) == 3;
     if (!(menu == PAGE_SAVE && previous == PAGE_INVENTORY))
-        draw_menu_page(v, core, menu, sliding);
+        draw_menu_page(v, core, menu, v->menu_sliding || was_sliding);
     /* The host draws these after the surface. No player sprite or floating
      * button may be placed over a page or its pointer. */
     v->sub_layer_w = v->sub_layer_h = 0;

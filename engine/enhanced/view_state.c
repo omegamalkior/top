@@ -295,7 +295,7 @@ void ev_half_forget(OraclesEnhancedView *v)
  * as it is now, as after a frame played (ev_invalidate_by_reads), and what the rewind undid goes alone. */
 static void forget_rooms_at_load(OraclesEnhancedView *v, int keep_rooms)
 {
-    v->menu_held = v->menu_drawn = 0;
+    v->menu_held = v->menu_drawn = v->menu_sliding = 0;
     v->scroll_loaded = 0;   /* the scroll the state was saved in, its own record (oracles_enhanced_view_load_scroll_state) */
     oracles_enhanced_tint_forget(v->tint_memories);   /* a scene's tint is taken afresh */
     v->transition_mix = 0;
