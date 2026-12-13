@@ -889,6 +889,8 @@ const uint32_t *oracles_enhanced_view_compose(OraclesEnhancedView *v, OraclesEnh
         return v->surface;
     }
     v->passage_loaded = 0;
+    const int returning_from_menu = v->menu_held == 1 && !v->menu_drawn &&
+        v->have_view && !v->framed_only;
     if (compose_menu(v)) {
         if (mode_out) *mode_out = ORACLES_ENHANCED_WORLD;
         if (camera_x_out) *camera_x_out = v->view_left;
@@ -1002,6 +1004,17 @@ const uint32_t *oracles_enhanced_view_compose(OraclesEnhancedView *v, OraclesEnh
     in.colours = v->colours;
     for (unsigned d = 0; d < 4; d++) v->shown[d] = 0;
     in.mode = ev_choose_mode(v, tracking);
+    /* Let the observer consume the first LCD frame after the inventory.
+     * At a jump boundary it can be too early to track the world. Show
+     * the already restored band once, without postponing reacquisition. */
+    if (returning_from_menu && in.mode == ORACLES_ENHANCED_FRAMED &&
+        !v->framed_load && !v->observation.in_transition &&
+        (oracles_guest_read8(v->guest, oracles_guest_tables(v->guest)->link_in_air) & 2u)) {
+        if (mode_out) *mode_out = ORACLES_ENHANCED_WORLD;
+        if (camera_x_out) *camera_x_out = v->view_left;
+        if (camera_y_out) *camera_y_out = v->view_top;
+        return v->surface;
+    }
     OraclesEnhancedNeighbour nbs[SLOTS + 4u];   /* the cached rooms in view, the scroll's capture, a large room's three sources */
     for (unsigned n = 0; n < sizeof v->backgrounds / sizeof v->backgrounds[0]; n++) v->backgrounds[n].drawn = 0;
     v->background_count = 0;
