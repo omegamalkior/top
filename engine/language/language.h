@@ -279,6 +279,8 @@ typedef struct OraclesLanguageLayout {
  * fixed advance and the lines when they are not the game's, and the kept texts of the image of `revision`
  * (config/vwf_keep_<game>.tsv); a savestate taken within a text laid out is tied to it. */
 void oracles_language_layout_digest(const OraclesLanguageLayout *layout, OraclesRomRevision revision, char out[41]);
+/* Read compatibility for states written by builds embedding Windows line endings. */
+int oracles_language_layout_crlf_digest(const OraclesLanguageLayout *layout, OraclesRomRevision revision, char out[41]);
 
 /* The image with `language` composed into it, from the US ROM of the pack's game, possibly with the mods' houses
  * (mod.h), laid out by `layout` (NULL: the game's layout): a buffer the caller frees.  -1 with the reason when the image

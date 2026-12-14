@@ -327,8 +327,13 @@ static int load_state_from(session *s, const char *path, char *message, size_t c
         fprintf(stderr, "oracles: %s\n", detail);
         refused = 1;
     }
+    /* Only this read may use the matching Windows identity. The live session,
+     * subsequent saves and rewind always keep the canonical identity. */
+    OraclesStateInfo expected = s->state_info;
+    if (!refused && mods_read && oracles_language_session_crlf_state(s->language, s->info.revision, expected.mods, saved_mods))
+        expected.mods = saved_mods;
     if (!refused && mods_read
-        && oracles_state_text_refusal(saved_mods, s->state_info.mods, s->enhanced, s->settings && s->settings->compact_text,
+        && oracles_state_text_refusal(saved_mods, expected.mods, s->enhanced, s->settings && s->settings->compact_text,
                                       s->settings && s->settings->text_box_wide && oracles_compat_host_text_box(s->profile), message, capacity, detail,
                                       sizeof detail)) {
         fprintf(stderr, "oracles: %s\n", detail);
@@ -352,7 +357,7 @@ static int load_state_from(session *s, const char *path, char *message, size_t c
         return restarting;
     }
     int ok = 0;
-    if (oracles_state_deserialize(s->core, &s->state_info, data, size, &host_state, &host_state_size, error, sizeof error) == 0) {
+    if (oracles_state_deserialize(s->core, &expected, data, size, &host_state, &host_state_size, error, sizeof error) == 0) {
         fprintf(stderr, "oracles: state loaded from %s\n", path);
         state_loaded(s, data, size, 0);
         ok = 1;

@@ -248,6 +248,13 @@ static void test_keep(void)
     oracles_language_layout_digest(&layout, ORACLES_ROM_REVISION_AGES_US, ages);
     oracles_language_layout_digest(&layout, ORACLES_ROM_REVISION_MOONRISE_1_0_6, moonrise);
     CHECK(strcmp(ages, moonrise) != 0);
+    /* Golden layout identifiers from LF and CRLF checkouts of the same table. */
+    const OraclesLanguageLayout wide = { 192u, 0, 2u, NULL };
+    char canonical[41], windows[41];
+    oracles_language_layout_digest(&wide, ORACLES_ROM_REVISION_SEASONS_US, canonical);
+    CHECK(oracles_language_layout_crlf_digest(&wide, ORACLES_ROM_REVISION_SEASONS_US, windows));
+    CHECK(!strcmp(canonical, "76896e7766997f16dc393b7a19167e31212faa73"));
+    CHECK(!strcmp(windows, "e66334a9fb9aae13aca248020674cfaa0d071ec1"));
 }
 
 int main(void)

@@ -137,29 +137,47 @@ const char *language_keep_table_half(OraclesRomRevision revision, OraclesGame fa
     return language_keep_table(family == ORACLES_GAME_SEASONS ? ORACLES_ROM_REVISION_SEASONS_US : ORACLES_ROM_REVISION_AGES_US);
 }
 
-void oracles_language_layout_digest(const OraclesLanguageLayout *layout, OraclesRomRevision revision, char out[41])
+static int layout_digest(const OraclesLanguageLayout *layout, OraclesRomRevision revision, int crlf, char out[41])
 {
     const char *table = language_keep_table(revision), *ages = language_keep_table_half(revision, ORACLES_GAME_AGES);
     char *both = NULL;
     if (ages != table) {   /* an image of two games: both halves' */
         const char *seasons = language_keep_table_half(revision, ORACLES_GAME_SEASONS);
-        if (!(both = malloc(strlen(ages) + strlen(seasons) + 1u))) { snprintf(out, 41, "%040u", 0u); return; }
+        if (!(both = malloc(strlen(ages) + strlen(seasons) + 1u))) return 0;
         memcpy(both, ages, strlen(ages));
         memcpy(both + strlen(ages), seasons, strlen(seasons) + 1u);
         table = both;
     }
     const size_t n = strlen(table);
-    char *bytes = malloc(n + 64u);
-    if (!bytes) { free(both); snprintf(out, 41, "%040u", 0u); return; }
+    char *bytes = malloc((crlf ? 2u : 1u) * n + 64u);
+    if (!bytes) { free(both); return 0; }
     const unsigned lines = layout && layout->lines ? layout->lines : 2u;
     char extra[32] = "";
     if (layout && layout->fixed) snprintf(extra, sizeof extra, " fixed");
     if (lines != 2u) snprintf(extra + strlen(extra), sizeof extra - strlen(extra), " lines %u", lines);
     const int head = snprintf(bytes, 64u, "layout %u width %u%s\n", ORACLES_LANGUAGE_LAYOUT_REVISION, layout ? layout->width : 0u, extra);
-    memcpy(bytes + head, table, n);
-    oracles_sha1_hex((const uint8_t *)bytes, (size_t)head + n, out);
+    /* language_keep_parse ignores CR before LF. Hash the same text on every
+     * platform, retaining the historical LF header even for a CRLF table. */
+    size_t used = (size_t)head;
+    for (size_t i = 0; i < n; ++i) {
+        if (table[i] == '\r' && table[i + 1] == '\n') continue;
+        if (crlf && table[i] == '\n') bytes[used++] = '\r';
+        bytes[used++] = table[i];
+    }
+    oracles_sha1_hex((const uint8_t *)bytes, used, out);
     free(bytes);
     free(both);
+    return 1;
+}
+
+void oracles_language_layout_digest(const OraclesLanguageLayout *layout, OraclesRomRevision revision, char out[41])
+{
+    if (!layout_digest(layout, revision, 0, out)) snprintf(out, 41, "%040u", 0u);
+}
+
+int oracles_language_layout_crlf_digest(const OraclesLanguageLayout *layout, OraclesRomRevision revision, char out[41])
+{
+    return layout_digest(layout, revision, 1, out);
 }
 
 int language_keep_has(const language_keep *keep, OraclesLanguage language, unsigned id)

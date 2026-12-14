@@ -352,6 +352,22 @@ void oracles_language_layout_word(const OraclesLanguageLayout *layout, OraclesRo
     else snprintf(out, capacity, "text-%s-%ux%u@%s", layout->fixed ? "classic" : "compact", layout->width, lines, digest);
 }
 
+int oracles_language_session_crlf_state(const OraclesLanguageSession *s, OraclesRomRevision revision, const char *current, const char *saved)
+{
+    if (!s || !s->layout_identity[0] || !strcmp(current, saved)) return 0;
+    const char *word = strstr(current, s->layout_identity);
+    if (!word || (word != current && word[-1] != ',')) return 0;
+    const char *end = word + strlen(s->layout_identity);
+    if ((*end && *end != ',') || strlen(current) != strlen(saved)) return 0;
+    const char *digest = strchr(word, '@');
+    if (!digest || end - digest != 41) return 0;
+    const size_t prefix = (size_t)(digest + 1 - current);
+    char alternate[41];
+    return !memcmp(current, saved, prefix) && !strcmp(end, saved + prefix + 40)
+        && oracles_language_layout_crlf_digest(&s->layout, revision, alternate)
+        && !memcmp(saved + prefix, alternate, 40);
+}
+
 int oracles_language_session_compose(OraclesLanguageSession *session, uint8_t **rom, size_t *rom_size, char *error, size_t capacity)
 {
     uint8_t *image = NULL;
