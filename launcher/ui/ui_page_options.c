@@ -34,6 +34,7 @@ static const char *const n_hardware[] = { "GBC", "GBA" };
 
 #define GAMBATTE_NOTE "Used by the Gambatte core (Display \xe2\x80\xba Core)."
 #define NEXT_GAME "Used by the next game started."
+#define LIVE_HUD "Applies when you resume play."
 
 static const option_row rows[ORACLES_OPTIONS] = {
     [ORACLES_OPTION_SKIP_LAUNCHER] = { "Skip the launcher",
@@ -92,16 +93,16 @@ static const option_row rows[ORACLES_OPTIONS] = {
         "With Pause when unfocused on, pause silently and resume when focus returns.", NEXT_GAME, 2, v_two, n_off_on, "" },
     [ORACLES_OPTION_HUD_HEARTS] = { "Large hearts",
         "Keep hearts at game size on half-scale Floating panels.",
-        "Keep hearts at game size on half-scale Floating panels.", NEXT_GAME, 2, v_two, n_off_on, "" },
+        "Keep hearts at game size on half-scale Floating panels.", LIVE_HUD, 2, v_two, n_off_on, "" },
     [ORACLES_OPTION_HUD_SWAP] = { "Items at top",
         "Put items at top right and rupees at bottom left in the Floating HUD.",
-        "Put items at top right and rupees at bottom left in the Floating HUD.", NEXT_GAME, 2, v_two, n_off_on, "" },
+        "Put items at top right and rupees at bottom left in the Floating HUD.", LIVE_HUD, 2, v_two, n_off_on, "" },
     [ORACLES_OPTION_HUD_GRID] = { "Compact grid",
         "Tighten Floating hotkey spacing and show ten cells on a controller.",
-        "Tighten Floating hotkey spacing and show ten cells on a controller.", NEXT_GAME, 2, v_two, n_off_on, "" },
+        "Tighten Floating hotkey spacing and show ten cells on a controller.", LIVE_HUD, 2, v_two, n_off_on, "" },
     [ORACLES_OPTION_HUD_INSET] = { "Inset panels",
         "Keep Near Floating panels inside the central 240 pixels in 16:9.",
-        "Keep Near Floating panels inside the central 240 pixels in 16:9.", NEXT_GAME, 2, v_two, n_off_on, "" },
+        "Keep Near Floating panels inside the central 240 pixels in 16:9.", LIVE_HUD, 2, v_two, n_off_on, "" },
 };
 
 const char oracles_options_change[] = "Change";

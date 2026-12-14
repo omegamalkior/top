@@ -807,6 +807,12 @@ static void more_options(void)
     nav.more[ORACLES_OPTION_SOUND_DELAY] = 70;
     /* Around, and the four shown. */
     CHECK(ORACLES_OPTIONS == 22 && oracles_options_top(&nav) == 0);
+    for (unsigned i = ORACLES_OPTION_HUD_HEARTS; i <= ORACLES_OPTION_HUD_INSET; ++i) {
+        CHECK(strstr(oracles_options_help_note(i), "resume") != NULL);
+        CHECK(oracles_options_click(&nav, i, 1) == ORACLES_HOME_STORE && nav.more[i]);
+        CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && !nav.more[i]);
+    }
+    nav.row = 0;
     CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTIONS - 1 && oracles_options_top(&nav) == 20);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 0);
     for (unsigned i = 1; i < ORACLES_OPTIONS; i++) {

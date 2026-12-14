@@ -55,6 +55,11 @@ static void move_again(session *s)
 static int pause_settings_changed(void *opaque)
 {
     session *s = opaque;
+    /* More options is stored before this callback. Floating panels stay hidden
+     * behind the menu and are laid out afresh on the first frame after Resume. */
+    if (s->view)
+        oracles_enhanced_view_set_floating_options(s->view, s->settings->hud_hearts, s->settings->hud_swap,
+                                                   s->settings->hud_grid, s->settings->hud_inset);
     OraclesSessionApplied applied = { s->colour_setting, s->sdl.fill, s->view ? oracles_enhanced_view_hud(s->view) : -1, s->sdl.screen_margin,
                                       s->view && oracles_compat_text_size(s->profile) ? (int)oracles_enhanced_view_text_size(s->view) : -1,
                                       s->swim_setting, s->hotkeys_game, s->hotkeys_setting, s->text_speed_setting, s->vsync_setting,

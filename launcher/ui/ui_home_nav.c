@@ -176,7 +176,7 @@ unsigned oracles_home_items(const OraclesHomeNav *nav, OraclesHomeItem items[ORA
         /* The session's own: the reduced menu keeps it too. */
         if (nav->achievements.active) items[n++] = item(ORACLES_HOME_ITEM_ACHIEVEMENTS, "Achievements", NULL, 0, NULL);
 #endif
-        /* More options, the launcher's page, for the next game started: with the settings, not in the reduced menu, and
+        /* More options, shared with the launcher: with the settings, not in the reduced menu, and
          * only for a nav filled from the settings (its sound delay never 0), which alone can show and store them. */
         if (!nav->narrow && nav->more[ORACLES_OPTION_SOUND_DELAY]) items[n++] = item(ORACLES_HOME_ITEM_MORE, oracles_about_more_label, NULL, 0, NULL);
         items[n++] = item(ORACLES_HOME_ITEM_QUIT_GAME, nav->quit_exits ? "Quit game" : "Quit to launcher", NULL, 0, NULL);
