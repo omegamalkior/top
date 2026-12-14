@@ -143,6 +143,29 @@ static void lay_out(const OraclesFloatingInput *in, OraclesFloatingLayout *out);
 void oracles_floating_layout(const OraclesFloatingInput *in, OraclesFloatingLayout *out)
 {
     lay_out(in, out);
+    /* Move the group as a unit so both controller layouts keep their button order.
+     * Preserve touch clearance and fall back to the lower corner on narrow screens. */
+    if (in->swap && !in->avoid_count && out->count >= 3u) {
+        OraclesFloatingPanel *hearts = out->panels, *money = hearts + 1;
+        int32_t left = out->panels[2].x, right = left, top = out->panels[2].y;
+        for (unsigned i = 2; i < out->count; ++i) {
+            const OraclesFloatingPanel *p = &out->panels[i];
+            if (p->x < left) left = p->x;
+            if (p->x + p->w > right) right = p->x + p->w;
+            if (p->y < top) top = p->y;
+        }
+        const int32_t dx = (int32_t)in->width - hearts->x - right;
+        if (left + dx >= hearts->x + hearts->w + 2) {
+            money->x = hearts->x;
+            money->y = (int32_t)in->height - hearts->y - money->h;
+            money->top = 0;
+            for (unsigned i = 2; i < out->count; ++i) {
+                out->panels[i].x += dx;
+                out->panels[i].y += hearts->y - top;
+                out->panels[i].top = 1;
+            }
+        }
+    }
     anchor(in, out);
 }
 
@@ -161,7 +184,8 @@ static void lay_out(const OraclesFloatingInput *in, OraclesFloatingLayout *out)
     const unsigned hearts = in->hearts && in->hearts <= 2u * per_row ? in->hearts : 2u * per_row;
     out->hearts_cols = hearts < per_row ? hearts : per_row;
     out->hearts_rows = hearts > per_row ? 2u : 1u;
-    const int32_t hearts_w = (int32_t)(8u * out->hearts_cols) + 2 * pad, hearts_h = (int32_t)(8u * out->hearts_rows) + 2 * pad;
+    out->hearts_scale = in->large_hearts && !in->avoid_count && W >= 320 ? 2u : 1u;
+    const int32_t hearts_w = (int32_t)(8u * out->hearts_cols * out->hearts_scale) + 2 * pad, hearts_h = (int32_t)(8u * out->hearts_rows * out->hearts_scale) + 2 * pad;
     add(out, ORACLES_FLOATING_HEARTS, 0, m, m, hearts_w, hearts_h, 1);
     /* The touch controls: the pause at the top-right, the rectangle whose right edge is the furthest right among those in
      * the top half; the money left of it. */
@@ -183,8 +207,10 @@ static void lay_out(const OraclesFloatingInput *in, OraclesFloatingLayout *out)
         return;
     }
     /* Use the native six tiles unless at least one additional controller slot is bound. */
-    if (in->keyboard || !(in->pad_keys[4][0] || in->pad_keys[5][0] || in->pad_keys[6][0] || in->pad_keys[7][0])) {
-        const int32_t tw = (int32_t)ORACLES_FLOATING_TILE_W, th = (int32_t)ORACLES_FLOATING_TILE_H, gap = (int32_t)ORACLES_FLOATING_TILE_GAP;
+    if (in->keyboard || (!in->compact && !(in->pad_keys[4][0] || in->pad_keys[5][0] || in->pad_keys[6][0] || in->pad_keys[7][0]))) {
+        const int32_t tw = in->compact ? 32 : (int32_t)ORACLES_FLOATING_TILE_W;
+        const int32_t th = in->compact ? 18 : (int32_t)ORACLES_FLOATING_TILE_H;
+        const int32_t gap = in->compact ? 2 : (int32_t)ORACLES_FLOATING_TILE_GAP;
         const int32_t top = H - m - 3 * th - 2 * gap, columns = in->keyboard ? 2 : 3;
         const int32_t left = in->right ? W - m - columns * tw - (columns - 1) * gap : m;
         for (unsigned slot = 0; slot < 6u; slot++) {

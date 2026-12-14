@@ -138,8 +138,8 @@ static void ground(OraclesEnhancedView *v, const OraclesFloatingPanel *p, unsign
 
 /* The bar's pixels of w x h from (bx, by) at (x, y), its background left out: a pixel of the background's colour that
  * no sprite covers (the core's image shows the bar's own colour there). */
-static void bar_block(OraclesEnhancedView *v, const OraclesEnhancedBar *bar, uint16_t background, const uint32_t *core, unsigned bx, unsigned by, unsigned w,
-                      unsigned h, int32_t x, int32_t y, unsigned alpha)
+static void bar_block_scaled(OraclesEnhancedView *v, const OraclesEnhancedBar *bar, uint16_t background, const uint32_t *core, unsigned bx, unsigned by, unsigned w,
+                             unsigned h, int32_t x, int32_t y, unsigned alpha, unsigned scale)
 {
     for (unsigned row = 0; row < h; row++)
         for (unsigned col = 0; col < w; col++) {
@@ -148,7 +148,9 @@ static void bar_block(OraclesEnhancedView *v, const OraclesEnhancedBar *bar, uin
             const uint16_t colour = oracles_enhanced_bar_pixel(bar, cx, cy, NULL);
             const uint32_t shown = core[cy * ORACLES_ENHANCED_CORE_WIDTH + cx];
             if (colour == background && shown == core_colour(v, colour)) continue;
-            put(v, x + (int32_t)col, y + (int32_t)row, shown, alpha);
+            for (unsigned dy = 0; dy < scale; ++dy)
+                for (unsigned dx = 0; dx < scale; ++dx)
+                    put(v, x + (int32_t)(col * scale + dx), y + (int32_t)(row * scale + dy), shown, alpha);
         }
 }
 
@@ -219,6 +221,14 @@ static int meets(const OraclesEnhancedView *v, const OraclesFloatingPanel *p, co
 
 void oracles_enhanced_view_set_floating_neutral(OraclesEnhancedView *v, int neutral) { v->floating_neutral = neutral != 0; }
 void oracles_enhanced_view_set_turbo_mark(OraclesEnhancedView *v, unsigned speed) { v->turbo_mark = speed; }
+
+void oracles_enhanced_view_set_floating_options(OraclesEnhancedView *v, int hearts, int swap, int grid, int inset)
+{
+    v->floating_hearts = hearts;
+    v->floating_swap = swap;
+    v->floating_grid = grid;
+    v->floating_inset = inset;
+}
 
 void oracles_enhanced_view_set_floating_look(OraclesEnhancedView *v, unsigned layout, unsigned opacity, unsigned size, unsigned corner)
 {
@@ -417,7 +427,7 @@ static unsigned laid_width(const OraclesEnhancedView *v)
     if (wide > v->size.width) wide = v->size.width;
     /* In the near view, a fixed width the size of a dungeon's room (240 in the middle): the panels inside the
      * smaller rooms too, and never moving. */
-    if (near_surface(v) && v->size.width > wide && wide > ORACLES_FLOATING_ROOM_W) wide = ORACLES_FLOATING_ROOM_W;
+    if (near_surface(v) && (v->floating_inset || v->size.width > wide) && wide > ORACLES_FLOATING_ROOM_W) wide = ORACLES_FLOATING_ROOM_W;
     return wide;
 }
 static unsigned laid_left(const OraclesEnhancedView *v) { return (v->size.width - laid_width(v)) / 2u; }
@@ -544,15 +554,17 @@ static void draw_panels(OraclesEnhancedView *v, const struct ev_floating_frame *
         const int32_t cx = p->x + (int32_t)l->pad, cy = p->y + (int32_t)l->pad;
         switch (p->kind) {
         case ORACLES_FLOATING_HEARTS:
+            source[6] = (int32_t)l->hearts_scale;
             source[0] = (int32_t)f->hearts_x; source[2] = (int32_t)(8u * l->hearts_cols); source[3] = (int32_t)(8u * l->hearts_rows);
             for (unsigned k = 0; k < l->hearts_cols * l->hearts_rows; k++) {
                 const unsigned col = k % l->hearts_cols, row = k / l->hearts_cols;
-                bar_block(v, &f->bar, f->background, f->core, f->hearts_x + col * 8u, row * 8u, 8u, 8u, cx + (int32_t)(col * 8u), cy + (int32_t)(row * 8u), shown);
+                bar_block_scaled(v, &f->bar, f->background, f->core, f->hearts_x + col * 8u, row * 8u, 8u, 8u,
+                                 cx + (int32_t)(col * 8u * l->hearts_scale), cy + (int32_t)(row * 8u * l->hearts_scale), shown, l->hearts_scale);
             }
             break;
         case ORACLES_FLOATING_MONEY:
             source[0] = (int32_t)f->buttons_w; source[2] = (int32_t)ORACLES_ENHANCED_BAR_MONEY; source[3] = 16;
-            bar_block(v, &f->bar, f->background, f->core, f->buttons_w, 0, ORACLES_ENHANCED_BAR_MONEY, 16u, cx, cy, shown);
+            bar_block_scaled(v, &f->bar, f->background, f->core, f->buttons_w, 0, ORACLES_ENHANCED_BAR_MONEY, 16u, cx, cy, shown, 1u);
             break;
         case ORACLES_FLOATING_BUTTONS: {
             /* One shape whatever the hearts: the bar's parts moved, each letter outside; else its block as it stands. */
@@ -560,16 +572,16 @@ static void draw_panels(OraclesEnhancedView *v, const struct ev_floating_frame *
             for (unsigned part = 0; part < parts; part++) {
                 unsigned from, to, width;
                 oracles_floating_button_part(f->buttons_w, f->biggoron, f->abxy, part, &from, &to, &width);
-                bar_block(v, &f->bar, f->background, f->core, from, 0, width, 16u, cx + (int32_t)to, cy, shown);
+                bar_block_scaled(v, &f->bar, f->background, f->core, from, 0, width, 16u, cx + (int32_t)to, cy, shown, 1u);
             }
             if (parts) break;
             source[2] = (int32_t)ORACLES_FLOATING_BUTTONS_W; source[3] = 16;
-            bar_block(v, &f->bar, f->background, f->core, 0, 0, ORACLES_FLOATING_BUTTONS_W, 16u, cx, cy, shown);
+            bar_block_scaled(v, &f->bar, f->background, f->core, 0, 0, ORACLES_FLOATING_BUTTONS_W, 16u, cx, cy, shown, 1u);
             break;
         }
         case ORACLES_FLOATING_BAR:
             source[2] = (int32_t)ORACLES_ENHANCED_CORE_WIDTH; source[3] = 16;
-            bar_block(v, &f->bar, f->background, f->core, 0, 0, ORACLES_ENHANCED_CORE_WIDTH, 16u, cx, cy, shown);
+            bar_block_scaled(v, &f->bar, f->background, f->core, 0, 0, ORACLES_ENHANCED_CORE_WIDTH, 16u, cx, cy, shown, 1u);
             break;
         case ORACLES_FLOATING_TILE: {
             const int32_t px = p->x + (int32_t)ORACLES_FLOATING_PICTURE_X, py = p->y + (p->h - 16) / 2;
@@ -745,6 +757,9 @@ static void compose(OraclesEnhancedView *v, struct ev_floating_frame *f, const u
     in.keyboard = keyboard;
     in.abxy = v->floating_abxy;
     in.right = v->floating_right;
+    in.large_hearts = v->floating_hearts && quarters == 2u;
+    in.swap = v->floating_swap;
+    in.compact = v->floating_grid;
     in.avoid_count = v->floating_avoid_count;
     /* At half or three quarters of the game's scale, the touch controls' rectangles as far from the screen's right edge in
      * the panels' pixels as they stand in the screen's: the money kept left of the pause there. */

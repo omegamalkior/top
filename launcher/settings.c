@@ -614,6 +614,26 @@ static int load_launcher(oracles_settings *s, const char *name, const char *valu
         if (!strcmp(word, "on") || !strcmp(word, "off")) s->b_combos = !strcmp(word, "on");
         return 1;
     }
+    if (!strcmp(name, "focus_resume")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->focus_resume = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "hud_hearts")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->hud_hearts = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "hud_swap")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->hud_swap = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "hud_grid")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->hud_grid = !strcmp(word, "on");
+        return 1;
+    }
+    if (!strcmp(name, "hud_inset")) {
+        if (!strcmp(word, "on") || !strcmp(word, "off")) s->hud_inset = !strcmp(word, "on");
+        return 1;
+    }
     if (!strcmp(name, "graphics_patch")) {
         if (!strcmp(word, "on") || !strcmp(word, "off")) s->graphics_patch = !strcmp(word, "on");
         return 1;
@@ -1198,6 +1218,11 @@ int oracles_settings_store(const oracles_settings *s)
     put(&w, "# B button combos on a controller: on (B held, then LB rewinds, RB is turbo, R3 changes the view as F3 does and L3\n"
                "# opens the pause menu; the button pressed with B is the combo's, not its item hotkey's) or off.\n");
     put(&w, "b_combos=%s\n", s->b_combos ? "on" : "off");
+    put(&w, "focus_resume=%s\n", s->focus_resume ? "on" : "off");
+    put(&w, "hud_hearts=%s\n", s->hud_hearts ? "on" : "off");
+    put(&w, "hud_swap=%s\n", s->hud_swap ? "on" : "off");
+    put(&w, "hud_grid=%s\n", s->hud_grid ? "on" : "off");
+    put(&w, "hud_inset=%s\n", s->hud_inset ? "on" : "off");
     put(&w, "# A game's window losing the focus (another window chosen, Alt-Tab), on Windows, macOS and Linux: on (the game opens\n"
                "# its pause menu) or off (it keeps playing).\n");
     put(&w, "pause_unfocused=%s\n", s->pause_unfocused ? "on" : "off");

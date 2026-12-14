@@ -634,8 +634,44 @@ static void extended_grid(void)
     }
 }
 
+static void optional_panels(void)
+{
+    OraclesFloatingInput in = { 0 };
+    OraclesFloatingLayout l;
+    in.width = 480; in.height = 288; in.known = in.pad = 1; in.buttons = 72;
+    in.hearts = 16; in.per_row = 8;
+    for (unsigned mask = 0; mask < 32; ++mask) {
+        in.abxy = mask & 1; in.right = mask & 2;
+        in.swap = mask & 4; in.large_hearts = mask & 8; in.compact = mask & 16;
+        oracles_floating_layout(&in, &l);
+        CHECK(l.count == (in.compact ? 12u : 8u));
+        CHECK(l.hearts_scale == (in.large_hearts ? 2u : 1u));
+        CHECK(l.panels[1].top == !in.swap);
+        for (unsigned j = 0; j < l.count; ++j) {
+            const OraclesFloatingPanel *p = &l.panels[j];
+            CHECK(p->x >= 0 && p->y >= 0 && p->x + p->w <= 480 && p->y + p->h <= 288);
+            if (j >= 2) CHECK(p->top == !!in.swap);
+            for (unsigned k = 0; k < j; ++k) {
+                const OraclesFloatingPanel *q = &l.panels[k];
+                CHECK(p->x >= q->x + q->w || q->x >= p->x + p->w || p->y >= q->y + q->h || q->y >= p->y + p->h);
+            }
+        }
+    }
+    in.keyboard = 1;
+    oracles_floating_layout(&in, &l);
+    CHECK(l.count == 8 && l.panels[2].w == 32 && l.panels[2].h == 18);
+    in.keyboard = 0;
+    in.avoid_count = 1;
+    oracles_floating_layout(&in, &l);
+    CHECK(l.count == 3 && l.panels[1].top && !l.panels[2].top && l.hearts_scale == 1);
+    in.avoid_count = 0; in.width = 240; in.height = 144;
+    oracles_floating_layout(&in, &l);
+    CHECK(l.panels[1].top && !l.panels[2].top);
+}
+
 int main(void)
 {
+    optional_panels();
     extended_grid();
     geometry();
     layouts();

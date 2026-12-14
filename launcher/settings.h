@@ -259,6 +259,8 @@ typedef struct oracles_settings {
     int menu_tip, hotkeys_tip;
     int rewind;                   /* rewind=on|off: a game keeps its last half hour, a state a frame, and F9 (or B held with LB on a
                                    * controller, b_combos) goes back through it; on by default */
+    int focus_resume;             /* Auto-resume instead of opening the pause menu on focus loss. */
+    int hud_hearts, hud_swap, hud_grid, hud_inset;   /* Optional Floating layout changes. */
     int b_combos;                 /* b_combos=on|off: on a controller, B held, then LB rewinds, RB is turbo, R3 is F3's and L3
                                    * opens the menu; off by default */
     int graphics_patch;           /* graphics_patch=on|off: an original Oracle is played with the graphics patch found beside the

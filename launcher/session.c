@@ -692,7 +692,8 @@ static void window_options(session *s, const OraclesSessionOptions *o)
     s->sdl.pause_menu = s->pause != NULL && !o->no_window;
     /* The game waits while its window is without the focus: a game played, not a route replayed or a run of counted
      * frames, which go on to their end wherever the window is. */
-    s->sdl.pause_unfocused = !s->sdl.pause_menu && prefs->pause_on_focus_loss && !o->no_window && !o->play_path && !o->frames;
+    s->sdl.pause_unfocused = (s->sdl.pause_menu ? prefs->pause_unfocused && prefs->focus_resume : prefs->pause_on_focus_loss)
+                              && !o->no_window && !o->play_path && !o->frames;
     s->sdl.b_combos = prefs->b_combos;
     /* Over the first frames in play, the pause's reminder when one is due (oracles_pause_reminder); dropped at once when
      * none is. */
@@ -706,7 +707,7 @@ static void window_options(session *s, const OraclesSessionOptions *o)
     s->sdl.flashes = o->flashes ? o->flashes == 2 : prefs->flashes;
     if (s->sdl.flashes) fprintf(stderr, "oracles: flashes soft\n");
 #ifndef __ANDROID__
-    s->sdl.focus_menu = prefs->pause_unfocused;
+    s->sdl.focus_menu = prefs->pause_unfocused && !s->sdl.pause_unfocused;
 #endif
     for (unsigned i = 0; i < ORACLES_BINDINGS; i++) s->sdl.key_names[i] = prefs->key_names[i];
     for (unsigned i = 0; i < 4; i++) s->sdl.pad_names[i] = prefs->pad_names[i];
@@ -919,6 +920,8 @@ static int attach(session *s, const OraclesSessionOptions *o, OraclesSessionResu
         oracles_enhanced_view_set_unvisited_edge(s->view, !frozen);        /* and the rooms never visited cut straight */
         oracles_enhanced_view_set_hud(s->view, s->settings->hud);
         oracles_enhanced_view_set_floating_neutral(s->view, s->settings->hud_panel);
+        oracles_enhanced_view_set_floating_options(s->view, s->settings->hud_hearts, s->settings->hud_swap,
+                                                   s->settings->hud_grid, s->settings->hud_inset);
         s->settings_hud_panel = s->settings->hud_panel;
         oracles_enhanced_view_set_floating_look(s->view, (unsigned)s->settings->hud_layout, (unsigned)s->settings->hud_opacity,
                                                 (unsigned)s->settings->hud_size, (unsigned)s->settings->hud_corner);

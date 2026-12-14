@@ -806,8 +806,8 @@ static void more_options(void)
     nav.more[ORACLES_OPTION_CAMERA] = 2;
     nav.more[ORACLES_OPTION_SOUND_DELAY] = 70;
     /* Around, and the four shown. */
-    CHECK(ORACLES_OPTIONS == 17 && oracles_options_top(&nav) == 0);
-    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTIONS - 1 && oracles_options_top(&nav) == 16);
+    CHECK(ORACLES_OPTIONS == 22 && oracles_options_top(&nav) == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTIONS - 1 && oracles_options_top(&nav) == 20);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 0);
     for (unsigned i = 1; i < ORACLES_OPTIONS; i++) {
         CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == i && oracles_options_top(&nav) == i - i % 4u);
@@ -818,8 +818,8 @@ static void more_options(void)
     nav.row = 2;
     CHECK(!oracles_options_scroll(&nav, -1) && !oracles_options_scroll(&nav, 0) && nav.row == 2);
     CHECK(oracles_options_scroll(&nav, 1) && nav.row == 6 && oracles_options_scroll(&nav, 1) && oracles_options_scroll(&nav, 1) && nav.row == 14);
-    /* The last page holds the one option past sixteen: the highlight on it, the nearest row there is. */
-    CHECK(oracles_options_scroll(&nav, 1) && nav.row == 16 && !oracles_options_scroll(&nav, 1) && nav.row == 16 && oracles_options_scroll(&nav, -1) && nav.row == 12);
+    CHECK(oracles_options_scroll(&nav, 1) && nav.row == 18);
+    CHECK(oracles_options_scroll(&nav, 1) && nav.row == 21 && !oracles_options_scroll(&nav, 1) && nav.row == 21 && oracles_options_scroll(&nav, -1) && nav.row == 17);
     nav.row = 0;
     /* Two values: Skip the launcher, which the home screen reads. */
     CHECK(oracles_options_two(ORACLES_OPTION_SKIP_LAUNCHER) && oracles_options_cells(&nav, ORACLES_OPTION_SKIP_LAUNCHER, cells) == 1);

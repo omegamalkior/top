@@ -71,6 +71,7 @@ typedef struct OraclesFloatingInput {
     int right;                         /* B and A, or the pad's tiles, at the bottom-right, the group as it is; not with the touch controls */
     unsigned avoid_count;              /* the touch controls' rectangles, x, y, w, h: B and A under the hearts, the money left of */
     int32_t avoid[ORACLES_FLOATING_AVOID][4];   /* the one at the top-right (the pause) */
+    int large_hearts, swap, compact;
 } OraclesFloatingInput;
 
 typedef struct OraclesFloatingLayout {
@@ -78,6 +79,7 @@ typedef struct OraclesFloatingLayout {
     OraclesFloatingPanel panels[ORACLES_FLOATING_PANELS];
     unsigned radius, pad;              /* the corners' radius, the pixels between a panel's edge and its content */
     unsigned hearts_cols, hearts_rows; /* the hearts' cells shown */
+    unsigned hearts_scale;
 } OraclesFloatingLayout;
 
 void oracles_floating_layout(const OraclesFloatingInput *in, OraclesFloatingLayout *out);

@@ -355,6 +355,7 @@ void oracles_enhanced_view_set_floating_neutral(OraclesEnhancedView *view, int n
  * has them, where the screen shows it twice or more, or 2 Medium, at three quarters of it from two and a half times
  * (ORACLES_FLOATING_SMALL, _MEDIUM; oracles_floating_quarters); `corner` 1, B, A and the pad at the bottom-right, the group as it
  * is, but under the hearts while the touch controls show. */
+void oracles_enhanced_view_set_floating_options(OraclesEnhancedView *v, int hearts, int swap, int grid, int inset);
 void oracles_enhanced_view_set_floating_look(OraclesEnhancedView *view, unsigned layout, unsigned opacity, unsigned size, unsigned corner);
 /* The turbo's mark (floating.h's ORACLES_FLOATING_TURBO_*) on the next compositions: at the top's middle, in a panel of
  * the floating bar's kind, or under the status bar on a dark ground; on a framed screen above the framed core where its

@@ -87,6 +87,21 @@ static const option_row rows[ORACLES_OPTIONS] = {
     [ORACLES_OPTION_GAMBATTE_OPPOSING] = { "Opposing directions",
         "Gambatte core. On: up with down, and left with right, reach the game together.",
         "On: up with down, and left with right, reach the game.", GAMBATTE_NOTE, 2, v_two, n_off_on, "" },
+    [ORACLES_OPTION_FOCUS_RESUME] = { "Auto-resume",
+        "With Pause when unfocused on, pause silently and resume when focus returns.",
+        "With Pause when unfocused on, pause silently and resume when focus returns.", NEXT_GAME, 2, v_two, n_off_on, "" },
+    [ORACLES_OPTION_HUD_HEARTS] = { "Large hearts",
+        "Keep hearts at game size on half-scale Floating panels.",
+        "Keep hearts at game size on half-scale Floating panels.", NEXT_GAME, 2, v_two, n_off_on, "" },
+    [ORACLES_OPTION_HUD_SWAP] = { "Items at top",
+        "Put items at top right and rupees at bottom left in the Floating HUD.",
+        "Put items at top right and rupees at bottom left in the Floating HUD.", NEXT_GAME, 2, v_two, n_off_on, "" },
+    [ORACLES_OPTION_HUD_GRID] = { "Compact grid",
+        "Tighten Floating hotkey spacing and show ten cells on a controller.",
+        "Tighten Floating hotkey spacing and show ten cells on a controller.", NEXT_GAME, 2, v_two, n_off_on, "" },
+    [ORACLES_OPTION_HUD_INSET] = { "Inset panels",
+        "Keep Near Floating panels inside the central 240 pixels in 16:9.",
+        "Keep Near Floating panels inside the central 240 pixels in 16:9.", NEXT_GAME, 2, v_two, n_off_on, "" },
 };
 
 const char oracles_options_change[] = "Change";

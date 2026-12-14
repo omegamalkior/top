@@ -193,9 +193,10 @@ static void more_options(const char *path)
         "skip_launcher=off\n", "load_state_at_launch=off\n", "pause_on_focus_loss=off\n", "rewind=off\n", "b_combos=on\n", "aspect=4:3\n", "camera=1\n",
         "graphics_patch=off\n", "link_phase=1\n", "sound_delay=40\n", "gambatte_resampler=sinc\n", "gambatte_colour=fast\n", "gambatte_frontlight=below\n",
         "gambatte_dark_filter=25\n", "gambatte_blend=ghosting\n", "gambatte_hardware=gba\n", "gambatte_opposing=on\n",
+        "focus_resume=on\n", "hud_hearts=on\n", "hud_swap=on\n", "hud_grid=on\n", "hud_inset=on\n",
     };
     static const int set[ORACLES_OPTIONS] = { 0, 0, 0, 0, 1, ORACLES_ASPECT_4_3, 1, 0, 1, 40, ORACLES_GAMBATTE_RESAMPLER_SINC, ORACLES_GAMBATTE_COLOUR_FAST,
-                                              ORACLES_GAMBATTE_FRONTLIGHT_BELOW, 25, ORACLES_GAMBATTE_BLEND_GHOSTING, 1, 1 };
+                                              ORACLES_GAMBATTE_FRONTLIGHT_BELOW, 25, ORACLES_GAMBATTE_BLEND_GHOSTING, 1, 1, 1, 1, 1, 1, 1 };
     oracles_settings s, before;
     OraclesHomeNav nav;
     oracles_settings_defaults(&s);
@@ -206,6 +207,7 @@ static void more_options(const char *path)
           && nav.more[ORACLES_OPTION_REWIND] == 1 && nav.more[ORACLES_OPTION_B_COMBOS] == 0 && nav.more[ORACLES_OPTION_ASPECT] == ORACLES_ASPECT_AUTO && nav.more[ORACLES_OPTION_CAMERA] == 2
           && nav.more[ORACLES_OPTION_GRAPHICS_PATCH] == 1 && nav.more[ORACLES_OPTION_LINK_PHASE] == 0 && nav.more[ORACLES_OPTION_SOUND_DELAY] == 70
           && nav.more[ORACLES_OPTION_GAMBATTE_RESAMPLER] == ORACLES_GAMBATTE_RESAMPLER_BOX && nav.more[ORACLES_OPTION_GAMBATTE_DARK_FILTER] == 0);
+    for (unsigned i = ORACLES_OPTION_FOCUS_RESUME; i < ORACLES_OPTIONS; ++i) CHECK(!nav.more[i]);
     /* Stored unchanged: the settings as they were. */
     before = s;
     oracles_home_store_options(nav.more, &s);
