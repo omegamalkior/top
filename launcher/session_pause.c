@@ -92,7 +92,9 @@ static int pause_settings_changed(void *opaque)
         fprintf(stderr, "oracles: scaling %s\n", s->sdl.fill ? "fill" : "sharp");
     }
     if (changed & ORACLES_SESSION_CHANGED_HUD) {
-        const int floating = oracles_enhanced_view_hud(s->view) == ORACLES_ENHANCED_HUD_FLOATING || applied.hud == ORACLES_ENHANCED_HUD_FLOATING;
+        const int was_floating = oracles_enhanced_view_hud(s->view) == ORACLES_ENHANCED_HUD_FLOATING;
+        const int now_floating = applied.hud == ORACLES_ENHANCED_HUD_FLOATING;
+        const int floating = was_floating || now_floating;
         oracles_enhanced_view_set_hud(s->view, applied.hud);
         oracles_enhanced_view_set_floating_neutral(s->view, applied.hud_panel);
         s->settings_hud_panel = applied.hud_panel;
@@ -100,7 +102,9 @@ static int pause_settings_changed(void *opaque)
                                                 (unsigned)applied.hud_corner);
         s->settings_hud_look[0] = applied.hud_layout; s->settings_hud_look[1] = applied.hud_opacity;
         s->settings_hud_look[2] = applied.hud_size; s->settings_hud_look[3] = applied.hud_corner;
-        if (oracles_enhanced_view_redraw_hud(s->view)) {   /* the pause's image of a world frame, its bar laid out again at once */
+        /* Floating panels are hidden throughout the pause. A panel-only change
+         * needs no new camera composition until the game resumes. */
+        if (!(was_floating && now_floating) && oracles_enhanced_view_redraw_hud(s->view)) {   /* the pause's image of a world frame, its bar laid out again at once */
             const uint32_t *pixels = oracles_enhanced_view_surface(s->view);
             if (s->mod) pixels = oracles_mod_session_screen(s->mod, pixels, oracles_enhanced_view_width(s->view), oracles_enhanced_view_height(s->view));
             oracles_sdl_backend_pause_pixels(&s->backend, pixels);

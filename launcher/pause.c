@@ -511,6 +511,7 @@ typedef struct pause_loop {
     OraclesHomeNav nav;
     OraclesUiHome view;
     int dirty, moving, done;
+    int hud_pending;   /* apply the final style when leaving the HUD submenu */
     int redraws;   /* frames still to draw whatever changed (ANDROID_REDRAWS) */
     int trigger_held;   /* the menu's trigger, when menu_pad= names one (oracles_home_button_action) */
     unsigned glyphs_before;   /* the glyphs rasterised when the pause began, those the margin's change prepared added */
@@ -593,6 +594,11 @@ static void tips(pause_loop *p, int by_key)
 static void command(pause_loop *p, OraclesHomeCommand c)
 {
     char message[256] = "";
+    const int in_hud = p->nav.screen == ORACLES_SCREEN_OPTIONS && p->nav.row >= ORACLES_OPTION_HUD_HEARTS;
+    if (p->hud_pending && (!in_hud || c == ORACLES_HOME_RESUME)) {
+        p->hud_pending = 0;
+        if (p->session->settings_changed) p->session->settings_changed(p->session->opaque);
+    }
     switch (c) {
         case ORACLES_HOME_RESUME: p->result = ORACLES_PAUSE_RESUME; p->done = 1; return;
         case ORACLES_HOME_QUIT_GAME: p->result = ORACLES_PAUSE_QUIT; p->done = 1; return;
@@ -606,6 +612,8 @@ static void command(pause_loop *p, OraclesHomeCommand c)
             break;
         case ORACLES_HOME_STORE:
             if (p->pause->host && p->pause->host->store) p->pause->host->store(p->pause->host->opaque, &p->nav);
+            /* Persist each choice, but avoid recomposing the world for intermediate styles. */
+            if (in_hud) { p->hud_pending = 1; return; }
             if (p->nav.display.window_chosen && p->session->window_chosen)
                 p->session->window_chosen(p->session->opaque, p->nav.display.window < 3 ? p->nav.display.window + 2 : 0);
             p->nav.display.window_chosen = 0;

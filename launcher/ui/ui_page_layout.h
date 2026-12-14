@@ -601,6 +601,7 @@ typedef struct OraclesUiListPage {
     const char *help, *help_note;
     const char *hints[ORACLES_UI_LIST_ROWS], *statuses[ORACLES_UI_LIST_ROWS], *below;
     int centred;
+    int tight_rows;   /* fit the ten HUD rows above the key hints in widescreen */
 } OraclesUiListPage;
 void oracles_ui_layout_list(OraclesUiLayout layout, const OraclesUiListPage *page, OraclesUiCheatsLayout *out);
 

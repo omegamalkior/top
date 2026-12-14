@@ -368,6 +368,7 @@ int oracles_display_auto_workers(const OraclesHomeNav *nav);
 int oracles_display_transitions_apply(const OraclesHomeNav *nav);
 /* The HUD applies in Enhanced: the profile chosen, or from the pause the running game's, which takes it at once. */
 int oracles_display_hud_applies(const OraclesHomeNav *nav);
+OraclesHomeCommand oracles_display_set_hud_choice(OraclesHomeNav *nav, unsigned row, int value);
 /* The screen is nearer 4:3 than 16:9: the Enhanced view takes the 4:3 sizes (docs/REFERENCE.md). */
 int oracles_display_screen_4_3(const OraclesHomeNav *nav);
 /* View's choices and the size of each, the view's level in the screen's shape, far fitted to the screen as a game
@@ -764,6 +765,7 @@ const char *oracles_options_label(unsigned option);
 const char *oracles_options_explanation(unsigned option);        /* 16:9's, beside the choices */
 const char *oracles_options_help(unsigned option);               /* 4:3's, under the rows, and its note */
 const char *oracles_options_help_note(unsigned option);
+int oracles_options_category(unsigned option);
 int oracles_options_two(unsigned option);                        /* two values, both shown */
 const char *const *oracles_options_names(unsigned option, unsigned *count);   /* its values' names */
 /* The option's two cells and the index of the one framed, -1 for none: its two values, or its value and Change. */

@@ -770,6 +770,13 @@ static OraclesHomeCommand display_set(OraclesHomeNav *nav, unsigned row, int val
     return ORACLES_HOME_STORE;
 }
 
+/* The HUD submenu uses the same choices and restrictions as Display. */
+OraclesHomeCommand oracles_display_set_hud_choice(OraclesHomeNav *nav, unsigned row, int value)
+{
+    if (row != ORACLES_DISPLAY_HUD && (row < ORACLES_DISPLAY_PANEL_COLOR || row > ORACLES_DISPLAY_PANEL_CORNER)) return ORACLES_HOME_STAY;
+    return display_set(nav, row, value);
+}
+
 static int display_value(const OraclesHomeNav *nav, unsigned row)
 {
     const int values[ORACLES_DISPLAY_ROWS] = { (int)nav->display.profile, 0, nav->display.window, nav->display.view, nav->display.hud, 0,

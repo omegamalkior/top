@@ -1572,11 +1572,12 @@ static void options_scroll_hits(void)
             for (unsigned r = 0; r < shown; ++r) {
                 nav.row = top + r;
                 CHECK(oracles_options_top(&nav) == top);
-                if (nav.row == ORACLES_OPTION_GAMBATTE) {
+                if (oracles_options_category(nav.row)) {
+                    const unsigned parent = nav.row;
                     const OraclesUiBox b = l.action_boxes[r];
                     int cell = -1;
-                    CHECK(b.w > 0 && oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == ORACLES_OPTION_GAMBATTE);
-                    CHECK(oracles_options_click(&nav, nav.row, cell) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTION_GAMBATTE_RESAMPLER);
+                    CHECK(b.w > 0 && oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == (int)parent);
+                    CHECK(oracles_options_click(&nav, nav.row, cell) == ORACLES_HOME_STAY && nav.row == (parent == ORACLES_OPTION_HUD ? ORACLES_OPTION_HUD_HEARTS : ORACLES_OPTION_GAMBATTE_RESAMPLER));
                     CHECK(oracles_options_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && oracles_options_top(&nav) == top);
                     continue;
                 }
@@ -1588,27 +1589,31 @@ static void options_scroll_hits(void)
             }
             CHECK(oracles_options_scroll(&nav, 1) == (top + shown < ORACLES_OPTIONS_MAIN));
         }
-        CHECK(oracles_options_click(&nav, ORACLES_OPTION_GAMBATTE, -1) == ORACLES_HOME_STAY);
-        do {
-            OraclesUiCheatsLayout l;
-            oracles_ui_layout_options(nav.layout, &nav, &l);
-            const OraclesOptionsRange range = oracles_options_range(&nav, nav.layout);
-            CHECK(range.begin == ORACLES_OPTIONS_MAIN && range.end == ORACLES_OPTIONS);
-            for (unsigned r = 0; r < range.shown; ++r) {
-                for (int c = 0; c < 2; ++c) {
-                    const OraclesUiBox b = l.choices[r][c].box;
-                    int cell = -1;
-                    CHECK(oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == (int)(range.top + r) && cell == c);
+        for (int hud = 0; hud < 2; ++hud) {
+            CHECK(oracles_options_click(&nav, hud ? ORACLES_OPTION_HUD : ORACLES_OPTION_GAMBATTE, -1) == ORACLES_HOME_STAY);
+            do {
+                OraclesUiCheatsLayout l;
+                oracles_ui_layout_options(nav.layout, &nav, &l);
+                const OraclesOptionsRange range = oracles_options_range(&nav, nav.layout);
+                CHECK(range.begin == (hud ? ORACLES_OPTION_HUD_HEARTS : ORACLES_OPTIONS_MAIN));
+                CHECK(range.end == (hud ? ORACLES_OPTION_ROWS : ORACLES_OPTION_HUD_HEARTS));
+                CHECK((shape ? l.help_note.y + l.help_note.h : l.panel.y + l.panel.h) < 1010.0f);
+                for (unsigned r = 0; r < range.shown; ++r) {
+                    for (int c = 0; c < 2; ++c) {
+                        const OraclesUiBox b = l.choices[r][c].box;
+                        int cell = -1;
+                        CHECK(oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == (int)(range.top + r) && cell == c);
+                    }
                 }
-            }
-        } while (oracles_options_scroll(&nav, 1));
-        CHECK(oracles_options_top(&nav) + oracles_options_range(&nav, nav.layout).shown == ORACLES_OPTIONS);
+            } while (oracles_options_scroll(&nav, 1));
+            CHECK(oracles_options_top(&nav) + oracles_options_range(&nav, nav.layout).shown == (hud ? ORACLES_OPTION_ROWS : ORACLES_OPTION_HUD_HEARTS));
+        }
         oracles_options_open(&nav);
         for (unsigned i = 1; i < ORACLES_OPTIONS_MAIN; ++i) {
             const unsigned before = oracles_options_top(&nav);
             oracles_options_act(&nav, ORACLES_HOME_DOWN);
             CHECK(oracles_options_top(&nav) <= before + 1u);
-            if (i >= ORACLES_OPTION_HUD_HEARTS) CHECK(oracles_options_top(&nav) + shown == ORACLES_OPTIONS_MAIN);
+            if (i == ORACLES_OPTION_HUD) CHECK(oracles_options_top(&nav) + shown == ORACLES_OPTIONS_MAIN);
         }
     }
 }

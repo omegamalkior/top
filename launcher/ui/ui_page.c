@@ -1274,7 +1274,7 @@ void oracles_ui_options_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, Ora
         highlight(draw, lk, &l.rows[r], top + r == row);
         text(draw, st->row_label, &l.labels[r], oracles_options_label(top + r), oracles_ui_rgb(LABEL));
         wrapped(draw, st->row_text, &l.explanations[r], oracles_ui_rgb(NOTE));
-        if (top + r == ORACLES_OPTION_GAMBATTE)
+        if (oracles_options_category(top + r))
             action(draw, st, &l.actions[r], &l.action_dots[r], oracles_about_more_action, top + r == row, accent);
         else for (int c = 0; c < 2; c++) option(draw, st, lk, &l.choices[r][c], 0, cells[c], NULL, c == on, top + r == row, accent, CHOICE_OFF, 1.0f);
     }
@@ -1290,7 +1290,7 @@ int oracles_ui_options_hit(const OraclesHomeNav *nav, float x, float y, int *opt
     const int top = (int)list.top, shown = (int)list.shown;
     *option = -1;
     for (int r = 0; r < shown; r++) {
-        if (top + r == ORACLES_OPTION_GAMBATTE) {
+        if (oracles_options_category(top + r)) {
             if (inside(&l.action_boxes[r], x, y) || inside(&l.rows[r], x, y)) return top + r;
             continue;
         }

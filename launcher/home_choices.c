@@ -315,7 +315,7 @@ void oracles_home_inspect_options(const oracles_settings *s, int more[ORACLES_OP
     more[ORACLES_OPTION_GRAPHICS_PATCH] = s->graphics_patch != 0;
     more[ORACLES_OPTION_LINK_PHASE] = s->link_phase != 0;
     more[ORACLES_OPTION_SOUND_DELAY] = s->sound_delay_ms;
-    more[ORACLES_OPTION_GAMBATTE] = 0;   /* navigation only */
+    more[ORACLES_OPTION_HUD] = more[ORACLES_OPTION_GAMBATTE] = 0;   /* navigation only */
     more[ORACLES_OPTION_GAMBATTE_RESAMPLER] = s->gambatte_resampler;
     more[ORACLES_OPTION_GAMBATTE_COLOUR] = s->gambatte_colour;
     more[ORACLES_OPTION_GAMBATTE_FRONTLIGHT] = s->gambatte_frontlight;
