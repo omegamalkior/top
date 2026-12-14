@@ -1260,7 +1260,13 @@ void oracles_ui_options_draw(OraclesUiDraw *draw, const OraclesHomeNav *nav, Ora
     head(draw, st, &l.head, "More options", four_three ? NULL : "The Oracles", NULL, accent);
     wrapped(draw, four_three ? st->page_note : st->row_text, &l.note, oracles_ui_rgb(four_three ? NOTE_ITALIC : NOTE));
     panel(draw, &l.panel);
-    for (unsigned r = 0; r < ORACLES_OPTIONS_SHOWN && top + r < ORACLES_OPTIONS; r++) {
+    const unsigned shown = oracles_options_visible(nav->layout);
+    const OraclesUiBox *first = &l.rows[0], *last = &l.rows[shown - 1u];
+    const float track = last->y + last->h - first->y, unit = track / (float)ORACLES_OPTIONS;
+    const float rail = first->x + first->w + 10.0f;
+    oracles_ui_fill_round_rect(draw, rail, first->y, 5.0f, track, 2.5f, oracles_ui_rgba(0xffffffu, 0.16f));
+    oracles_ui_fill_round_rect(draw, rail, first->y + unit * (float)top, 5.0f, unit * (float)shown, 2.5f, accent);
+    for (unsigned r = 0; r < shown; r++) {
         char cells[2][ORACLES_OPTION_NAME];
         const int on = oracles_options_cells(nav, top + r, cells);
         highlight(draw, lk, &l.rows[r], top + r == row);
@@ -1276,11 +1282,11 @@ int oracles_ui_options_hit(const OraclesHomeNav *nav, float x, float y, int *opt
 {
     OraclesUiCheatsLayout l;
     oracles_ui_layout_options(nav->layout, nav, &l);
-    const int top = (int)oracles_options_top(nav);
+    const int top = (int)oracles_options_top(nav), shown = (int)oracles_options_visible(nav->layout);
     *option = -1;
-    for (int r = 0; r < (int)ORACLES_OPTIONS_SHOWN && top + r < ORACLES_OPTIONS; r++)
+    for (int r = 0; r < shown; r++)
         for (int c = 0; c < 2; c++) if (inside(&l.choices[r][c].box, x, y)) { *option = c; return top + r; }
-    for (int r = 0; r < (int)ORACLES_OPTIONS_SHOWN && top + r < ORACLES_OPTIONS; r++) if (inside(&l.rows[r], x, y)) return top + r;
+    for (int r = 0; r < shown; r++) if (inside(&l.rows[r], x, y)) return top + r;
     return -1;
 }
 

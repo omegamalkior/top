@@ -421,7 +421,7 @@ maintains, accurate and lighter than SameBoy.  `core=gambatte` in settings.txt, 
 The settings this fork added (the Gambatte core's options, the sound's delay) and the ones upstream keeps in
 `settings.txt` alone (skipping the launcher, loading the savestate at launch, pausing in the background, rewind, the
 view's shape, the camera's profile, the graphics patch, Link in phase) can all be changed in the launcher: the home
-screen's Settings button, then More options. Seventeen options (with B button combos), four per page; up and down go through them, left and
+screen's Settings button, then More options. The list scrolls one row at a time. Up and down move through it, left and
 right change the highlighted one, and each change is written to `settings.txt` at once. The code is
 `launcher/ui/ui_page_options.c` (the options and their keys), `oracles_ui_layout_options` in
 `launcher/ui/ui_page_cheats.c` (the layout, the launcher's own list page), and `oracles_home_inspect_options` /

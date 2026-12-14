@@ -473,7 +473,7 @@ static OraclesHomeCommand activate(OraclesHomeNav *nav, const OraclesHomeItem *i
         case ORACLES_HOME_ITEM_CONTROLS: oracles_controls_open(nav); return ORACLES_HOME_STAY;
         case ORACLES_HOME_ITEM_MODS: nav->screen = ORACLES_SCREEN_MODS; nav->row = 0; return ORACLES_HOME_STAY;
         case ORACLES_HOME_ITEM_CHEATS: nav->screen = ORACLES_SCREEN_CHEATS; nav->row = 0; return ORACLES_HOME_STAY;
-        case ORACLES_HOME_ITEM_MORE: oracles_options_open(nav); nav->row = ORACLES_OPTION_GRAPHICS_PATCH; return ORACLES_HOME_STAY;
+        case ORACLES_HOME_ITEM_MORE: oracles_options_open(nav); return ORACLES_HOME_STAY;
         case ORACLES_HOME_ITEM_RESUME: return ORACLES_HOME_RESUME;
         case ORACLES_HOME_ITEM_SAVE_STATE: return ORACLES_HOME_SAVE_STATE;
         case ORACLES_HOME_ITEM_LOAD_STATE: return ORACLES_HOME_LOAD_STATE;

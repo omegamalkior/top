@@ -837,25 +837,43 @@ float oracles_ui_about_scrolled(const OraclesHomeNav *nav, float dy)
 
 /* ---- More options ---------------------------------------------------------------------------------------------- */
 
-/* More options, as Cheats: the four options shown.  An option of more than two values is laid out with its widest
+/* Fit whole rows between the header and the key hints in the scaled scene.
+ * The 4:3 layout also needs the selected option's two lines of help. */
+unsigned oracles_options_visible(OraclesUiLayout layout)
+{
+    const OraclesHomeHint hint = { "Esc", "Back", 1, 3 };
+    OraclesUiHintLayout h;
+    oracles_ui_layout_hints(layout, &hint, 1u, &h);
+    const float bottom = h.box.y - 16.0f;
+    const float room = layout == ORACLES_UI_LAYOUT_4_3
+        ? bottom - ROWS_Y_4_3 - HELP_MARGIN_4_3 - HELP_LINE_4_3 - HELP_NOTE_GAP_4_3 - HELP_NOTE_LINE_4_3
+        : bottom - PANEL_Y - 2.0f * (PANEL_BORDER + PANEL_PAD_Y) + ROW_GAP;
+    const float pitch = layout == ORACLES_UI_LAYOUT_4_3 ? ROW_MIN_H_4_3 + ROW_GAP_4_3 : TEXT_H + 2.0f * ROW_PAD_Y + ROW_GAP;
+    const unsigned rows = (unsigned)(room / pitch);
+    return rows < ORACLES_UI_LIST_ROWS ? rows : ORACLES_UI_LIST_ROWS;
+}
+
+/* More options, as Cheats.  An option of more than two values is laid out with its widest
  * name, so that the row keeps its shape as the value changes, and its value centred in that frame. */
 void oracles_ui_layout_options(OraclesUiLayout layout, const OraclesHomeNav *nav, OraclesUiCheatsLayout *out)
 {
     const int four_three = layout == ORACLES_UI_LAYOUT_4_3;
     const OraclesUiTextStyle *style = four_three ? &oracles_ui_row_button_4_3 : &oracles_ui_choice;
-    const unsigned top = oracles_options_top(nav), row = nav->row < ORACLES_OPTIONS ? nav->row : 0u;
-    const char *names[ORACLES_OPTIONS_SHOWN][2];
-    char cells[ORACLES_OPTIONS_SHOWN][2][ORACLES_OPTION_NAME];
+    const unsigned visible = oracles_options_visible(layout), first = oracles_options_top(nav);
+    const unsigned top = first + visible > ORACLES_OPTIONS ? ORACLES_OPTIONS - visible : first;
+    const unsigned row = nav->row < ORACLES_OPTIONS ? nav->row : 0u;
+    const char *names[ORACLES_UI_LIST_ROWS][2];
+    char cells[ORACLES_UI_LIST_ROWS][2][ORACLES_OPTION_NAME];
     char note[ORACLES_HOME_TEXT_LENGTH];
     OraclesUiListPage page;
     memset(&page, 0, sizeof page);
     page.section = "More options";
     page.over = four_three ? NULL : "The Oracles";
     page.title = four_three ? oracles_about_product : "Project";
-    snprintf(note, sizeof note, four_three ? "Page %u of %u. Up, down and the wheel go through them all." : "Page %u of %u: up, down and the mouse wheel go through them all. Each change is kept at once.",
-             top / ORACLES_OPTIONS_SHOWN + 1u, (ORACLES_OPTIONS + ORACLES_OPTIONS_SHOWN - 1u) / ORACLES_OPTIONS_SHOWN);
+    page.rows = visible;
+    snprintf(note, sizeof note, four_three ? "Options %u-%u of %u" : "Options %u-%u of %u. Changes are saved automatically.",
+             top + 1u, top + page.rows, (unsigned)ORACLES_OPTIONS);
     page.note = note;
-    page.rows = ORACLES_OPTIONS - top < ORACLES_OPTIONS_SHOWN ? ORACLES_OPTIONS - top : ORACLES_OPTIONS_SHOWN;
     page.help = oracles_options_help(row);
     page.help_note = oracles_options_help_note(row);
     page.centred = 1;

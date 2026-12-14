@@ -545,7 +545,7 @@ void oracles_ui_layout_mods(OraclesUiLayout layout, const OraclesHomeNav *nav, O
  * `help_note`).  Under a row (Settings' Portable mode and Saves folder, the RetroAchievements account), its hint and its
  * status beside its dot, across the row (zero when none).  Under the rows, a line under a rule (Achievements' page; zero when none).  Four rows at most
  * (RetroAchievements' page). */
-#define ORACLES_UI_LIST_ROWS 5
+#define ORACLES_UI_LIST_ROWS 10
 typedef struct OraclesUiCheatsLayout {
     OraclesUiPageHead head;
     OraclesUiWrapped note, note2;

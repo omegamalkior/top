@@ -1555,6 +1555,41 @@ static void picture_drawn(void)
  * place only where it is drawn, marked under a faded edge, which a click brings into sight.  Drawn, the room's edge
  * that hides more fades into the scene's ground, the other not; under the room, the key hints and the lines above them
  * are as on the page that fits. */
+/* The same row stays under the pointer while it is hovered, including a HUD
+ * switch scrolling into view. Test both buttons at every possible offset. */
+static void options_scroll_hits(void)
+{
+    if (!oracles_ui_fonts_load()) { CHECK(0); return; }
+    OraclesHomeNav nav;
+    oracles_home_init(&nav);
+    for (unsigned shape = 0; shape < 2; ++shape) {
+        nav.layout = shape ? ORACLES_UI_LAYOUT_4_3 : ORACLES_UI_LAYOUT_16_9;
+        oracles_options_open(&nav);
+        const unsigned shown = oracles_options_visible(nav.layout);
+        for (unsigned top = 0; top + shown <= ORACLES_OPTIONS; ++top) {
+            OraclesUiCheatsLayout l;
+            oracles_ui_layout_options(nav.layout, &nav, &l);
+            for (unsigned r = 0; r < shown; ++r) {
+                nav.row = top + r;
+                CHECK(oracles_options_top(&nav) == top);
+                for (int c = 0; c < 2; ++c) {
+                    const OraclesUiBox b = l.choices[r][c].box;
+                    int cell = -1;
+                    CHECK(oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == (int)(top + r) && cell == c);
+                }
+            }
+            CHECK(oracles_options_scroll(&nav, 1) == (top + shown < ORACLES_OPTIONS));
+        }
+        oracles_options_open(&nav);
+        for (unsigned i = 1; i < ORACLES_OPTIONS; ++i) {
+            const unsigned before = oracles_options_top(&nav);
+            oracles_options_act(&nav, ORACLES_HOME_DOWN);
+            CHECK(oracles_options_top(&nav) <= before + 1u);
+            if (i >= ORACLES_OPTION_HUD_HEARTS) CHECK(oracles_options_top(&nav) + shown == ORACLES_OPTIONS);
+        }
+    }
+}
+
 static void settings_scroll(void)
 {
     if (!oracles_ui_fonts_load()) { CHECK(0); return; }
@@ -1766,6 +1801,7 @@ int main(void)
 #endif
     filter_previews(renderer);
     pages_over_the_image(renderer);
+    options_scroll_hits();
     settings_scroll();
     cartridge_fades();
     filter_from_pause(0);

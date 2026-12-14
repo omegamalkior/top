@@ -116,7 +116,10 @@ int oracles_options_two(unsigned option) { return option < ORACLES_OPTIONS && ro
 unsigned oracles_options_top(const OraclesHomeNav *nav)
 {
     const unsigned row = nav->row < ORACLES_OPTIONS ? nav->row : 0u;
-    return row - row % ORACLES_OPTIONS_SHOWN;
+    const unsigned shown = oracles_options_visible(nav->layout), last = ORACLES_OPTIONS - shown;
+    const unsigned top = nav->options_first < last ? nav->options_first : last;
+    if (row < top) return row;
+    return row >= top + shown ? row + 1u - shown : top;
 }
 
 /* The index of the option's value among its values, -1 for one that is none of them. */
@@ -177,20 +180,33 @@ static OraclesHomeCommand step_value(OraclesHomeNav *nav, unsigned option, int s
     return set_value(nav, option, o->values[o->count - 1u]);
 }
 
-int oracles_options_scroll(OraclesHomeNav *nav, int pages)
+int oracles_options_scroll(OraclesHomeNav *nav, int direction)
 {
-    const unsigned row = nav->row < ORACLES_OPTIONS ? nav->row : 0u, top = row - row % ORACLES_OPTIONS_SHOWN;
-    const unsigned last = (ORACLES_OPTIONS - 1u) - (ORACLES_OPTIONS - 1u) % ORACLES_OPTIONS_SHOWN;
-    const unsigned next = pages < 0 ? (top >= ORACLES_OPTIONS_SHOWN ? top - ORACLES_OPTIONS_SHOWN : 0u) : (top < last ? top + ORACLES_OPTIONS_SHOWN : last);
-    if (!pages || next == top) return 0;
-    nav->row = next + row % ORACLES_OPTIONS_SHOWN < ORACLES_OPTIONS ? next + row % ORACLES_OPTIONS_SHOWN : ORACLES_OPTIONS - 1u;
+    const unsigned top = oracles_options_top(nav), last = ORACLES_OPTIONS - oracles_options_visible(nav->layout);
+    if (!direction || (direction < 0 ? top == 0 : top == last)) return 0;
+    nav->options_first = direction < 0 ? top - 1u : top + 1u;
+    nav->row = nav->options_first + (nav->row - top);
     return 1;
 }
 
 void oracles_options_open(OraclesHomeNav *nav)
 {
     nav->screen = ORACLES_SCREEN_OPTIONS;
-    nav->row = 0;
+    nav->row = nav->in_game ? ORACLES_OPTION_HUD_HEARTS : 0u;
+    nav->options_first = nav->in_game ? ORACLES_OPTIONS - oracles_options_visible(nav->layout) : 0u;
+}
+
+/* Leave three rows ahead of the selection when moving down, so the whole
+ * HUD group comes into view without a jump at the first switch. */
+static void move_option(OraclesHomeNav *nav, unsigned row, int down)
+{
+    const unsigned top = oracles_options_top(nav), shown = oracles_options_visible(nav->layout);
+    nav->options_first = top;
+    if (row >= ORACLES_OPTION_HUD_HEARTS) nav->options_first = ORACLES_OPTIONS - shown;
+    else if (down && row + (ORACLES_OPTIONS - ORACLES_OPTION_HUD_HEARTS) > top + shown && top < ORACLES_OPTIONS - shown)
+        ++nav->options_first;
+    nav->row = row;
+    nav->options_first = oracles_options_top(nav);
 }
 
 OraclesHomeCommand oracles_options_act(OraclesHomeNav *nav, OraclesHomeAction action)
@@ -198,8 +214,8 @@ OraclesHomeCommand oracles_options_act(OraclesHomeNav *nav, OraclesHomeAction ac
     if (nav->row >= ORACLES_OPTIONS) nav->row = 0;
     const unsigned row = nav->row;
     switch (action) {
-        case ORACLES_HOME_UP: nav->row = (row + ORACLES_OPTIONS - 1u) % ORACLES_OPTIONS; return ORACLES_HOME_STAY;
-        case ORACLES_HOME_DOWN: nav->row = (row + 1u) % ORACLES_OPTIONS; return ORACLES_HOME_STAY;
+        case ORACLES_HOME_UP: move_option(nav, (row + ORACLES_OPTIONS - 1u) % ORACLES_OPTIONS, 0); return ORACLES_HOME_STAY;
+        case ORACLES_HOME_DOWN: move_option(nav, (row + 1u) % ORACLES_OPTIONS, 1); return ORACLES_HOME_STAY;
         case ORACLES_HOME_LEFT: return step_value(nav, row, -1);
         case ORACLES_HOME_RIGHT:
         case ORACLES_HOME_OK: return step_value(nav, row, 1);
@@ -221,6 +237,7 @@ OraclesHomeCommand oracles_options_click(OraclesHomeNav *nav, unsigned row, int 
 {
     if (row >= ORACLES_OPTIONS) return ORACLES_HOME_STAY;
     nav->row = row;
+    nav->options_first = oracles_options_top(nav);
     if (option < 0 || option > 1) return ORACLES_HOME_STAY;
     if (oracles_options_two(row)) return set_value(nav, row, rows[row].values[option]);
     return option == 1 ? step_value(nav, row, 1) : ORACLES_HOME_STAY;   /* Change; the value itself is no button */

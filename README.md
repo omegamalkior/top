@@ -65,7 +65,7 @@ shows the additions. The [build notes](BUILDING-MODIFIED.md) include the history
 28. "State saved" and "State loaded" notices appear for F5/F7 and the pause menu, even without RetroAchievements.
 29. Those notices and the reminder stand two lines from the top, centred between the floating panels, moving down only when a panel is in the way. Before, they sat over Link on a 3440x1440 screen.
 30. RetroAchievements toasts appear at the bottom right of the picture, not the top left. They stay inside the 16:9 scene on a 21:9 screen.
-31. **Settings › More options** in the launcher: twenty-two options (Gambatte's options, the sound delay, skipping the launcher, loading the savestate at launch, pausing in the background, rewind, B button combos, the view's shape, the camera profile, New Link sprite, Link in phase and five optional preferences), four per page. Each change is saved to `settings.txt` at once. The mouse wheel turns pages, the Settings page fits in 4:3, and the Console row says it applies from the game's next power on.
+31. **Settings › More options** in the launcher: twenty-two options (Gambatte's options, the sound delay, skipping the launcher, loading the savestate at launch, pausing in the background, rewind, B button combos, the view's shape, the camera profile, New Link sprite, Link in phase and five optional preferences). Scroll one row at a time with the mouse wheel, arrow keys or D-pad. Changes are saved immediately.
 
     These switches start off. The four Floating HUD options apply as soon as you resume play. Auto-resume applies at the next launch.
 
@@ -75,7 +75,7 @@ shows the additions. The [build notes](BUILDING-MODIFIED.md) include the history
     - **Compact grid** tightens keyboard spacing and shows ten controller cells even with only four hotkeys assigned. Eight assigned controller hotkeys already use this grid.
     - **Inset panels** keeps Near panels within a centered 240-pixel area at 16:9, matching UltraWide.
 
-32. The pause menu has a **More options** item above Quit to launcher. It opens that same page. You can change the Floating HUD there during play. More options' "Graphics patch" row is named "New Link sprite".
+32. The pause menu has a **More options** item above Quit to launcher. It opens the same list at the four Floating HUD switches. You can change the Floating HUD there during play. More options' "Graphics patch" row is named "New Link sprite".
 
 **Emulation and sound**
 
