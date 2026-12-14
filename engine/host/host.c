@@ -244,6 +244,8 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
     uint64_t budget_ns = 0;
     unsigned buttons = 0;
     int started = 0, quit = 0;
+    double audio_divisor = 1.0;
+    uint64_t turbo_last_ns = 0, turbo_period_ns = 0;
     unsigned turbo_phase = 0;   /* turbo's frame of five */
     int rewinding = 0, turbo_skip = 0;   /* the speeds held (config->speeds): going back; turbo's frame in between */
     int turbo_shown = 0;   /* this frame is turbo's, shown and paced at its own step (config->turbo_every_frame) */
@@ -349,6 +351,7 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
                  * had asked it not to; the pause may have turned vsync on or off.  A window that was to judge not
                  * waiting is not measured: the frames held go to the wait, as asked. */
                 const int waits = config->present_waits_now ? config->present_waits_now(config->pause_opaque) : -1;
+                turbo_last_ns = turbo_period_ns = 0;
                 guard.slot_start_ns = guard.window_ns = guard.window_work_ns = 0;
                 guard.window_frames = 0;
                 if (guard.state == PRESENT_UNWAITED) guard_settle(&guard, &local, 1);
@@ -385,138 +388,167 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
         }
         if (quit) break;
 
-        if (audio && backend->audio_queued_frames) {
-            const double target = (double)config->sample_rate_hz * audio_target_ms / 1000.0;
-            const double queued = (double)backend->audio_queued_frames(backend->opaque);
-            /* From what is queued itself at the start and after the queue ran dry, where the device starts again. */
-            if (audio_level < 0.0 || queued <= 0.0) audio_level = queued;
-            else audio_level += (queued - audio_level) / AUDIO_RATE_SMOOTH_FRAMES;
-            double deviation = (audio_level - target) / target * AUDIO_RATE_MAX_DEVIATION;
-            if (deviation > AUDIO_RATE_MAX_DEVIATION) deviation = AUDIO_RATE_MAX_DEVIATION;
-            if (deviation < -AUDIO_RATE_MAX_DEVIATION) deviation = -AUDIO_RATE_MAX_DEVIATION;
-            oracles_core_set_sample_rate(config->core, (unsigned)((double)config->sample_rate_hz * (1.0 - deviation)));
-        }
-        /* The speed held: rewind puts the game a state back before the frame, which is then shown without its sound;
-         * turbo plays one frame in two unseen, unheard and unwaited. */
-        const int speed = config->speeds && backend->speed ? backend->speed(backend->opaque) : 0;
-        int unheard = 0, unseen = 0;
-        /* The rewind goes back three states a frame (three times the game's speed), and is heard: each frame's sound
-         * backwards, without the fade in a load starts.  Turbo plays two and a half times the speed, two frames in five
-         * heard: on a display fast enough (turbo_every_frame, the host pacing) every frame is shown, each two fifths of
-         * a frame after the last, else the three between are unseen and unwaited. */
+        /* The dedicated Turbo binding uses the launcher's native grouping and audio.
+         * F9 and the speed pairs add rewind and the high-refresh 2.5x mode. */
+        const int held_speed = config->speeds && backend->speed ? backend->speed(backend->opaque) : 0;
         int backwards = 0;
-        if (speed < 0 && config->on_rewind && config->on_rewind(config->rewind_opaque, ORACLES_HOST_REWIND_STATES)) {
-            rewinding = 1;
+        if (held_speed < 0 && config->on_rewind && config->on_rewind(config->rewind_opaque, ORACLES_HOST_REWIND_STATES)) {
+            rewinding = backwards = 1;
             oracles_core_audio_unfaded(config->core);
-            backwards = 1;
+        } else if (rewinding) {
+            rewinding = 0;
+            config->on_rewind(config->rewind_opaque, 0);
         }
-        else if (rewinding) { rewinding = 0; config->on_rewind(config->rewind_opaque, 0); }
-        turbo_shown = 0;
-        if (speed > 0 && !rewinding) {
-            turbo_skip = !(turbo_phase == 0u || turbo_phase == 2u);
-            turbo_phase = (turbo_phase + 1u) % 5u;
-            turbo_shown = config->turbo_every_frame && pacing;
-            if (turbo_skip) { unheard = 1; unseen = !turbo_shown; }
+        /* The turbo's frames for this presentation, the run's end not passed. */
+        const unsigned asked = config->turbo_frames ? config->turbo_frames(config->turbo_opaque, local.frames_presented) : 1u;
+        const int native_turbo = asked == ORACLES_HOST_TURBO_FRAMES || asked == ORACLES_HOST_TURBO_FRAMES_FAST;
+        uint32_t run = native_turbo && !backwards ? asked : 1u;
+        const int extra_speed = !native_turbo && held_speed > 0;
+        turbo_shown = extra_speed && config->turbo_every_frame && pacing;
+        turbo_skip = extra_speed && turbo_phase != 0u && turbo_phase != 2u;
+        turbo_phase = extra_speed ? (turbo_phase + 1u) % 5u : 0u;
+        if (config->quit_after_frames && config->quit_after_frames - local.frames_presented < run) run = config->quit_after_frames - local.frames_presented;
+        /* The speed the turbo reaches, its presentations' period on average against the game's: its frames' count where
+         * the device keeps up, less where it cannot, the sound made at the rate that speed asks, so that its pitch follows and the
+         * device gets as many samples as it plays.  Without a clock that paces (a replay), the frames' count. */
+        double speed = (double)run;
+        if (run > 1u && (pacing || watching)) {
+            const uint64_t now = backend->monotonic_ns(backend->opaque);
+            if (now == 0) { set_error(error, error_capacity, "backend clock failed"); goto done; }
+            if (turbo_last_ns && now > turbo_last_ns) {
+                uint64_t period = now - turbo_last_ns;
+                if (period > 4u * FRAME_NOMINAL_NS) period = 4u * FRAME_NOMINAL_NS;   /* an event, a window moved: one slot's say at most */
+                turbo_period_ns = turbo_period_ns ? (turbo_period_ns * 7u + period) / 8u : period;
+            }
+            turbo_last_ns = now;
+            if (turbo_period_ns) speed = (double)run * (double)FRAME_NOMINAL_NS / (double)turbo_period_ns;
+            if (speed > (double)run) speed = (double)run;
+            if (speed < 1.0) speed = 1.0;
+        } else turbo_last_ns = turbo_period_ns = 0;
+        if (audio && (backend->audio_queued_frames || speed != audio_divisor)) {
+            double deviation = 0.0;
+            if (backend->audio_queued_frames) {
+                const double target = (double)config->sample_rate_hz * audio_target_ms / 1000.0;
+                const double queued = (double)backend->audio_queued_frames(backend->opaque);
+                if (audio_level < 0.0 || queued <= 0.0 || speed != audio_divisor) audio_level = queued;
+                else audio_level += (queued - audio_level) / AUDIO_RATE_SMOOTH_FRAMES;
+                deviation = (audio_level - target) / target * AUDIO_RATE_MAX_DEVIATION;
+                if (deviation > AUDIO_RATE_MAX_DEVIATION) deviation = AUDIO_RATE_MAX_DEVIATION;
+                if (deviation < -AUDIO_RATE_MAX_DEVIATION) deviation = -AUDIO_RATE_MAX_DEVIATION;
+            }
+            oracles_core_set_sample_rate(config->core, (unsigned)((double)config->sample_rate_hz * (1.0 - deviation) / speed));
+            audio_divisor = speed;
         }
-        else { turbo_skip = 0; turbo_phase = 0; }
-        const uint64_t frame_started_ns = (pacing || watching || (config->measure_frames && backend->monotonic_ns)) ? backend->monotonic_ns(backend->opaque) : 0;
-        if (config->on_frame_begin) config->on_frame_begin(config->frame_opaque, local.frames_presented);
-        unsigned keys = buttons;
-        int replaying = 0;
-        if (config->input_source) {
-            unsigned replayed = 0;
-            if (config->input_source(config->input_source_opaque, local.frames_presented, &replayed)) { keys = replayed & 0xffu; replaying = 1; }
-        }
-        if (config->input_filter && !replaying) keys = config->input_filter(config->input_filter_opaque, local.frames_presented, keys) & 0xffu;
-        if (config->input_sink) config->input_sink(config->input_sink_opaque, local.frames_presented, keys);
-        if (config->input_hold) keys = config->input_hold(config->input_hold_opaque, local.frames_presented, keys) & 0xffu;
-        oracles_core_set_keys(config->core, keys);
-        oracles_core_run_frame(config->core);
-        const uint64_t core_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
+        uint64_t slot_started_ns = 0;   /* the first frame's start: the display's watch takes the presentation's slot */
+        for (uint32_t step = 0; step < run && !quit; step++) {
+            const int shown = step + 1u == run && (!turbo_skip || turbo_shown);
+            const uint64_t frame_started_ns = (pacing || watching || (config->measure_frames && backend->monotonic_ns)) ? backend->monotonic_ns(backend->opaque) : 0;
+            if (step == 0) slot_started_ns = frame_started_ns;
+            if (config->on_frame_begin) config->on_frame_begin(config->frame_opaque, local.frames_presented);
+            unsigned keys = buttons;
+            int replaying = 0;
+            if (config->input_source) {
+                unsigned replayed = 0;
+                if (config->input_source(config->input_source_opaque, local.frames_presented, &replayed)) { keys = replayed & 0xffu; replaying = 1; }
+            }
+            if (config->input_filter && !replaying) keys = config->input_filter(config->input_filter_opaque, local.frames_presented, keys) & 0xffu;
+            if (config->input_sink) config->input_sink(config->input_sink_opaque, local.frames_presented, keys);
+            if (config->input_hold) keys = config->input_hold(config->input_hold_opaque, local.frames_presented, keys) & 0xffu;
+            oracles_core_set_keys(config->core, keys);
+            oracles_core_run_frame(config->core);
+            const uint64_t core_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
 
-        if (audio) {
-            for (;;) {
-                const size_t count = oracles_core_take_audio(config->core, audio_chunk, AUDIO_CHUNK_SAMPLES);
-                if (count == 0) break;
-                const oracles_host_audio_chunk chunk = { audio_chunk, count, config->sample_rate_hz };
-                if (unheard) continue;   /* taken from the core, and let go */
-                if (backwards)   /* the rewind's: the frame's sound from its end to its start */
-                    for (size_t a = 0, b = count / 2u; a + 1u < b; a++, b--) {
-                        const int16_t l = audio_chunk[a * 2u], r = audio_chunk[a * 2u + 1u];
-                        audio_chunk[a * 2u] = audio_chunk[(b - 1u) * 2u]; audio_chunk[a * 2u + 1u] = audio_chunk[(b - 1u) * 2u + 1u];
-                        audio_chunk[(b - 1u) * 2u] = l; audio_chunk[(b - 1u) * 2u + 1u] = r;
+            if (audio) {
+                for (;;) {
+                    const size_t count = oracles_core_take_audio(config->core, audio_chunk, AUDIO_CHUNK_SAMPLES);
+                    if (count == 0) break;
+                    const oracles_host_audio_chunk chunk = { audio_chunk, count, config->sample_rate_hz };
+                    if (turbo_skip) continue;
+                    if (backwards)   /* the rewind's: the frame's sound from its end to its start */
+                        for (size_t a = 0, b = count / 2u; a + 1u < b; a++, b--) {
+                            const int16_t l = audio_chunk[a * 2u], r = audio_chunk[a * 2u + 1u];
+                            audio_chunk[a * 2u] = audio_chunk[(b - 1u) * 2u]; audio_chunk[a * 2u + 1u] = audio_chunk[(b - 1u) * 2u + 1u];
+                            audio_chunk[(b - 1u) * 2u] = l; audio_chunk[(b - 1u) * 2u + 1u] = r;
+                        }
+                    if (!backend->queue_audio(backend->opaque, &chunk)) {
+                        set_error(error, error_capacity, "backend audio queue failed");
+                        goto done;
                     }
-                if (!backend->queue_audio(backend->opaque, &chunk)) {
-                    set_error(error, error_capacity, "backend audio queue failed");
-                    goto done;
                 }
             }
-        }
 
-        const uint64_t source_started_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
-        oracles_host_video_frame frame = {
-            config->frame_source ? config->frame_source(config->frame_source_opaque) : oracles_core_pixels(config->core),
-            frame_width, frame_height, frame_width * sizeof(uint32_t), 0, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, 0
-        };
-        uint32_t crop[4];
-        if (config->frame_crop && config->frame_crop(config->frame_crop_opaque, crop) && crop[2] && crop[3]
-            && crop[0] + crop[2] <= frame_width && crop[1] + crop[3] <= frame_height) {
-            frame.crop_x = crop[0]; frame.crop_y = crop[1]; frame.crop_w = crop[2]; frame.crop_h = crop[3];
-        }
-        oracles_host_video_subpixel subpixel;
-        if (!frame.crop_w && config->frame_subpixel && config->frame_subpixel(config->frame_subpixel_opaque, &subpixel)
-            && subpixel.band_top + subpixel.band_height <= frame_height)
-            frame.subpixel = &subpixel;
-        uint32_t box[4], reserve = 0;
-        int bottom = 0;
-        unsigned box_size = 0;
-        if (config->frame_box && config->frame_box(config->frame_box_opaque, box, &bottom, &reserve, &box_size) && box[2] && box[3]
-            && box[0] + box[2] <= frame_width && box[1] + box[3] <= frame_height) {
-            frame.box_x = box[0]; frame.box_y = box[1]; frame.box_w = box[2]; frame.box_h = box[3]; frame.box_bottom = bottom;
-        }
-        frame.box_reserve_w = reserve <= frame_width ? reserve : 0;
-        frame.box_size = box_size;
-        const uint64_t source_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
-        if (!unseen && !backend->present_frame(backend->opaque, &frame)) {
-            set_error(error, error_capacity, "backend frame presentation failed");
-            goto done;
-        }
-        const uint64_t present_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
-        if (config->on_frame_end) config->on_frame_end(config->frame_opaque, local.frames_presented);
-        if (frame_started_ns) {
-            const uint64_t now = backend->monotonic_ns(backend->opaque);
-            const uint64_t spent = now > frame_started_ns ? now - frame_started_ns : 0;
-            const uint64_t core_ns = core_done_ns - frame_started_ns, source_ns = source_done_ns - source_started_ns;
-            const uint64_t present_ns = present_done_ns - source_done_ns, end_ns = now - present_done_ns;
-            work_ns = spent - present_ns;
-            local.frame_ns_total += spent;
-            local.present_ns_total += present_ns;
-            if (spent > local.frame_ns_max) {
-                local.frame_ns_max = spent;
-                local.frame_max_index = local.frames_presented;
-                local.max_frame_core_ns = core_ns; local.max_frame_source_ns = source_ns;
-                local.max_frame_present_ns = present_ns; local.max_frame_end_ns = end_ns;
+            /* The frame source runs for every frame: the Enhanced view advances its camera and its neighbours with each. */
+            const uint64_t source_started_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
+            oracles_host_video_frame frame = {
+                config->frame_source ? config->frame_source(config->frame_source_opaque) : oracles_core_pixels(config->core),
+                frame_width, frame_height, frame_width * sizeof(uint32_t), 0, 0, 0, 0, NULL, 0, 0, 0, 0, 0, 0, 0
+            };
+            oracles_host_video_subpixel subpixel;
+            uint64_t source_done_ns = 0, present_done_ns = 0;
+            if (shown) {
+                uint32_t crop[4];
+                if (config->frame_crop && config->frame_crop(config->frame_crop_opaque, crop) && crop[2] && crop[3]
+                    && crop[0] + crop[2] <= frame_width && crop[1] + crop[3] <= frame_height) {
+                    frame.crop_x = crop[0]; frame.crop_y = crop[1]; frame.crop_w = crop[2]; frame.crop_h = crop[3];
+                }
+                if (!frame.crop_w && config->frame_subpixel && config->frame_subpixel(config->frame_subpixel_opaque, &subpixel)
+                    && subpixel.band_top + subpixel.band_height <= frame_height)
+                    frame.subpixel = &subpixel;
+                uint32_t box[4], reserve = 0;
+                int bottom = 0;
+                unsigned box_size = 0;
+                if (config->frame_box && config->frame_box(config->frame_box_opaque, box, &bottom, &reserve, &box_size) && box[2] && box[3]
+                    && box[0] + box[2] <= frame_width && box[1] + box[3] <= frame_height) {
+                    frame.box_x = box[0]; frame.box_y = box[1]; frame.box_w = box[2]; frame.box_h = box[3]; frame.box_bottom = bottom;
+                }
+                frame.box_reserve_w = reserve <= frame_width ? reserve : 0;
+                frame.box_size = box_size;
+                source_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
+                if (!backend->present_frame(backend->opaque, &frame)) {
+                    set_error(error, error_capacity, "backend frame presentation failed");
+                    goto done;
+                }
+                present_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
+            } else {
+                source_done_ns = present_done_ns = frame_started_ns ? backend->monotonic_ns(backend->opaque) : 0;
+                local.frames_unshown++;
             }
-            if (core_ns > local.core_ns_max) local.core_ns_max = core_ns;
-            if (source_ns > local.source_ns_max) local.source_ns_max = source_ns;
-            if (present_ns > local.present_ns_max) local.present_ns_max = present_ns;
-            if (end_ns > local.end_ns_max) local.end_ns_max = end_ns;
-            if (config->on_frame_timed) config->on_frame_timed(config->frame_timed_opaque, local.frames_presented, core_ns, source_ns, present_ns, end_ns);
-            if (spent > 12000000u) local.frames_over_12ms++;
-            if (spent > 16742706u) local.frames_over_16ms++;   /* one frame at 59.7275 Hz */
-            if (spent - present_ns > 16742706u && local.frames_presented >= ORACLES_HOST_WARMUP_FRAMES) local.frames_over_budget++;
-        }
-        local.frames_presented++;
+            if (config->on_frame_end) config->on_frame_end(config->frame_opaque, local.frames_presented);
+            if (frame_started_ns) {
+                const uint64_t now = backend->monotonic_ns(backend->opaque);
+                const uint64_t spent = now > frame_started_ns ? now - frame_started_ns : 0;
+                const uint64_t core_ns = core_done_ns - frame_started_ns, source_ns = source_done_ns - source_started_ns;
+                const uint64_t present_ns = present_done_ns - source_done_ns, end_ns = now - present_done_ns;
+                work_ns = spent - present_ns;
+                local.frame_ns_total += spent;
+                local.present_ns_total += present_ns;
+                if (spent > local.frame_ns_max) {
+                    local.frame_ns_max = spent;
+                    local.frame_max_index = local.frames_presented;
+                    local.max_frame_core_ns = core_ns; local.max_frame_source_ns = source_ns;
+                    local.max_frame_present_ns = present_ns; local.max_frame_end_ns = end_ns;
+                }
+                if (core_ns > local.core_ns_max) local.core_ns_max = core_ns;
+                if (source_ns > local.source_ns_max) local.source_ns_max = source_ns;
+                if (present_ns > local.present_ns_max) local.present_ns_max = present_ns;
+                if (end_ns > local.end_ns_max) local.end_ns_max = end_ns;
+                if (config->on_frame_timed) config->on_frame_timed(config->frame_timed_opaque, local.frames_presented, core_ns, source_ns, present_ns, end_ns);
+                if (spent > 12000000u) local.frames_over_12ms++;
+                if (spent > 16742706u) local.frames_over_16ms++;   /* one frame at 59.7275 Hz */
+                if (spent - present_ns > 16742706u && local.frames_presented >= ORACLES_HOST_WARMUP_FRAMES) local.frames_over_budget++;
+            }
+            local.frames_presented++;
 
-        if (config->save_interval_frames && local.frames_presented % config->save_interval_frames == 0) {
-            const int stored = store_if_changed(config, &save);
-            if (stored < 0) { result = ORACLES_HOST_SAVE_FAILED; set_error(error, error_capacity, "save failed"); goto done; }
-            if (stored == 0) local.saves_written++;
+            if (config->save_interval_frames && local.frames_presented % config->save_interval_frames == 0) {
+                const int stored = store_if_changed(config, &save);
+                if (stored < 0) { result = ORACLES_HOST_SAVE_FAILED; set_error(error, error_capacity, "save failed"); goto done; }
+                if (stored == 0) local.saves_written++;
+            }
+            if (config->quit_after_frames && local.frames_presented >= config->quit_after_frames) quit = 1;
         }
-        if (config->quit_after_frames && local.frames_presented >= config->quit_after_frames) quit = 1;
-        if (unseen) continue;   /* turbo's frame in between: the next one is shown and waited for */
+        if (turbo_skip && !turbo_shown) continue;
         if (watching) {
-            const int watched = watch_display(backend, &watch, frame_started_ns, local.frames_presented);
+            const int watched = watch_display(backend, &watch, slot_started_ns, local.frames_presented);
             if (!watched) { set_error(error, error_capacity, "backend pacing failed"); goto done; }
             if (watched == 2) {
                 /* The presentation did not wait for the display: the host paces from here, as without vsync. */
@@ -537,7 +569,20 @@ int oracles_host_run(const oracles_host_run_config *config, const oracles_host_b
                 set_error(error, error_capacity, "backend pacing failed");
                 goto done;
             }
-            /* Turbo's short frames say nothing of whether the presentation's wait costs the game a frame. */
+            if (run > 1u) {
+                /* A presentation of the turbo: late when the device cannot run the game at the turbo's speed, which is no slow
+                 * game, and runs as fast as it can from there, no backlog caught up after; the waits' windows judge only
+                 * the frames as the game plays them, from the next slot on. */
+                local.turbo_late += late;
+                if (late) {
+                    p.deadline_ns = backend->monotonic_ns(backend->opaque);
+                    p.remainder = 0;
+                    if (p.deadline_ns == 0) { set_error(error, error_capacity, "backend clock failed"); goto done; }
+                }
+                guard.slot_start_ns = guard.window_ns = guard.window_work_ns = 0;
+                guard.window_frames = 0;
+                continue;
+            }
             const int guarded = !turbo_shown && (guard.state == PRESENT_WATCHED || guard.state == PRESENT_UNWAITED);
             uint64_t now = 0, slot = 0;
             if (guarded) {

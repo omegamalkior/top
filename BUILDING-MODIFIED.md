@@ -1,9 +1,18 @@
-# The Oracles Project 1.5.0, modified build
+# The Oracles Project 1.6.0, modified build
 
-This tree is the upstream source at tag v1.5.0 (https://github.com/thibautbus/top, commit 9f7475c)
-with the changes below: the fifteen numbered first, then one section for each change made since.  README.md's
-"How this build differs from upstream" lists every one of them in short; `git diff 9f7475c` in this repository is
-the exact difference (https://github.com/omegamalkior/top/compare/9f7475c...oracles-modified).
+This branch integrates upstream tag v1.6.0 at c87c9399. Compare with
+`git diff v1.6.0`. Use `-DORACLES_FIRST_GAME=ages` or
+`-DORACLES_FIRST_GAME=seasons` to select the initial game.
+
+The main Turbo control, Panels menu and focus pause use the 1.6.0 implementations.
+Explicit item shortcuts take precedence over the default Turbo binding. The expanded
+grid is used for additional controller slots. The optional 2.5× shortcut and rewind
+remain available alongside native 2× and 4× Turbo.
+
+## Historical changes from the 1.5.0 series
+
+The notes below record the original implementation and measurements. For current
+controls and layout, see README.md.
 
 1. The mouse pointer hides after 2.5 s without mouse activity and returns on movement
    (new files `launcher/cursor_idle.c`, `launcher/cursor_idle.h`; hooks in `launcher/home.c`,

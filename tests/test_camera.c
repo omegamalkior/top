@@ -283,7 +283,7 @@ static void half_switch(void)
     image[0x100] = 0x00; image[0x101] = 0x18; image[0x102] = 0xfe;   /* nop ; jr -2 */
     const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0, { 0 } };
     OraclesCore *core = oracles_core_create(image, SIZE, &options);
-    const OraclesRomInfo info = { .game = ORACLES_GAME_AGES, .revision = ORACLES_ROM_REVISION_COMBINED_1_5_EN, .known = 1 };
+    const OraclesRomInfo info = { .game = ORACLES_GAME_AGES, .revision = ORACLES_ROM_REVISION_COMBINED_1_6_EN, .known = 1 };
     const OraclesCompatProfile *ages = oracles_compat_find(&info), *seasons = oracles_compat_half(ages, 1);
     OraclesGuest *guest = core && ages ? oracles_guest_attach(core, ages) : NULL;
     OraclesEnhancedCamera *camera = guest ? oracles_enhanced_camera_start(guest) : NULL;
@@ -323,9 +323,145 @@ static void exact_walk(unsigned profile, const int32_t *steps, unsigned frames, 
     walk_with(profile, 1, steps, NULL, frames, cameras, NULL);
 }
 
+/* The screen in play the view marks: the game's window outside a large room; a large room whole, which a dungeon's
+ * scroll slides from the room left to the room entered with the game's window (dungeon.route's frames: 160 px across,
+ * 128 lines down, 4 a frame), so that it reaches the room entered as the observation's origin moves there. */
+static void screen_in_play(void)
+{
+    OraclesEnhancedObservation ob;
+    memset(&ob, 0, sizeof ob);
+    int32_t l, t;
+    unsigned w, h;
+    ob.window_left = 2240; ob.window_top = 1024; ob.world.origin_x = 2080; ob.world.origin_y = 1024;
+    ob.in_scroll = 1; ob.scroll_direction = 3; ob.scroll_start_left = 2400; ob.scroll_start_top = 1024;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 2240 && t == 1024 && w == 160 && h == 128);   /* a small room's: the window, scrolling with the game's */
+    /* A large room of a dungeon, Link scrolling left out of the room at (720,1232), the game's window from 720 to 560. */
+    ob.large = ob.large_grid = 1;
+    ob.world.origin_x = 720; ob.world.origin_y = 1232; ob.window_left = 720; ob.window_top = 1250;
+    ob.scroll_start_left = 720; ob.scroll_start_top = 1250;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 720 && t == 1232 && w == 240 && h == 176);    /* the scroll's still first frames: the room left */
+    ob.window_left = 640;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 600 && t == 1232);                             /* halfway: halfway between the two rooms */
+    ob.window_left = 560;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 480 && t == 1232);                             /* its end: the room entered, where the origin goes next */
+    ob.in_scroll = 0; ob.world.origin_x = 480;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 480 && t == 1232);
+    /* Up out of the room at (480,1232): the window's 128 lines from 1232 to 1104 take the rooms' 176. */
+    ob.in_scroll = 1; ob.scroll_direction = 0; ob.window_left = 521; ob.window_top = 1168; ob.scroll_start_left = 521; ob.scroll_start_top = 1232;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 480 && t == 1232 - 88);
+    ob.window_top = 1104;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 480 && t == 1056);
+    /* A large room off the dungeons' grid stays whole at its origin. */
+    ob.large_grid = 0;
+    oracles_enhanced_screen_in_play(&ob, &l, &t, &w, &h);
+    CHECK(l == 480 && t == 1232 && w == 240 && h == 176);
+    /* With the continuous transitions, a scroll left out of the room at 1440 (continuous-transitions.route, Seasons 0:e9
+     * to 0:e8): Link walks a pixel a frame from 1445, the game's window holds 11 frames, then jumps 8 a frame to 1280.
+     * The mark slides from the first frame, under the window's 8 a frame, Link's 16 pixels inside it, and lands with it;
+     * planned on a scroll 5 frames shorter, it never goes back nor past the room entered. */
+    for (unsigned shorter = 0; shorter <= 5u; shorter += 5u) {
+        int32_t at = 1440, largest = 0;
+        unsigned link_out = 0, behind = 0;
+        for (unsigned k = 0; k <= 30u; k++) {
+            const int32_t window = k < 11u ? 1440 : 1440 - 8 * (int32_t)(k - 10u), link = 1445 - (int32_t)k;
+            const unsigned remaining = k == 30u ? 0u : 30u - k > shorter + 1u ? 30u - k - shorter : 1u;   /* the view's clock: 1 until it lands */
+            const int32_t next = oracles_enhanced_screen_glide(at, 1280, window, remaining);
+            if (at - next > largest) largest = at - next;
+            if (next > at || next < 1280) behind++;
+            if (next > window) behind++;
+            at = next;
+            if (link - 8 < at || link + 8 > at + 160) link_out++;
+        }
+        CHECK(largest < 8 && link_out == 0 && behind == 0 && at == 1280);
+    }
+    /* There and back at a frontier: right out of the room at 1440, Link stopping at 1594 on the frontier, the window held
+     * 10 frames then 8 a frame to 1600; the mark kept short of it, finishing its slide after the scroll; two frames on,
+     * Link turns back left while it still slides.  The new scroll's clock starts again: the mark slides back, 6 pixels a
+     * frame at most, Link inside it, where the clock left landed would take it to the room entered at once. */
+    OraclesEnhancedEdgeSlide slide = { 0, 0, 0, 0 };
+    int32_t mark = 1440, largest = 0;
+    unsigned remaining = 0, link_out = 0;
+    for (unsigned k = 0; k < 62u; k++) {
+        const int there = k < 30u, between = k >= 30u && k < 32u, j = there ? (int)k : (int)k - 32;
+        int32_t window, link, at;
+        if (between) {
+            window = 1600;
+            CHECK(oracles_enhanced_edge_slide_settle(&slide, window, 160, 1, 1594));
+            at = slide.at;
+        } else {
+            window = there ? (j < 10 ? 1440 : 1440 + 8 * (j - 9)) : (j < 10 ? 1600 : 1600 - 8 * (j - 9));
+            link = there ? 1590 + (j < 4 ? j : 4) : 1594 - j;
+            if (oracles_enhanced_edge_slide_begins(&slide, 1, there ? 1440 : 1600)) remaining = 30u;
+            remaining = remaining ? remaining - 1u : 0u;
+            at = oracles_enhanced_edge_slide_scroll(&slide, there ? 1600 : 1440, window, remaining, link, 160);
+            if (link - 8 < at || link + 8 > at + 160) link_out++;
+        }
+        if (k && (at - mark > largest || mark - at > largest)) largest = at > mark ? at - mark : mark - at;
+        mark = at;
+    }
+    CHECK(largest <= 6 && link_out == 0 && mark == 1440);
+}
+
+/* A profile without wMenuLoadState (a fan game's): an open menu is framed at once, its fades too, the state's byte
+ * read 0 or not. */
+static void menu_without_state(void)
+{
+    const OraclesRomInfo info = { .game = ORACLES_GAME_AGES, .revision = ORACLES_ROM_REVISION_MOONRISE_1_0_6, .known = 1 };
+    const OraclesCompatProfile *profile = oracles_compat_find(&info);
+    const OraclesGuestTables *t = profile ? oracles_compat_guest_tables(profile) : NULL;
+    CHECK(t != NULL && t->menu_load_state.bank == ORACLES_GUEST_ABSENT && t->opened_menu_type.bank != ORACLES_GUEST_ABSENT);
+    if (!t) return;
+    const size_t size = 1024u * 1024u;
+    uint8_t *rom = calloc(size, 1);
+    memcpy(rom + 0x134, "ZELDA NAYRU", 11);
+    rom[0x143] = 0xc0; rom[0x147] = 0x1b; rom[0x148] = 0x05; rom[0x149] = 0x02;
+    rom[0x100] = 0x00; rom[0x101] = 0xc3; rom[0x102] = 0x50; rom[0x103] = 0x01;
+    rom[0x150] = 0x18; rom[0x151] = 0xfe;   /* jr -2 */
+    const OraclesCoreOptions options = { 0, 0, ORACLES_CORE_SAMEBOY, 0 };
+    OraclesCore *core = oracles_core_create(rom, size, &options);
+    OraclesGuest *guest = core ? oracles_guest_attach(core, profile) : NULL;
+    OraclesEnhancedView *view = guest ? oracles_enhanced_view_start(core, guest, NULL, 0) : NULL;
+    CHECK(view != NULL);
+    if (view) {
+        OraclesEnhancedMode mode = ORACLES_ENHANCED_FRAMED;
+        int32_t cam = 0, cam_y = 0;
+        uint8_t *w0 = oracles_guest_wram_writable(guest, 0);
+        uint8_t *link = oracles_guest_wram_writable(guest, 1) + (ORACLES_OBJECTS_BASE - 0xd000u);
+        #define W0(sym) w0[(sym).addr - 0xc000u]
+        W0(t->game_state) = 2; W0(t->cutscene_index) = 1; W0(t->cutscene_trigger) = 0;
+        W0(t->scroll_mode) = 1; W0(t->screen_transition_state) = 2; W0(t->text_is_active) = 0;
+        W0(t->disable_screen_transitions) = 0; W0(t->link_force_state) = 0;
+        W0(t->active_group) = 0; W0(t->active_room) = 0x23; W0(t->room_is_large) = 0;
+        link[ORACLES_OBJ_ENABLED] = 1; link[ORACLES_OBJ_STATE] = 1; link[ORACLES_OBJ_XH] = 80; link[ORACLES_OBJ_YH] = 64;
+        for (unsigned i = 0; i < 40; i++) { oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y); }
+        CHECK(mode == ORACLES_ENHANCED_WORLD);
+        w0[0xcbccu - 0xc000u] = 0;   /* where the games keep it: nothing there for this profile */
+        W0(t->opened_menu_type) = 1;
+        oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
+        CHECK(mode == ORACLES_ENHANCED_FRAMED);
+        W0(t->opened_menu_type) = 0;
+        oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
+        CHECK(mode == ORACLES_ENHANCED_WORLD);
+        #undef W0
+        oracles_enhanced_view_stop(view);
+    }
+    if (guest) oracles_guest_detach(guest);
+    if (core) oracles_core_destroy(core);
+    free(rom);
+}
+
 int main(void)
 {
     half_switch();
+    screen_in_play();
+    menu_without_state();
     /* ---- world-coordinate math ---- */
     OraclesEnhancedWorld w;
     /* Small overworld room, column 3 row 2, Link at (40,50): world grid. */
@@ -810,6 +946,32 @@ int main(void)
             free(table); free(raw);
         }
 
+        /* The frame's gutters while the game fades toward white: the border
+         * while a whole line of the image keeps black unfaded (the intro's
+         * letterbox), black faded otherwise; a fade toward black still
+         * darkens them. */
+        {
+            uint32_t *boxed = malloc(160u * 144u * sizeof *boxed);
+            memcpy(boxed, core, 160u * 144u * sizeof *boxed);
+            for (unsigned x = 0; x < 160u; x++) boxed[143u * 160u + x] = 0xff000000u;
+            fc.border = 0xff101010u;
+            fc.fade = 5;
+            oracles_enhanced_compose(core, &fc, surface);
+            CHECK(surface[0] == 0xff292929u);   /* black faded 5 steps */
+            oracles_enhanced_compose(boxed, &fc, surface);
+            CHECK(surface[0] == 0xff101010u && surface[0 * NORMAL_W + NORMAL_W - 1] == 0xff101010u);
+            CHECK(surface[0 * NORMAL_W + NORMAL_HUD_X] == boxed[0]);
+            boxed[143u * 160u + 80u] = 0xff000001u;   /* no whole line black: the fade again */
+            oracles_enhanced_compose(boxed, &fc, surface);
+            CHECK(surface[0] == 0xff292929u);
+            boxed[143u * 160u + 80u] = 0xff000000u;
+            fc.fade = -5;
+            oracles_enhanced_compose(boxed, &fc, surface);
+            CHECK(surface[0] == 0xff000000u);
+            fc.fade = 0; fc.border = 0xff112233u;
+            free(boxed);
+        }
+
         free(core); free(surface); free(left); free(again);
     }
 
@@ -990,32 +1152,50 @@ int main(void)
                     link[ORACLES_OBJ_XH] = 80; link[ORACLES_OBJ_YH] = 64;
                     oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
                 }
-                /* An open menu: the framed core. */
+                /* Menus and both fades keep the same wide camera. */
+                const int32_t menu_camera = cam;
                 W0(t->opened_menu_type) = 1;
+                for (uint8_t state = 0; state < 4u; state++) {
+                    W0(t->menu_load_state) = state;
+                    oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
+                    CHECK(mode == ORACLES_ENHANCED_WORLD && cam == menu_camera);
+                }
+                W0(t->opened_menu_type) = 0; W0(t->menu_load_state) = 0;
+                oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
+                CHECK(mode == ORACLES_ENHANCED_WORLD);
+                /* The type an endgame scene writes alone, over the state the last menu left at 3: 30, outside the
+                 * menus; 2, in its scene. */
+                W0(t->menu_load_state) = 3; W0(t->opened_menu_type) = 30;
+                oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
+                CHECK(mode == ORACLES_ENHANCED_FRAMED);
+                W0(t->opened_menu_type) = 2; W0(t->cutscene_index) = 2;
                 oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
                 CHECK(mode == ORACLES_ENHANCED_FRAMED);
                 W0(t->opened_menu_type) = 0;
                 oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
+                CHECK(mode == ORACLES_ENHANCED_WORLD);   /* the scene alone stays in the band */
+                W0(t->cutscene_index) = 1; W0(t->menu_load_state) = 0;
+                oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
                 CHECK(mode == ORACLES_ENHANCED_WORLD);
-                /* Link put elsewhere while the core is framed (a menu, a cutscene's picture): the first frame of the
-                 * world shows the camera where it settles, not on its way there. */
+                /* A move behind inventory leaves the return frame steady, then the camera catches up. */
                 {
                     for (unsigned i = 0; i < 60; i++) { oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y); }
                     const int32_t before = cam;
-                    W0(t->opened_menu_type) = 1; link[ORACLES_OBJ_XH] = 140;
+                    W0(t->opened_menu_type) = 1; W0(t->menu_load_state) = 1; link[ORACLES_OBJ_XH] = 140;
                     oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
-                    CHECK(mode == ORACLES_ENHANCED_FRAMED);
-                    W0(t->opened_menu_type) = 0;
+                    CHECK(mode == ORACLES_ENHANCED_WORLD && cam == before);
+                    W0(t->opened_menu_type) = 0; W0(t->menu_load_state) = 0;
                     oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
                     CHECK(mode == ORACLES_ENHANCED_WORLD);
                     const int32_t first = cam;
                     for (unsigned i = 0; i < 60; i++) { oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y); }
-                    CHECK(cam - before == 60 && first == cam);
+                    CHECK(cam - before == 60 && first == before);
+                    const int32_t settled = cam;
                     /* His object made anew by a cutscene, at its first state in the room's corner: his place holds. */
                     const int32_t held_x = oracles_enhanced_view_observation(view)->world.link_x;
                     link[ORACLES_OBJ_STATE] = 0; link[ORACLES_OBJ_XH] = 0; link[ORACLES_OBJ_YH] = 0;
                     oracles_core_run_frame(core); oracles_enhanced_view_compose(view, &mode, &cam, &cam_y);
-                    CHECK(oracles_enhanced_view_observation(view)->world.link_x == held_x && cam == first);
+                    CHECK(oracles_enhanced_view_observation(view)->world.link_x == held_x && cam == settled);
                     link[ORACLES_OBJ_STATE] = 1; link[ORACLES_OBJ_XH] = 80; link[ORACLES_OBJ_YH] = 64;
                 }
                 /* The same under a fade at white, the background and the sprites washed out; with a sprite's colour
@@ -1120,6 +1300,34 @@ int main(void)
             }
         }
         CHECK(wrong == 0);
+        /* The screen in play marked, the game's window: under the ripple its pixels stay the core's, every other one
+         * dimmed, and the outline's ring stands just outside it, the window untouched. */
+        uint32_t *plain = malloc(NORMAL_PIXELS * sizeof *plain);
+        memcpy(plain, band, NORMAL_PIXELS * sizeof *plain);
+        rc.screen_left = window_left; rc.screen_top = window_top;
+        rc.screen_width = 160u; rc.screen_height = NORMAL_BAND_H;
+        for (int edge = ORACLES_ENHANCED_SCREEN_EDGE_DIM; edge <= ORACLES_ENHANCED_SCREEN_EDGE_OUTLINE; edge++) {
+            rc.screen_edge = edge;
+            CHECK(oracles_enhanced_compose(img, &rc, band) == 0);
+            oracles_enhanced_mark_dim(&rc, band);
+            unsigned window_touched = 0, outside_kept = 0, ring = 0;
+            for (unsigned y = 0; y < NORMAL_BAND_H; y++) {
+                const int32_t wy = world_top + (int32_t)y;
+                for (unsigned x = 0; x < NORMAL_W; x++) {
+                    const int32_t wx = world_left + (int32_t)x;
+                    const size_t at = (ORACLES_ENHANCED_HUD_HEIGHT + y) * NORMAL_W + x;
+                    const int inside = wx >= window_left && wx < window_left + 160 && wy >= window_top && wy < window_top + (int32_t)NORMAL_BAND_H;
+                    const int on_ring = !inside && wx >= window_left - 1 && wx <= window_left + 160 && wy >= window_top - 1 && wy <= window_top + (int32_t)NORMAL_BAND_H;
+                    if (inside && band[at] != plain[at]) window_touched++;
+                    if (!inside && edge == ORACLES_ENHANCED_SCREEN_EDGE_DIM && band[at] == plain[at]) outside_kept++;
+                    if (on_ring && edge == ORACLES_ENHANCED_SCREEN_EDGE_OUTLINE && band[at] != plain[at]) ring++;
+                }
+            }
+            CHECK(window_touched == 0);
+            CHECK(outside_kept == 0);
+            CHECK(edge == ORACLES_ENHANCED_SCREEN_EDGE_DIM || ring == 162u + 2u * (NORMAL_BAND_H - 24u));   /* the line below and the two columns beside */
+        }
+        free(plain);
         free(band); free(area); free(img);
         #undef WORLD_PIXEL
     }

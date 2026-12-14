@@ -12,6 +12,9 @@
 struct SDL_Window;
 
 void oracles_home_inspect_display(const oracles_settings *settings, OraclesHomeDisplay *display, struct SDL_Window *window);
+/* Display's screen alone, read again: the size of the screen the window is on, the room a window has there and the
+ * lines each screen margin takes, the choices untouched; without a window, a 1080p screen. */
+void oracles_home_inspect_screen(OraclesHomeDisplay *display, struct SDL_Window *window);
 void oracles_home_inspect_controls(const oracles_settings *settings, OraclesHomeControls *c);
 /* menu_pad= as every screen and the session take it, once the settings are read: an unknown name the default, and
  * none, Guide alone, when the game's buttons, the d-pad or an item hotkey slot have it (oracles_controls_menu_free);
@@ -20,8 +23,8 @@ void oracles_home_resolve_menu_pad(oracles_settings *settings);
 /* Display's choices written back into the settings (`in_game`: from the pause, whose core and workers are the running
  * game's and never stored); a margin --screen-margin gave (display->margin_fixed), and a text, a text box or a text size
  * --text, --text-box or --text-size gave (display->text_fixed, text_box_fixed, text_size_fixed), and the rooms never
- * visited --unvisited-rooms gave (display->unvisited_fixed) are never stored either, nor from the pause a window not
- * chosen (display->window_chosen). */
+ * visited --unvisited-rooms gave (display->unvisited_fixed) and the screen edge --screen-edge gave
+ * (display->screen_edge_fixed) are never stored either, nor from the pause a window not chosen (display->window_chosen). */
 void oracles_home_store_display(const OraclesHomeDisplay *display, int in_game, oracles_settings *prefs);
 /* More options' values (ORACLES_OPTION_*) from the settings, and into them. */
 void oracles_home_inspect_options(const oracles_settings *settings, int more[ORACLES_OPTIONS]);
@@ -37,6 +40,9 @@ extern const OraclesRomRevision oracles_home_fan_revisions[ORACLES_HOME_FAN_GAME
 unsigned oracles_home_cheats(const oracles_settings *settings, int game);
 /* The cheats the Cheats page changed (nav->cheats_changed), each game's into its own key; never --cheats'. */
 void oracles_home_store_cheats(const OraclesHomeNav *nav, oracles_settings *prefs);
+/* Each game's Advance Shop as its Cartridge has it, into advance_shop_<game>= (Oracles Combined's own); never a game's
+ * whose profile refuses it. */
+void oracles_home_store_advance_shop(const OraclesHomeNav *nav, oracles_settings *prefs);
 unsigned oracles_home_fitting_scale(struct SDL_Window *window, unsigned wanted, OraclesEnhancedSize surface);
 /* Display's window (window_scale=: 2 to 4, 0 fullscreen) for a game whose surface is `surface`, on the screen of
  * `window`, as Play opens it: a scale lowered to what the display holds (4 for fullscreen, F11's window), and

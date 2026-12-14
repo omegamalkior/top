@@ -12,6 +12,7 @@
 #define NARROW_BAND_W 256  /* the reducer's pinned viewport, the normal band's width */
 #define NARROW_BAND_H 128  /* the normal band's height, the core's game area's */
 #define GAME_WINDOW_W 160  /* the core's game area's width, its window on the room */
+#define SHOWN_STEP_MAX 8   /* Link's move since the OAM on screen was built, at most: two logic frames' (3 px measured swimming), short of a room's size wrapped in a byte (16 px and over) */
 #define NORMAL_SCROLL_MODE 0x01u
 #define TRANSITION_IDLE 0x02u
 #define BTN_RIGHT 0x10u   /* the game's own bits, ORACLES_GAME_DIRECTIONS */
@@ -206,6 +207,7 @@ static void update_reference(OraclesGuest *guest, const OraclesGuestTables *t, O
     if ((out->group != o->last_group || out->room != o->last_room) && !o->scrolling) o->epoch++;
     if (o->loop_epoch != o->epoch) { o->loop_epoch = o->epoch; o->loop_cols = 0; o->loop_rows = 0; }
     const int loop = o->scrolling && out->group == o->last_group && out->room == o->last_room;
+    out->window_other_room = loop;   /* the frame on screen the scroll's last, drawn with its camera: Link's coordinates are the room's again */
     if (loop && is_large && (out->group & 7u) >= 2u) {
         switch (oracles_guest_read8(guest, t->screen_transition_direction) & 3u) {
         case 0: o->loop_rows--; o->last_origin_y -= LARGE_ROOM_H; break;
@@ -282,6 +284,7 @@ static void place_window(OraclesGuest *guest, const OraclesGuestTables *t, Oracl
         out->window_left = o->last_window_left + shift_x; out->window_top = o->last_window_top + shift_y;
         out->drawn_camera_x = o->last_camera_x; out->drawn_camera_y = o->last_camera_y;
         out->drawn_offset_x = o->last_offset_x; out->drawn_offset_y = o->last_offset_y;
+        out->window_other_room = !same_room || out->window_other_room;
     } else {
         out->window_left = window_left; out->window_top = window_top;
         out->drawn_camera_x = camera_x; out->drawn_camera_y = camera_y;
@@ -294,6 +297,15 @@ static void place_window(OraclesGuest *guest, const OraclesGuestTables *t, Oracl
     o->drawn_camera_still_y = before && o->before_camera_y == out->drawn_camera_y;
     o->have_before_camera = o->have_last_window && o->last_window_epoch == out->epoch && o->last_window_group == o->ref_group && o->last_window_room == o->ref_room;
     o->before_camera_x = o->last_camera_x; o->before_camera_y = o->last_camera_y;
+    /* A logic still running at the vblank (wVBlankChecker not $ff: a heavy frame of play) leaves the game area's
+     * registers as they were, vblankInterrupt copying wGfxRegs2 to wGfxRegs3 only when the main loop waits for it:
+     * the next frame shows this one's window again, whatever camera the logic has written so far. */
+    if (out->playing && !out->in_transition && oracles_guest_read8(guest, t->vblank_checker) != 0xffu
+        && o->have_last_window && o->last_window_epoch == out->epoch && o->last_window_group == o->ref_group && o->last_window_room == o->ref_room
+        && out->world.origin_x == o->last_origin_x && out->world.origin_y == o->last_origin_y) {
+        out->window_held = 1;
+        return;
+    }
     o->have_last_window = 1;
     o->last_window_left = window_left; o->last_window_top = window_top;
     o->last_origin_x = out->world.origin_x; o->last_origin_y = out->world.origin_y;
@@ -399,11 +411,16 @@ void oracles_enhanced_observe(OraclesGuest *guest, OraclesEnhancedObserver *o, O
          * too, where the game's camera has not moved since that OAM was built (the scroll's first frames, the room
          * still loading), where he would step back a pixel against his walk for a frame; with the sub-pixel camera alone,
          * whose layer makes it up: without it the band in whole pixels would follow his sprites back and on, where
-         * they stay the game's own. */
+         * they stay the game's own.  Only where that OAM is in the room his coordinates are in: at a corner the scroll
+         * beside starts at the frame the first one ends, where the game moves his coordinates into the room entered by
+         * its size, and the OAM on screen may have been built before that, in the room left's; a move since it was
+         * built past SHOWN_STEP_MAX on an axis, a room's size off, is that one, and his step on it stays the world's. */
         uint16_t shown_x = 0, shown_y = 0;
         if (out->in_scroll && !warping && oracles_guest_link_shown(guest, &shown_x, &shown_y)) {
             const int carries = carried != o->carried_before_scroll;
-            const int step_x = (int8_t)(uint8_t)(raw_x - (shown_x >> 8)), step_y = (int8_t)(uint8_t)(raw_y - (shown_y >> 8));
+            int step_x = (int8_t)(uint8_t)(raw_x - (shown_x >> 8)), step_y = (int8_t)(uint8_t)(raw_y - (shown_y >> 8));
+            if (step_x < -SHOWN_STEP_MAX || step_x > SHOWN_STEP_MAX) step_x = out->link_step_x;
+            if (step_y < -SHOWN_STEP_MAX || step_y > SHOWN_STEP_MAX) step_y = out->link_step_y;
             const int across_x = !(direction & 1u), lag_x = step_x - out->link_step_x, lag_y = step_y - out->link_step_y;
             if (across_x && carries) { out->drawn_lag_x = lag_x; out->link_step_x = step_x; }
             else if (!across_x && o->exact && o->drawn_camera_still_x && lag_x >= -2 && lag_x <= 2) { out->drawn_lag_x = lag_x; out->link_step_x = step_x; }
@@ -419,6 +436,58 @@ void oracles_enhanced_observe(OraclesGuest *guest, OraclesEnhancedObserver *o, O
     o->last_world_link_x = out->world.link_x; o->last_world_link_y = out->world.link_y;
     o->last_link_group = o->ref_group; o->last_link_room = o->ref_room;
     o->last_link_epoch = out->epoch;
+}
+
+void oracles_enhanced_screen_in_play(const OraclesEnhancedObservation *ob, int32_t *left, int32_t *top, unsigned *width, unsigned *height)
+{
+    if (!ob->large) {
+        *left = ob->window_left; *top = ob->window_top;
+        *width = GAME_WINDOW_W; *height = NARROW_BAND_H;
+        return;
+    }
+    *left = ob->world.origin_x; *top = ob->world.origin_y;
+    *width = LARGE_ROOM_W; *height = LARGE_ROOM_H;
+    if (!ob->large_grid || !ob->in_scroll) return;
+    if (ob->scroll_direction & 1u) *left += (ob->window_left - ob->scroll_start_left) * LARGE_ROOM_W / GAME_WINDOW_W;
+    else *top += (ob->window_top - ob->scroll_start_top) * LARGE_ROOM_H / NARROW_BAND_H;
+}
+
+int32_t oracles_enhanced_screen_glide(int32_t at, int32_t target, int32_t window, unsigned remaining)
+{
+    const int32_t left = target - at, frames = (int32_t)remaining + 1;
+    const int32_t step = left > 0 ? (left + frames - 1) / frames : -((-left + frames - 1) / frames);
+    const int32_t next = at + step, behind = target - window;
+    return (target - next > 0 ? target - next : next - target) > (behind > 0 ? behind : -behind) ? window : next;
+}
+
+int oracles_enhanced_edge_slide_begins(OraclesEnhancedEdgeSlide *s, int horizontal, int32_t start)
+{
+    const int fresh = !s->scrolling || s->horizontal != horizontal;
+    if (!s->sliding || s->horizontal != horizontal) s->at = start;
+    s->sliding = s->scrolling = 1;
+    s->horizontal = horizontal;
+    return fresh;
+}
+
+static int32_t around_link(int32_t at, int32_t link, int32_t length)
+{
+    return at > link - 8 ? link - 8 : at < link + 8 - length ? link + 8 - length : at;
+}
+
+int32_t oracles_enhanced_edge_slide_scroll(OraclesEnhancedEdgeSlide *s, int32_t target, int32_t window, unsigned remaining, int32_t link,
+                                           int32_t length)
+{
+    s->at = around_link(oracles_enhanced_screen_glide(s->at, target, window, remaining), link, length);
+    return s->at;
+}
+
+int oracles_enhanced_edge_slide_settle(OraclesEnhancedEdgeSlide *s, int32_t window, int32_t length, int same_line, int32_t link)
+{
+    const int32_t gap = window - s->at;
+    s->scrolling = 0;
+    if (!s->sliding || !same_line || gap == 0 || gap >= length || gap <= -length) return s->sliding = 0;
+    s->at = around_link(s->at + (gap > 6 ? 6 : gap < -6 ? -6 : gap), link, length);
+    return 1;
 }
 
 void oracles_enhanced_observation_rebound(const OraclesEnhancedObserver *o, OraclesEnhancedObservation *out)

@@ -2,6 +2,44 @@
 
 What changed in each version of The Oracles Project, the newest first. The release page of each version on GitHub carries the same text, under the installation notes.
 
+## 1.6.0 (2026-12-14)
+
+Much of this release comes from players' requests and pull requests. Thank you for every report and log.
+
+### New
+
+- **Oracles Combined 1.6.** Put the 1.6 patch where the 1.5 one was, under the same name: your save carries over.
+- **Brazilian Portuguese.** Kl3b1nh0's fan translation (E4T), from its ROM, its `.ips` patch or E4T's zip.
+- **Chinese and Korean.** Simplified and traditional Chinese by 啪嗒啪嗒, 小笨笨 and 怕淋, on your Japanese ROM, and Korean by Herrero and team. Add them in **Cartridge › Editions**.
+- **Turbo.** Hold **Tab** or **R3** to play twice or four times as fast. Key, Hold or Toggle and speed in **Controls › In game › Turbo**; its controller button can be a trigger (thanks gabe565).
+- **Display › Panels.** Color, layout, opacity, size and corner of the Floating panels.
+- **Advance Shop.** **Cartridge › Advance Shop** opens the Game Boy Advance shop. Off by default (thanks gabe565).
+- **Saves folder.** **Settings › Saves folder** keeps all saves in one folder; older copies go to `Backups`.
+- **Softer flashes.** **Display › Picture › Flashes › Soft** turns white flashes into quick fades.
+- **Visited rooms.** **Display › Picture › Unvisited rooms › Visited** keeps rooms Link never entered dark, in dungeons too (thanks gabe565).
+- **Screen edge.** **Display › Picture › Screen edge** dims the rooms around the game's own screen, or outlines it, so you see where the next scroll starts (thanks gabe565).
+- **Pause when unfocused**, a **log file** to send with a report (Windows, macOS) instead of Windows' console window, and `--play ages` or `--play seasons` for shortcuts and frontends.
+
+### Improved
+
+- **Cleaner sound:** no more small pops between notes with Accurate (SameBoy).
+- In Enhanced, **blank screens fill the whole view** and the **Floating panels** stay readable under filters.
+- A "!" beside **Cartridge** marks **a file to check**; the mouse cursor hides in play; long pages scroll.
+
+### Fixed
+
+- In Enhanced, people of a large room show as Link walks in and no longer vanish as he walks out, and rooms beside a dungeon room no longer turn black at once as he leaves it.
+- In Enhanced, a busy room no longer drops to the framed view for a frame; Link stops short of a character just inside the next room instead of being pushed aside; characters leading Link no longer show twice, or shake, in the room ahead (thanks gabe565).
+- In Enhanced, opening or closing a menu no longer shifts the picture, the sides stay dark through the intro's fade, and Link no longer jumps where two scrolls meet, flickers as a scroll ends or stops at a room's edge in Sunken City.
+- Clicks after a stall; macOS's microphone question freezing the start; Windows losing `settings.txt` on a failed write, which is now reported.
+- A direction held during the boot logo no longer stops on the "only on Game Boy Color" screen; the pause fits a small window; Display grays the windows a small screen cannot hold.
+
+### Notes
+
+- **Defaults:** Pause when unfocused On, Sound Clean, turbo on Tab and R3 (Hold, x2); Advance Shop Off, saves beside each ROM.
+- If Tab or R3 already does something for you, give the turbo another key. Android's touch controls have no turbo button.
+- Installed over 1.5.0, your saves and settings stay; 1.5.0 savestates load, except Oracles Combined 1.5's once its patch is replaced by 1.6.
+
 ## 1.5.0 (2026-11-15)
 
 ### New
@@ -122,7 +160,7 @@ What changed in each version of The Oracles Project, the newest first. The relea
 - **Camera.** **Display > Advanced > Camera**: Smooth, the camera moving by fractions of a pixel so that diagonal walks and stairs glide, or Pixel, whole pixels as the game does. It changes at once from the pause too. On Android, Smooth is now the default where the game is shown at three times its size or more; it also works with a Screen margin and the touch controls, and Link no longer shifts slightly when swimming from one room to the next.
 - **Settings while you play.** From the pause, **Swimming**, **Item hotkeys**, **Window** and **Vsync** now apply to the game you are playing, without going back to the home screen. What a running game cannot change (the text, the text box, the core) is greyed in the pause, which says to change it from the home screen.
 - **Import a save.** **Cartridge > Save > Import save…** brings in a save from another emulator, another device or the European ROM, on every platform and for the five games. It asks before replacing anything, keeps the save it replaces, and its savestate, in a **Backups** folder beside it, and refuses a file that is not a save of Oracle of Ages or Seasons. A save played in German, Italian or Spanish on the European ROM gets its language set to English, which the US game needs to show its texts right; the rest of your game is kept.
-- **Zipped ROMs.** **Choose ROM…**, **Choose patch…** and the European ROM now take a `.zip` too, and so do a file dropped on the window and the command line: the ROM or the patch inside is read, nothing is unpacked to disk, and the save goes beside the zip, under its name; a zip of a ROM and its patch serves for both. A zip holding several ROMs, or compressed other than the usual way, and a 7z or RAR archive are refused with the reason.
+- **Zipped ROMs.** **Choose ROM…**, **Choose patch…** and the European ROM now take a `.zip` too, and so do a file dropped on the window and the command line: the ROM or the patch inside is read, nothing is unpacked to disk, and the save goes beside the zip, under its name; a zip of a ROM and its patch serves for both. A zip holding several ROMs, or compressed other than the usual way, and a 7z or RAR archive are refused with the reason (thanks SiggeMcKvack).
 - **Export a save on Android.** **Cartridge > Save > Export save…** puts a copy of your save where you choose (Downloads, an SD card), to play it elsewhere, without a cable. On a computer, **Open folder** shows it as before. A save made here also works with the European ROM in other emulators, beside that ROM under the same name; Cartridge says so under the save.
 - **Display > Picture.** How the game's picture shows now has a page of its own, opened from Display's **Picture** row, which sums up its settings beside it: **Scaling** and **Screen margin**, moved from Advanced, **Color correction**, moved from Display's first page, and two settings that only `settings.txt` held until now, on every platform, Android included. **Menus & scenes**: View or Large, the menus, the map, the cutscenes and the file screen at the view's scale, or alone at their own largest scale, easier to read on a small screen (Large is Android's default); it changes at once from the pause too. **Far size**, on 1280x960 and 1240x1080 screens only, where it changes something: Fitted, Far at a size made for the screen, or Fixed, at its usual size. **Display > Advanced** keeps Core, Continuous transitions, Vsync, Neighbor workers and Camera.
 - **About.** The version number at the bottom left of the home screen now opens **About**, with the version and **Update check**: On, or Off for no network request at all, which also hides a newer version's notice. It works on every platform, Android included, where the update check could not be turned off until now.

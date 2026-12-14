@@ -111,6 +111,7 @@ struct OraclesEnhancedCheck {
     char transition_list[512];
     /* the window against the drawn registers */
     unsigned window_checked, window_misplaced;
+    unsigned late_windows_held;       /* observations whose window was kept for a logic that ran past the vblank */
     unsigned last_wave_frames;        /* the view's count at the previous frame: this frame rippled if it grew */
     /* a room shown whole under the waves: its edge on the screen, line by line */
     EcRipple whole, water;            /* a room shown whole under the waves; any frame under the waves */
@@ -148,6 +149,13 @@ struct OraclesEnhancedCheck {
     uint64_t load_last_band;
     int32_t load_last_left, load_last_top;
     unsigned load_boundaries, load_band_changes, load_area_moves;
+    /* The last frame's kind (0 another or a room's load under the band, 1 a world frame, 2 a framed one), whether it was
+     * of one colour, and its game area's place on the surface; the switches between the two kinds, those that moved
+     * the game area between two frames that show a picture, and the largest such move, on either axis. */
+    int switch_last_kind, switch_last_blank;
+    int32_t switch_last_place[2];
+    unsigned framed_switches, framed_switch_jumps;
+    int32_t framed_switch_jump_max;
     OraclesEnhancedMode last_mode;
     int have_mode;
     int have_last_observation;
@@ -267,6 +275,10 @@ struct OraclesEnhancedCheck {
     uint32_t curtain_white_last;
     int32_t curtain_white_area[2];
     unsigned text_box_frames_in_place;     /* frames the box's own place in the window still shows the box */
+    unsigned void_whole_frames;            /* frames of a void (the core's image one colour) whose whole surface shows that colour */
+    unsigned void_partial_frames;          /* frames of a void with a pixel of the surface of another colour */
+    unsigned void_enlarged_frames;         /* frames of a void the large menus show alone, cropped, as Faithful does */
+    char void_list[96];                    /* "frame:pixels" of the first partial frames */
     unsigned curtain_window_frames_wrong;  /* curtain frames whose window, in the band, is not the core's image */
     unsigned text_box_frames, text_box_frames_wrong, text_box_pixels_wrong;
     unsigned text_box_trail;               /* compositions left where the box is still on screen after the game's text flag fell */
@@ -387,6 +399,9 @@ struct OraclesEnhancedCheck {
     unsigned subpixel_switches, subpixel_switched;
     uint32_t hud_switch_at[8];              /* --hud-switch: the status bar floating, or back to the run's --hud, at each; those done */
     unsigned hud_switches, hud_switched, hud_redrawn;
+    uint32_t unvisited_switch_at[8];        /* --unvisited-switch: Unvisited rooms changed at each, to its mode; those done */
+    int unvisited_switch_mode[8];
+    unsigned unvisited_switches, unvisited_switched;
     unsigned floating_avoid_met;            /* frames a floating panel met one of the touch controls' rectangles */
     unsigned floating_box_frames;           /* frames with panels and a text box over the band */
     unsigned floating_box_met, floating_box_hid;   /* panels drawn there, even faintly, where the box stands; those it hid */

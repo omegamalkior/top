@@ -1,6 +1,6 @@
 /* The home screen's navigation (ui_home_nav.h): entries, the list of fan
  * games, disabled items and their reasons, going back, the pointer; Display's rows from the pause; the newer version's
- * notice. */
+ * notice; Settings' rows. */
 #include "home_fixture.h"
 #include "ui_font.h"
 #include "ui_home_nav.h"
@@ -78,10 +78,10 @@ static void states(void)
     nav.games[ORACLES_HOME_GAME_COMBINED].rom = ORACLES_ROM_UNRECOGNISED;
     nav.games[ORACLES_HOME_GAME_COMBINED].patch = ORACLES_ROM_ORIGINAL;
     oracles_home_state(&nav, ORACLES_HOME_HERO_COMBINED, state);
-    CHECK(!strcmp(state, "ROM refused"));
+    CHECK(!strcmp(state, "European ROM refused"));
     nav.games[ORACLES_HOME_GAME_COMBINED].rom = ORACLES_ROM_REFUSED;
     oracles_home_state(&nav, ORACLES_HOME_HERO_COMBINED, state);
-    CHECK(!strcmp(state, "ROM refused"));
+    CHECK(!strcmp(state, "European ROM refused"));
     nav.games[ORACLES_HOME_GAME_COMBINED].rom = ORACLES_ROM_ORIGINAL;
     nav.games[ORACLES_HOME_GAME_COMBINED].patch = ORACLES_ROM_NONE;
     oracles_home_state(&nav, ORACLES_HOME_HERO_COMBINED, state);
@@ -494,7 +494,8 @@ static void display_in_game(void)
 }
 
 /* Display from the pause steps over the windows whose pause would lose Display (nav->display.windows_refused), which
- * a click leaves alone too, and says that they change from the home screen; on the home screen every window changes. */
+ * a click leaves alone too, and says that they change from the home screen; on the home screen every window changes,
+ * unless none fits the screen at its scale. */
 static void windows_refused(void)
 {
     OraclesHomeNav nav;
@@ -560,6 +561,62 @@ static void windows_refused(void)
         if (layout) CHECK(t.help_note == t.window_reduced && l.help_note.x + l.help_note.w <= 1440.0f - 64.0f);
         else CHECK(t.window_fit == t.window_reduced && l.window_reduced.count >= 1 && l.window_reduced.count <= 2);
     }
+    /* A 4:3 screen of 1024x768, Far's 480x360: 2x, 3x and 4x all come down to 1x with the window's frame, a size the row
+     * does not have: refused, dimmed and inert, each saying so, a stored one reduced; Fullscreen, 2x, alone stays.  On
+     * the 1366x768 laptop, 4x comes down to 3x, a size the row has: it stays, reduced. */
+    oracles_home_init(&nav);
+    nav.screen = ORACLES_SCREEN_DISPLAY;
+    nav.row = ORACLES_DISPLAY_WINDOW;
+    nav.display.profile = ORACLES_PROFILE_ENHANCED;
+    nav.display.view = 2;
+    nav.display.screen_w = nav.display.room_w = 1024;
+    nav.display.screen_h = 768;
+    nav.display.room_h = 768 - 64;
+    int w = 0, h = 0;
+    oracles_display_surface(&nav, &w, &h);
+    CHECK(w == 480 && h == 360 && oracles_display_fit(&nav) == 1 && !oracles_display_one_size(&nav) && oracles_display_scale(&nav, 3) == 2);
+    for (int v = 0; v < 3; v++) CHECK(oracles_display_window_refused(&nav, v));
+    CHECK(!oracles_display_window_refused(&nav, 3));
+    nav.display.window = 3;
+    CHECK(oracles_display_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.display.window == 4);
+    CHECK(oracles_display_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && nav.display.window == 3);
+    for (int v = 0; v < 3; v++) CHECK(oracles_display_click(&nav, ORACLES_DISPLAY_WINDOW, v) == ORACLES_HOME_STAY && nav.display.window == 3);
+    oracles_display_reduced(&nav, note, sizeof note);
+    CHECK(!strcmp(note, "2\xc3\x97, 3\xc3\x97 and 4\xc3\x97 do not fit this screen."));
+    for (int layout = 0; layout < 2; layout++) {
+        nav.layout = layout ? ORACLES_UI_LAYOUT_4_3 : ORACLES_UI_LAYOUT_16_9;
+        OraclesUiDisplayTexts t;
+        oracles_ui_display_texts(&nav, &t);
+        OraclesUiDisplayLayout l;
+        oracles_ui_layout_display(nav.layout, &t, &l);
+        if (layout) CHECK(t.help_note == t.window_reduced && l.help_note.x + l.help_note.w <= 1440.0f - 64.0f);
+        else CHECK(t.window_fit == t.window_reduced && l.window_reduced.count >= 1 && l.window_reduced.count <= 2);
+    }
+    nav.display.window = 1;   /* 3x, stored on another screen */
+    oracles_display_reduced(&nav, note, sizeof note);
+    CHECK(!strcmp(note, "Reduced to 1\xc3\x97 to fit this screen."));
+    CHECK(oracles_display_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.display.window == 3);
+    nav.display.view = 1;   /* Medium's 320x240: 2x fits, every window stays */
+    for (int v = 0; v < 3; v++) CHECK(!oracles_display_window_refused(&nav, v));
+    nav.display.screen_w = nav.display.room_w = 1366;
+    nav.display.room_h = 728 - 64;
+    nav.display.view = 1;
+    nav.display.window = 2;
+    CHECK(oracles_display_fit(&nav) == 3 && !oracles_display_window_refused(&nav, 2));
+    oracles_display_reduced(&nav, note, sizeof note);
+    CHECK(!strcmp(note, "Reduced to 3\xc3\x97 to fit this screen."));
+    /* From the pause of a game fullscreen on the 1024x768 screen, or in a window resized by hand, with windows it
+     * refuses: the same line as at home, which grays them too, without the home screen's tail. */
+    nav.display.view = 2;
+    nav.display.screen_w = nav.display.room_w = 1024;
+    nav.display.room_h = 768 - 64;
+    nav.display.windows_refused = 1u << 0 | 1u << 1;
+    for (int window = 3; window >= -1; window -= 4) {
+        nav.display.window = window;
+        oracles_display_reduced(&nav, note, sizeof note);
+        CHECK(!strcmp(note, "2\xc3\x97, 3\xc3\x97 and 4\xc3\x97 do not fit this screen."));
+    }
+    nav.display.windows_refused = 0;
 }
 
 /* The newer version's notice and the Settings button (turns 32 and 39): without the notice, down from Exit reaches the button,
@@ -857,6 +914,98 @@ static void more_options_in_game(void)
     for (unsigned i = 0; i < narrow; i++) CHECK(items[i].id != ORACLES_HOME_ITEM_MORE);
 }
 
+static void unfocused_row(void)
+{
+    OraclesHomeNav nav;
+    oracles_home_init(&nav);
+    nav.games[0].usable = 1;
+    CHECK(nav.pause_unfocused == 1 && !nav.unfocused_shown);   /* shown by the host, on the desktops */
+    nav.focus = 7;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT && oracles_about_rows(&nav) == 3);
+    CHECK(oracles_about_click(&nav, 1, 0) == ORACLES_HOME_STAY && nav.pause_unfocused == 1 && nav.row == 1);   /* Licences' place */
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 0);
+    nav.unfocused_shown = 1;
+    CHECK(oracles_about_rows(&nav) == 4 && oracles_about_row_kind(&nav, 1) == ORACLES_ABOUT_ROW_UNFOCUSED && oracles_about_row_kind(&nav, 3) == ORACLES_ABOUT_ROW_LICENCES);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 1);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && nav.pause_unfocused == 0 && nav.update_check);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.pause_unfocused == 1);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && nav.pause_unfocused == 0);
+    CHECK(oracles_about_click(&nav, 1, 1) == ORACLES_HOME_STORE && nav.pause_unfocused == 1);
+    CHECK(oracles_about_click(&nav, 1, 1) == ORACLES_HOME_STAY && oracles_about_click(&nav, 1, -1) == ORACLES_HOME_STAY && nav.pause_unfocused == 1);
+    CHECK(oracles_about_click(&nav, 1, 0) == ORACLES_HOME_STORE && nav.pause_unfocused == 0 && nav.row == 1);
+    /* Update check's keys and clicks stay its own. */
+    CHECK(oracles_about_click(&nav, 0, 1) == ORACLES_HOME_STORE && !nav.update_check && nav.pause_unfocused == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.update_check && nav.row == 0 && nav.pause_unfocused == 0);
+    /* With Portable mode: Update check, Portable mode, Pause when unfocused, Licences, wrapping. */
+    nav.portable_shown = 1;
+    CHECK(oracles_about_rows(&nav) == 5 && oracles_about_row_kind(&nav, ORACLES_ABOUT_ROW_PORTABLE) == ORACLES_ABOUT_ROW_PORTABLE);
+    CHECK(oracles_about_row_kind(&nav, 2) == ORACLES_ABOUT_ROW_UNFOCUSED && oracles_about_row_kind(&nav, 4) == ORACLES_ABOUT_ROW_LICENCES);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 4);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 3);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == 2);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && nav.pause_unfocused == 1 && !nav.portable_wanted && !nav.portable);
+    CHECK(oracles_about_click(&nav, 2, 0) == ORACLES_HOME_STORE && nav.pause_unfocused == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 3);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 4 && oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_OPEN_LICENCES);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 0);
+    /* Back to the home screen, on the Settings button. */
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_HOME && oracles_home_version_focused(&nav));
+}
+
+/* Settings' Saves folder, after Pause when unfocused, shown by the host: beside each ROM, Choose… alone, which OK and a
+ * click on it ask the folder's dialog for, left and right highlighting nothing else; with a folder, Change… and Default,
+ * which left and right highlight and OK and a click do; on Android greyed, nothing done, its reason in 4:3's help note;
+ * its status under it, or why the games do not start while the folder is not there; the status gone with the page. */
+static void saves_row(void)
+{
+    OraclesHomeNav nav;
+    oracles_home_init(&nav);
+    nav.games[0].usable = 1;
+    CHECK(!nav.saves_shown);
+    nav.focus = 7;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_ABOUT);
+    nav.unfocused_shown = nav.saves_shown = nav.saves_live = 1;
+    CHECK(oracles_about_rows(&nav) == 5 && oracles_about_row_kind(&nav, 2) == ORACLES_ABOUT_ROW_SAVES && oracles_about_row_kind(&nav, 4) == ORACLES_ABOUT_ROW_LICENCES);
+    const char *labels[2];
+    CHECK(oracles_about_saves_actions(&nav, labels) == 1 && !strcmp(labels[0], "Choose\xe2\x80\xa6") && !labels[1]);
+    nav.row = 2;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STAY && nav.saves_action == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STAY && nav.saves_action == 0);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_CHOOSE_SAVES);
+    CHECK(oracles_about_click(&nav, 2, 0) == ORACLES_HOME_CHOOSE_SAVES && oracles_about_click(&nav, 2, 1) == ORACLES_HOME_STAY);
+    CHECK(oracles_about_click(&nav, 2, -1) == ORACLES_HOME_STAY && nav.row == 2);
+    CHECK(!oracles_home_command_needs_game(ORACLES_HOME_CHOOSE_SAVES) && !oracles_home_command_needs_game(ORACLES_HOME_SAVES_DEFAULT));
+    /* A folder chosen: Change… then Default. */
+    snprintf(nav.saves_folder, sizeof nav.saves_folder, "/media/sam/STICK/saves");
+    CHECK(oracles_about_saves_actions(&nav, labels) == 2 && !strcmp(labels[0], "Change\xe2\x80\xa6") && !strcmp(labels[1], "Default"));
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_CHOOSE_SAVES);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STAY && nav.saves_action == 1);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_SAVES_DEFAULT);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STAY && nav.saves_action == 0);
+    CHECK(oracles_about_click(&nav, 2, 1) == ORACLES_HOME_SAVES_DEFAULT && nav.saves_action == 1);
+    CHECK(oracles_about_click(&nav, 2, 0) == ORACLES_HOME_CHOOSE_SAVES && nav.saves_action == 0);
+    /* Its status, the host's; the folder not there, said in red until it is back. */
+    OraclesTone tone;
+    CHECK(oracles_about_saves_status(&nav, &tone) == NULL);
+    nav.saves_missing = 1;
+    CHECK(oracles_about_saves_status(&nav, &tone) != NULL && tone == ORACLES_TONE_ERROR && strstr(oracles_about_saves_status(&nav, &tone), "no game starts"));
+    snprintf(nav.saves_status, sizeof nav.saves_status, "Saves copied here; they also stay where they were.");
+    nav.saves_tone = ORACLES_TONE_OK;
+    CHECK(!strcmp(oracles_about_saves_status(&nav, &tone), nav.saves_status) && tone == ORACLES_TONE_OK);
+    /* Android: greyed, nothing done. */
+    nav.saves_live = 0;
+    nav.saves_folder[0] = 0;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && oracles_about_click(&nav, 2, 0) == ORACLES_HOME_STAY);
+    nav.layout = ORACLES_UI_LAYOUT_4_3;
+    static OraclesUiCheatsLayout l;
+    oracles_ui_layout_about(ORACLES_UI_LAYOUT_4_3, &nav, "v1.5.0", "thibautbus/top", &l);
+    CHECK(!strcmp(l.help_text, oracles_about_saves_help) && !strcmp(l.help_note_text, oracles_about_saves_help_android));
+    oracles_ui_layout_about(ORACLES_UI_LAYOUT_16_9, &nav, "v1.5.0", "thibautbus/top", &l);
+    CHECK(!strncmp(l.explanations[2].text[0], "Beside each ROM, in the launcher", 32) && l.actions[2].w > 0.0f);
+    /* Back to the home screen: the status goes with the page. */
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_HOME && !nav.saves_status[0]);
+}
+
 int main(void)
 {
     if (!oracles_ui_fonts_load()) { fprintf(stderr, "FAIL the embedded fonts do not load\n"); return 1; }
@@ -873,6 +1022,8 @@ int main(void)
     more_options();
     more_options_in_game();
     portable_row();
+    unfocused_row();
+    saves_row();
     if (failures) { fprintf(stderr, "%d failure(s)\n", failures); return 1; }
     printf("launcher navigation: entries, fan games, disabled items and going back behave as expected\n");
     return 0;

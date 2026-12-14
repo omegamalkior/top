@@ -307,8 +307,9 @@ typedef struct OraclesUiAchievementToastLayout {
     OraclesUiBox box, badge;
     OraclesUiLine over, text;
     float radius;
+    char over_text[96], text_text[192];
 } OraclesUiAchievementToastLayout;
-void oracles_ui_layout_achievement_toast(OraclesUiLayout layout, const OraclesAchievementsToast *toast, int badge, float right, float bottom,
+void oracles_ui_layout_achievement_toast(OraclesUiLayout layout, const OraclesAchievementsToast *toast, int badge, float left, float right, float bottom,
                                          OraclesUiAchievementToastLayout *out);
 const OraclesUiTextStyle *oracles_ui_toast_style(OraclesUiLayout layout, int over);
 

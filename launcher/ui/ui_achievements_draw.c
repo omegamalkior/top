@@ -405,16 +405,16 @@ void oracles_ui_achievements_list_draw(OraclesUiDraw *draw, const OraclesHomeNav
 /* ---- the toasts ------------------------------------------------------------------------------------------ */
 
 void oracles_ui_achievements_toast_draw(OraclesUiDraw *draw, OraclesUiLayout layout, OraclesAchievementsToast *toast, const char *badges_folder,
-                                        float right, float bottom, float opacity, double now_ms)
+                                        float left, float right, float bottom, float opacity, double now_ms)
 {
     /* With its badge or without, as its first frame found the image: its text never moves while it shows. */
     SDL_Texture *badge = toast->badge[0] && toast->badge_shown >= 0 ? oracles_ui_achievements_badge(draw, badges_folder, toast->badge, 0, now_ms) : NULL;
     const int with_badge = oracles_achievements_toast_badge(toast, badge != NULL);
     OraclesUiAchievementToastLayout l;
-    oracles_ui_layout_achievement_toast(layout, toast, with_badge, right, bottom, &l);
+    oracles_ui_layout_achievement_toast(layout, toast, with_badge, left, right, bottom, &l);
     fill(draw, &l.box, l.radius, oracles_ui_rgba(TOAST, opacity));
     stroke(draw, &l.box, l.radius, 1.0f, oracles_ui_rgba(0xffffffu, TOAST_BORDER_OPACITY * opacity));
     if (badge) oracles_ui_draw_texture(draw, badge, l.badge.x, l.badge.y, l.badge.w, l.badge.h, opacity);
-    text(draw, oracles_ui_toast_style(layout, 1), &l.over, toast->over, oracles_ui_rgba(TOAST_OVER, opacity));
-    text(draw, oracles_ui_toast_style(layout, 0), &l.text, toast->text, oracles_ui_rgba(TEXT, opacity));
+    text(draw, oracles_ui_toast_style(layout, 1), &l.over, l.over_text, oracles_ui_rgba(TOAST_OVER, opacity));
+    text(draw, oracles_ui_toast_style(layout, 0), &l.text, l.text_text, oracles_ui_rgba(TEXT, opacity));
 }

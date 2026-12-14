@@ -166,6 +166,27 @@ static int hotkey_trigger_moved(sdl_backend *backend, const SDL_Event *e)
     return ours;
 }
 
+/* The turbo's key and button or trigger, after the game's and the hotkeys': one of theirs stays theirs (the game reads
+ * no trigger); an unknown name, none. */
+void sb_resolve_turbo(sdl_backend *backend, const oracles_sdl_options *options)
+{
+    const char *key = options ? options->turbo_key_name : NULL, *pad = options ? options->turbo_pad_name : NULL;
+    unsigned taken;
+    int button = SDL_GAMEPAD_BUTTON_INVALID, axis = SDL_GAMEPAD_AXIS_INVALID;
+    if (pad && pad[0] && !oracles_sdl_menu_input(pad, &button, &axis)) { button = SDL_GAMEPAD_BUTTON_INVALID; axis = SDL_GAMEPAD_AXIS_INVALID; }
+    backend->turbo_key = key && key[0] ? SDL_GetKeyFromName(key) : SDLK_UNKNOWN;
+    backend->turbo_pad = (SDL_GamepadButton)button;
+    if (hotkey_trigger(backend, axis)) axis = SDL_GAMEPAD_AXIS_INVALID;
+    backend->turbo_trigger = (SDL_GamepadAxis)axis;
+    backend->turbo_trigger_held = oracles_sdl_trigger_held(axis);   /* held as it is named: a new press starts it */
+    if (backend->turbo_key != SDLK_UNKNOWN && (translate_key(backend, backend->turbo_key, &taken) || translate_hotkey(backend, backend->turbo_key, &taken)))
+        backend->turbo_key = SDLK_UNKNOWN;
+    if (backend->turbo_pad != SDL_GAMEPAD_BUTTON_INVALID
+        && (translate_controller_button(backend, backend->turbo_pad, &taken) || translate_hotkey_button(backend, backend->turbo_pad, &taken)))
+        backend->turbo_pad = SDL_GAMEPAD_BUTTON_INVALID;
+    oracles_turbo_set_mode(&backend->turbo, options && options->turbo_toggle);
+}
+
 int oracles_sdl_menu_input(const char *name, int *button, int *axis)
 {
     *button = SDL_GAMEPAD_BUTTON_INVALID;
@@ -228,6 +249,8 @@ void sb_resolve_menu(sdl_backend *backend, const oracles_sdl_options *options)
     else if (button != SDL_GAMEPAD_BUTTON_INVALID && translate_controller_button(backend, (SDL_GamepadButton)button, &taken)) owner = "the game's";
     else if (button != SDL_GAMEPAD_BUTTON_INVALID && translate_hotkey_button(backend, (SDL_GamepadButton)button, &taken)) owner = "an item hotkey's";
     else if (hotkey_trigger(backend, axis)) owner = "an item hotkey's";
+    else if (button != SDL_GAMEPAD_BUTTON_INVALID && button == backend->turbo_pad) owner = "the turbo's";
+    else if (axis != SDL_GAMEPAD_AXIS_INVALID && axis == backend->turbo_trigger) owner = "the turbo's";
     if (owner && backend->pause_menu) {
         fprintf(stderr, "oracles: menu_pad=%s is %s already and stays so: Guide alone opens the menu\n",
                 button != SDL_GAMEPAD_BUTTON_INVALID ? SDL_GetGamepadStringForButton((SDL_GamepadButton)button)
@@ -298,6 +321,19 @@ static void update_axis(sdl_backend *backend, unsigned negative, unsigned positi
     backend->axis_buttons = (backend->axis_buttons & ~(negative | positive)) | wanted;
 }
 
+int oracles_sdl_focus_pauses(int on, int pause_menu, int held, int focused) { return on && pause_menu && !held && !focused; }
+
+/* The pause a focus loss brings was asked by no device: its hints keep the one used last. */
+static void focus_lost(sdl_backend *backend, const SDL_Event *e)
+{
+    if (!backend->window || e->window.windowID != SDL_GetWindowID(backend->window)) return;
+    const int focused = (SDL_GetWindowFlags(backend->window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    if (!oracles_sdl_focus_pauses(backend->focus_menu, backend->pause_menu, backend->hold_started_ns != 0, focused)) return;
+    fprintf(stderr, "oracles: the game window lost the focus: pause menu\n");
+    backend->menu_source = ORACLES_SDL_MENU_FROM_NONE;
+    sb_push_event(backend, ORACLES_HOST_EVENT_PAUSE);
+}
+
 static void toggle_fullscreen(sdl_backend *backend)
 {
     if (oracles_sdl_fullscreen_only()) return;
@@ -335,9 +371,35 @@ static int touch_event(sdl_backend *backend, const SDL_Event *e)
     return finger;
 }
 
+/* The mouse whose move, button or wheel `e` is (SDL_TOUCH_MOUSEID: made by SDL of a finger, SDL_PEN_MOUSEID: of a
+ * pen); 0 when it is no mouse's event. */
+static int mouse_event(const SDL_Event *e, SDL_MouseID *which)
+{
+    switch (e->type) {
+        case SDL_EVENT_MOUSE_MOTION: *which = e->motion.which; return 1;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP: *which = e->button.which; return 1;
+        case SDL_EVENT_MOUSE_WHEEL: *which = e->wheel.which; return 1;
+        default: return 0;
+    }
+}
+
+/* The cursor shown again by a mouse, or by a pen where the cursor hides at all (on a desktop, or once a mouse was used);
+ * a touch screen shows none and leaves it as it is.
+ * Stamped as it is polled: an event's own time may run on another clock (Wayland's), and a move made while the game
+ * stalled shows the cursor all the same. */
+static void cursor_event(sdl_backend *backend, const SDL_Event *e)
+{
+    SDL_MouseID which;
+    if (!mouse_event(e, &which) || which == SDL_TOUCH_MOUSEID) return;
+    const uint64_t now = SDL_GetTicksNS();
+    if (which == SDL_PEN_MOUSEID ? oracles_cursor_idle_pen(&backend->cursor, now) : oracles_cursor_idle_moved(&backend->cursor, now)) SDL_ShowCursor();
+}
+
 static void handle_event(sdl_backend *backend, const SDL_Event *e)
 {
     unsigned button;
+    cursor_event(backend, e);
     oracles_cursor_idle_event(e);
     /* The window lost the focus: the host holds the game until it has it again (pause_unfocused). */
     if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST && backend->pause_unfocused && !backend->unfocused_pushed) {
@@ -353,6 +415,10 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
     if (e->type == SDL_EVENT_WINDOW_FOCUS_GAINED || e->type == SDL_EVENT_WINDOW_FOCUS_LOST || e->type == SDL_EVENT_WINDOW_DISPLAY_CHANGED)
         fprintf(stderr, "oracles: game window: %s\n", e->type == SDL_EVENT_WINDOW_FOCUS_GAINED ? "focus gained"
                 : e->type == SDL_EVENT_WINDOW_FOCUS_LOST ? "focus lost" : "moved to another display");
+    if (e->type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+        oracles_turbo_unfocused(&backend->turbo);   /* a key held when the focus went: its release goes elsewhere */
+        focus_lost(backend, e);
+    }
     switch (e->type) {
         case SDL_EVENT_QUIT: backend->window_closed = 1; sb_push_quit(backend); break;
         case SDL_EVENT_KEY_DOWN:
@@ -379,10 +445,14 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
             if (e->key.key == SDLK_F8) { if (!e->key.repeat) sb_push_command(backend, ORACLES_COMMAND_SAVE_STATE_AND_CLOSE); break; }
             if (translate_key(backend, e->key.key, &button)) sb_push_button(backend, button, 1);
             else if (translate_hotkey(backend, e->key.key, &button)) push_hotkey(backend, button, 1, 1);
+            /* Not with Alt or the system's key: Alt+Tab leaves the window, it starts no turbo. */
+            else if (e->key.key == backend->turbo_key && e->key.key != SDLK_UNKNOWN && !(e->key.mod & (SDL_KMOD_ALT | SDL_KMOD_GUI)))
+                oracles_turbo_key(&backend->turbo, ORACLES_TURBO_KEYBOARD, 1);
             break;
         case SDL_EVENT_KEY_UP:
             if (translate_key(backend, e->key.key, &button)) sb_push_button(backend, button, 0);
             else if (translate_hotkey(backend, e->key.key, &button)) push_hotkey(backend, button, 0, 1);
+            else if (e->key.key == backend->turbo_key && e->key.key != SDLK_UNKNOWN) oracles_turbo_key(&backend->turbo, ORACLES_TURBO_KEYBOARD, 0);
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP: {
@@ -399,15 +469,16 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
                 else if (menu_stick_waits) { menu_stick_waits = 0; push_menu(backend, e->gbutton.which, SDL_GetGamepadStringForButton(pressed)); }
                 break;
             }
-            /* R3 alone is F3's, the wide world or the framed core, as it is released, unless an item hotkey has it: it is
+            /* R3 alone is F3's, the wide world or the framed core, on release when neither Turbo nor a hotkey has it: it is
              * part of RB, L3 and R3 too.  L3 an item hotkey has is not the menu's (sb_resolve_menu) and comes to the hotkey. */
-            if (pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK && pressed != backend->menu_pad && !translate_hotkey_button(backend, pressed, &button)) {
+            if (pressed == SDL_GAMEPAD_BUTTON_RIGHT_STICK && pressed != backend->turbo_pad && pressed != backend->menu_pad && !translate_hotkey_button(backend, pressed, &button)) {
                 if (e->gbutton.down) view_stick_waits = 1;
                 else if (view_stick_waits) { view_stick_waits = 0; sb_push_command(backend, ORACLES_COMMAND_TOGGLE_ENHANCED); }
                 break;
             }
             if (translate_controller_button(backend, pressed, &button)) sb_push_button(backend, button, e->gbutton.down);
             else if (translate_hotkey_button(backend, pressed, &button)) push_hotkey(backend, button, e->gbutton.down, 0);
+            else if (pressed == backend->turbo_pad && pressed != SDL_GAMEPAD_BUTTON_INVALID) oracles_turbo_key(&backend->turbo, ORACLES_TURBO_PAD, e->gbutton.down);
             /* Escape's, never the game's: its release, perhaps after the pause, is nobody's. */
             else if ((pressed == backend->menu_pad || pressed == SDL_GAMEPAD_BUTTON_GUIDE) && e->gbutton.down)
                 push_menu(backend, e->gbutton.which, SDL_GetGamepadStringForButton(pressed));
@@ -418,6 +489,12 @@ static void handle_event(sdl_backend *backend, const SDL_Event *e)
             else if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) update_axis(backend, ORACLES_KEY_UP, ORACLES_KEY_DOWN, e->gaxis.value);
             else if (oracles_sdl_trigger_moved(e, backend->menu_trigger, &backend->menu_trigger_held))
                 push_menu(backend, e->gaxis.which, SDL_GetGamepadStringForAxis((SDL_GamepadAxis)e->gaxis.axis));
+            else if (backend->turbo_trigger != SDL_GAMEPAD_AXIS_INVALID && e->gaxis.axis == backend->turbo_trigger) {
+                /* The turbo's trigger, pressed and let go as the menu's is: Hold's and Toggle's alike. */
+                const int was = backend->turbo_trigger_held;
+                oracles_sdl_trigger_moved(e, backend->turbo_trigger, &backend->turbo_trigger_held);
+                if (backend->turbo_trigger_held != was) oracles_turbo_key(&backend->turbo, ORACLES_TURBO_PAD, backend->turbo_trigger_held);
+            }
             /* A trigger an item hotkey has is that hotkey's; the others do nothing in a game. */
             else hotkey_trigger_moved(backend, e);
             break;
@@ -437,7 +514,7 @@ int sb_sdl_poll_event(void *opaque, oracles_host_event *event, int *has_event)
     /* The pause a suspension brings was asked by no device: its hints keep the one used last. */
     if (backend->suspended) { backend->suspended = 0; backend->menu_source = ORACLES_SDL_MENU_FROM_NONE; sb_push_event(backend, ORACLES_HOST_EVENT_SUSPEND); }
     while (backend->pending_count == 0 && SDL_PollEvent(&e)) handle_event(backend, &e);
-    oracles_cursor_idle_tick();
+    if (oracles_cursor_idle_counting(&backend->cursor) && oracles_cursor_idle_due(&backend->cursor, SDL_GetTicksNS())) SDL_HideCursor();
     if (backend->pending_count == 0) return 1;
     *event = backend->pending[0];
     memmove(backend->pending, backend->pending + 1, (backend->pending_count - 1) * sizeof backend->pending[0]);

@@ -612,8 +612,11 @@ extern "C" void oracles_core_gambatte_set_options(OraclesCore *core, const Oracl
     fill_colours(core);
 }
 
+static int clean_sound(OraclesCore *, int enabled) { return enabled ? -1 : 0; }
+static int booting(OraclesCore *core) { return !(peek(core, 0xff50u) & 1u); }
+
 extern "C" const OraclesCoreOps oracles_core_gambatte_ops = {
-    destroy, set_joypad_bouncing, set_keys, set_colour_correction, convert_rgb555, set_sample_rate, run_frame,
+    destroy, set_joypad_bouncing, clean_sound, set_keys, booting, set_colour_correction, convert_rgb555, set_sample_rate, run_frame,
     sram_size, load_sram, save_sram, state_size, save_state, load_state, memory, peek, write_vram, registers, set_registers,
     hooks_changed, "gambatte-" ORACLES_GAMBATTE_VERSION, oam_written,
 };
