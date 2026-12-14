@@ -71,7 +71,7 @@ shows the additions. The [build notes](BUILDING-MODIFIED.md) include the history
 
     - **Auto-resume** pauses silently when the game loses focus and resumes when you return. Enable **Pause when unfocused** first.
     - **Large hearts** keeps hearts at game size when the other panels use half scale.
-    - **Items at top** puts items at the top right and rupees at the bottom left. It overrides the bottom corner choice where there is space and touch controls are absent.
+    - **Item/Rupees Swap** puts items at the top right and rupees at the bottom left. It overrides the bottom corner choice where there is space and touch controls are absent.
     - **Compact grid** tightens keyboard spacing and shows ten controller cells even with only four hotkeys assigned. Eight assigned controller hotkeys already use this grid.
     - **Inset panels** keeps Near panels within a centered 240-pixel area at 16:9, matching UltraWide.
 

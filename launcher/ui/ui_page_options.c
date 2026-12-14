@@ -94,7 +94,7 @@ static const option_row rows[ORACLES_OPTIONS] = {
     [ORACLES_OPTION_HUD_HEARTS] = { "Large hearts",
         "Keep hearts at game size on half-scale Floating panels.",
         "Keep hearts at game size on half-scale Floating panels.", LIVE_HUD, 2, v_two, n_off_on, "" },
-    [ORACLES_OPTION_HUD_SWAP] = { "Items at top",
+    [ORACLES_OPTION_HUD_SWAP] = { "Item/Rupees Swap",
         "Put items at top right and rupees at bottom left in the Floating HUD.",
         "Put items at top right and rupees at bottom left in the Floating HUD.", LIVE_HUD, 2, v_two, n_off_on, "" },
     [ORACLES_OPTION_HUD_GRID] = { "Compact grid",
