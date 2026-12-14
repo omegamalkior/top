@@ -754,6 +754,10 @@ void oracles_options_open(OraclesHomeNav *nav);
 OraclesHomeCommand oracles_options_act(OraclesHomeNav *nav, OraclesHomeAction action);
 OraclesHomeCommand oracles_options_click(OraclesHomeNav *nav, unsigned row, int option);
 unsigned oracles_options_visible(OraclesUiLayout layout);
+typedef struct OraclesOptionsRange {
+    unsigned begin, end, top, shown; /* absolute row IDs, end exclusive */
+} OraclesOptionsRange;
+OraclesOptionsRange oracles_options_range(const OraclesHomeNav *nav, OraclesUiLayout layout);
 unsigned oracles_options_top(const OraclesHomeNav *nav);
 int oracles_options_scroll(OraclesHomeNav *nav, int direction);
 const char *oracles_options_label(unsigned option);

@@ -140,10 +140,13 @@ typedef enum OraclesScreen {
 enum {
     ORACLES_OPTION_SKIP_LAUNCHER, ORACLES_OPTION_LOAD_STATE, ORACLES_OPTION_PAUSE_UNFOCUSED, ORACLES_OPTION_REWIND, ORACLES_OPTION_B_COMBOS,
     ORACLES_OPTION_ASPECT, ORACLES_OPTION_CAMERA, ORACLES_OPTION_GRAPHICS_PATCH, ORACLES_OPTION_LINK_PHASE,
-    ORACLES_OPTION_SOUND_DELAY, ORACLES_OPTION_GAMBATTE_RESAMPLER, ORACLES_OPTION_GAMBATTE_COLOUR, ORACLES_OPTION_GAMBATTE_FRONTLIGHT,
+    ORACLES_OPTION_SOUND_DELAY, ORACLES_OPTION_FOCUS_RESUME, ORACLES_OPTION_GAMBATTE,
+    ORACLES_OPTION_HUD_HEARTS, ORACLES_OPTION_HUD_SWAP, ORACLES_OPTION_HUD_GRID, ORACLES_OPTION_HUD_INSET,
+    /* Keep the submenu contiguous so the same row IDs work for drawing, input and settings. */
+    ORACLES_OPTION_GAMBATTE_RESAMPLER, ORACLES_OPTION_GAMBATTE_COLOUR, ORACLES_OPTION_GAMBATTE_FRONTLIGHT,
     ORACLES_OPTION_GAMBATTE_DARK_FILTER, ORACLES_OPTION_GAMBATTE_BLEND, ORACLES_OPTION_GAMBATTE_HARDWARE, ORACLES_OPTION_GAMBATTE_OPPOSING,
-    ORACLES_OPTION_FOCUS_RESUME, ORACLES_OPTION_HUD_HEARTS, ORACLES_OPTION_HUD_SWAP, ORACLES_OPTION_HUD_GRID, ORACLES_OPTION_HUD_INSET,
-    ORACLES_OPTIONS
+    ORACLES_OPTIONS,
+    ORACLES_OPTIONS_MAIN = ORACLES_OPTION_GAMBATTE_RESAMPLER
 };
 
 /* What the launcher found at a game's ROM path (the statuses of the design, screen 2). */
@@ -583,6 +586,7 @@ typedef struct OraclesHomeNav {
      * pause_on_focus_loss=, rewind=, aspect=, camera=, graphics_patch=, link_phase=, sound_delay=, and gambatte_resampler=,
      * _colour=, _frontlight=, _dark_filter=, _blend=, _hardware= and _opposing=. */
     int more[ORACLES_OPTIONS];
+    unsigned options_parent_first;
     unsigned options_first;   /* first visible row in More options */
     /* Settings' Pause when unfocused (settings.txt's pause_unfocused=): `pause_unfocused`, 1 On, 0 Off; `unfocused_shown`,
      * the row shown, on the desktops (Android pauses a game sent to the background on its own). */

@@ -67,6 +67,9 @@ static const option_row rows[ORACLES_OPTIONS] = {
     [ORACLES_OPTION_SOUND_DELAY] = { "Sound delay",
         "How late the sound is heard. Lower answers sooner; too low, and gaps are heard.",
         "How late the sound is heard. Lower answers sooner.", "Too low, and gaps are heard on a busy computer.", 6, v_delay, n_delay, " ms" },
+    [ORACLES_OPTION_GAMBATTE] = { "Gambatte",
+        "Configure sound, video, hardware and input for the Gambatte core.",
+        "Open the seven Gambatte core settings.", "Select the core under Display.", 0, NULL, NULL, "" },
     [ORACLES_OPTION_GAMBATTE_RESAMPLER] = { "Sound resampler",
         "Gambatte core. Sinc: RetroArch's, the cleanest. Box: the launcher's own.",
         "Sinc: RetroArch's, the cleanest. Box: the launcher's own.", GAMBATTE_NOTE, 2, v_two, n_resampler, "" },
@@ -113,14 +116,22 @@ const char *oracles_options_help(unsigned option) { return option < ORACLES_OPTI
 const char *oracles_options_help_note(unsigned option) { return option < ORACLES_OPTIONS ? rows[option].help_note : ""; }
 int oracles_options_two(unsigned option) { return option < ORACLES_OPTIONS && rows[option].count == 2u; }
 
-unsigned oracles_options_top(const OraclesHomeNav *nav)
+OraclesOptionsRange oracles_options_range(const OraclesHomeNav *nav, OraclesUiLayout layout)
 {
     const unsigned row = nav->row < ORACLES_OPTIONS ? nav->row : 0u;
-    const unsigned shown = oracles_options_visible(nav->layout), last = ORACLES_OPTIONS - shown;
-    const unsigned top = nav->options_first < last ? nav->options_first : last;
-    if (row < top) return row;
-    return row >= top + shown ? row + 1u - shown : top;
+    const unsigned begin = row >= ORACLES_OPTIONS_MAIN ? ORACLES_OPTIONS_MAIN : 0u;
+    const unsigned end = begin ? ORACLES_OPTIONS : ORACLES_OPTIONS_MAIN;
+    const unsigned capacity = oracles_options_visible(layout);
+    const unsigned shown = capacity < end - begin ? capacity : end - begin;
+    unsigned top = nav->options_first;
+    if (top < begin) top = begin;
+    if (top > end - shown) top = end - shown;
+    if (row < top) top = row;
+    if (row >= top + shown) top = row + 1u - shown;
+    return (OraclesOptionsRange){ begin, end, top, shown };
 }
+
+unsigned oracles_options_top(const OraclesHomeNav *nav) { return oracles_options_range(nav, nav->layout).top; }
 
 /* The index of the option's value among its values, -1 for one that is none of them. */
 static int value_index(const OraclesHomeNav *nav, unsigned option)
@@ -140,7 +151,7 @@ static void value_name(const OraclesHomeNav *nav, unsigned option, char *out, si
 int oracles_options_cells(const OraclesHomeNav *nav, unsigned option, char cells[2][ORACLES_OPTION_NAME])
 {
     cells[0][0] = cells[1][0] = 0;
-    if (option >= ORACLES_OPTIONS) return -1;
+    if (option >= ORACLES_OPTIONS || option == ORACLES_OPTION_GAMBATTE) return -1;
     if (oracles_options_two(option)) {
         for (int c = 0; c < 2; c++) snprintf(cells[c], ORACLES_OPTION_NAME, "%s", rows[option].names[c]);
         return value_index(nav, option);
@@ -182,10 +193,10 @@ static OraclesHomeCommand step_value(OraclesHomeNav *nav, unsigned option, int s
 
 int oracles_options_scroll(OraclesHomeNav *nav, int direction)
 {
-    const unsigned top = oracles_options_top(nav), last = ORACLES_OPTIONS - oracles_options_visible(nav->layout);
-    if (!direction || (direction < 0 ? top == 0 : top == last)) return 0;
-    nav->options_first = direction < 0 ? top - 1u : top + 1u;
-    nav->row = nav->options_first + (nav->row - top);
+    const OraclesOptionsRange list = oracles_options_range(nav, nav->layout);
+    if (!direction || (direction < 0 ? list.top == list.begin : list.top + list.shown == list.end)) return 0;
+    nav->options_first = direction < 0 ? list.top - 1u : list.top + 1u;
+    nav->row = nav->options_first + (nav->row - list.top);
     return 1;
 }
 
@@ -193,18 +204,20 @@ void oracles_options_open(OraclesHomeNav *nav)
 {
     nav->screen = ORACLES_SCREEN_OPTIONS;
     nav->row = nav->in_game ? ORACLES_OPTION_HUD_HEARTS : 0u;
-    nav->options_first = nav->in_game ? ORACLES_OPTIONS - oracles_options_visible(nav->layout) : 0u;
+    nav->options_first = nav->in_game ? ORACLES_OPTIONS_MAIN - oracles_options_visible(nav->layout) : 0u;
 }
 
 /* Leave three rows ahead of the selection when moving down, so the whole
  * HUD group comes into view without a jump at the first switch. */
 static void move_option(OraclesHomeNav *nav, unsigned row, int down)
 {
-    const unsigned top = oracles_options_top(nav), shown = oracles_options_visible(nav->layout);
-    nav->options_first = top;
-    if (row >= ORACLES_OPTION_HUD_HEARTS) nav->options_first = ORACLES_OPTIONS - shown;
-    else if (down && row + (ORACLES_OPTIONS - ORACLES_OPTION_HUD_HEARTS) > top + shown && top < ORACLES_OPTIONS - shown)
-        ++nav->options_first;
+    const OraclesOptionsRange list = oracles_options_range(nav, nav->layout);
+    nav->options_first = list.top;
+    if (!list.begin) {
+        if (row >= ORACLES_OPTION_HUD_HEARTS) nav->options_first = list.end - list.shown;
+        else if (down && row + (list.end - ORACLES_OPTION_HUD_HEARTS) > list.top + list.shown && list.top + list.shown < list.end)
+            ++nav->options_first;
+    }
     nav->row = row;
     nav->options_first = oracles_options_top(nav);
 }
@@ -213,13 +226,23 @@ OraclesHomeCommand oracles_options_act(OraclesHomeNav *nav, OraclesHomeAction ac
 {
     if (nav->row >= ORACLES_OPTIONS) nav->row = 0;
     const unsigned row = nav->row;
+    const OraclesOptionsRange list = oracles_options_range(nav, nav->layout);
     switch (action) {
-        case ORACLES_HOME_UP: move_option(nav, (row + ORACLES_OPTIONS - 1u) % ORACLES_OPTIONS, 0); return ORACLES_HOME_STAY;
-        case ORACLES_HOME_DOWN: move_option(nav, (row + 1u) % ORACLES_OPTIONS, 1); return ORACLES_HOME_STAY;
-        case ORACLES_HOME_LEFT: return step_value(nav, row, -1);
+        case ORACLES_HOME_UP: move_option(nav, row == list.begin ? list.end - 1u : row - 1u, 0); return ORACLES_HOME_STAY;
+        case ORACLES_HOME_DOWN: move_option(nav, row + 1u == list.end ? list.begin : row + 1u, 1); return ORACLES_HOME_STAY;
+        case ORACLES_HOME_LEFT: return row == ORACLES_OPTION_GAMBATTE ? ORACLES_HOME_STAY : step_value(nav, row, -1);
         case ORACLES_HOME_RIGHT:
-        case ORACLES_HOME_OK: return step_value(nav, row, 1);
+        case ORACLES_HOME_OK:
+            if (row != ORACLES_OPTION_GAMBATTE) return step_value(nav, row, 1);
+            nav->options_parent_first = list.top;
+            nav->row = nav->options_first = ORACLES_OPTION_GAMBATTE_RESAMPLER;
+            return ORACLES_HOME_STAY;
         case ORACLES_HOME_BACK:
+            if (list.begin) {
+                nav->row = ORACLES_OPTION_GAMBATTE;
+                nav->options_first = nav->options_parent_first;
+                return ORACLES_HOME_STAY;
+            }
             /* Back to the pause's menu, or to Settings, on More options. */
             if (nav->in_game) {
                 nav->screen = ORACLES_SCREEN_PAUSE;
@@ -238,6 +261,7 @@ OraclesHomeCommand oracles_options_click(OraclesHomeNav *nav, unsigned row, int 
     if (row >= ORACLES_OPTIONS) return ORACLES_HOME_STAY;
     nav->row = row;
     nav->options_first = oracles_options_top(nav);
+    if (row == ORACLES_OPTION_GAMBATTE) return oracles_options_act(nav, ORACLES_HOME_OK);
     if (option < 0 || option > 1) return ORACLES_HOME_STAY;
     if (oracles_options_two(row)) return set_value(nav, row, rows[row].values[option]);
     return option == 1 ? step_value(nav, row, 1) : ORACLES_HOME_STAY;   /* Change; the value itself is no button */

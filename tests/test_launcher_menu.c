@@ -1566,26 +1566,49 @@ static void options_scroll_hits(void)
         nav.layout = shape ? ORACLES_UI_LAYOUT_4_3 : ORACLES_UI_LAYOUT_16_9;
         oracles_options_open(&nav);
         const unsigned shown = oracles_options_visible(nav.layout);
-        for (unsigned top = 0; top + shown <= ORACLES_OPTIONS; ++top) {
+        for (unsigned top = 0; top + shown <= ORACLES_OPTIONS_MAIN; ++top) {
             OraclesUiCheatsLayout l;
             oracles_ui_layout_options(nav.layout, &nav, &l);
             for (unsigned r = 0; r < shown; ++r) {
                 nav.row = top + r;
                 CHECK(oracles_options_top(&nav) == top);
+                if (nav.row == ORACLES_OPTION_GAMBATTE) {
+                    const OraclesUiBox b = l.action_boxes[r];
+                    int cell = -1;
+                    CHECK(b.w > 0 && oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == ORACLES_OPTION_GAMBATTE);
+                    CHECK(oracles_options_click(&nav, nav.row, cell) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTION_GAMBATTE_RESAMPLER);
+                    CHECK(oracles_options_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && oracles_options_top(&nav) == top);
+                    continue;
+                }
                 for (int c = 0; c < 2; ++c) {
                     const OraclesUiBox b = l.choices[r][c].box;
                     int cell = -1;
                     CHECK(oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == (int)(top + r) && cell == c);
                 }
             }
-            CHECK(oracles_options_scroll(&nav, 1) == (top + shown < ORACLES_OPTIONS));
+            CHECK(oracles_options_scroll(&nav, 1) == (top + shown < ORACLES_OPTIONS_MAIN));
         }
+        CHECK(oracles_options_click(&nav, ORACLES_OPTION_GAMBATTE, -1) == ORACLES_HOME_STAY);
+        do {
+            OraclesUiCheatsLayout l;
+            oracles_ui_layout_options(nav.layout, &nav, &l);
+            const OraclesOptionsRange range = oracles_options_range(&nav, nav.layout);
+            CHECK(range.begin == ORACLES_OPTIONS_MAIN && range.end == ORACLES_OPTIONS);
+            for (unsigned r = 0; r < range.shown; ++r) {
+                for (int c = 0; c < 2; ++c) {
+                    const OraclesUiBox b = l.choices[r][c].box;
+                    int cell = -1;
+                    CHECK(oracles_ui_options_hit(&nav, b.x + b.w / 2, b.y + b.h / 2, &cell) == (int)(range.top + r) && cell == c);
+                }
+            }
+        } while (oracles_options_scroll(&nav, 1));
+        CHECK(oracles_options_top(&nav) + oracles_options_range(&nav, nav.layout).shown == ORACLES_OPTIONS);
         oracles_options_open(&nav);
-        for (unsigned i = 1; i < ORACLES_OPTIONS; ++i) {
+        for (unsigned i = 1; i < ORACLES_OPTIONS_MAIN; ++i) {
             const unsigned before = oracles_options_top(&nav);
             oracles_options_act(&nav, ORACLES_HOME_DOWN);
             CHECK(oracles_options_top(&nav) <= before + 1u);
-            if (i >= ORACLES_OPTION_HUD_HEARTS) CHECK(oracles_options_top(&nav) + shown == ORACLES_OPTIONS);
+            if (i >= ORACLES_OPTION_HUD_HEARTS) CHECK(oracles_options_top(&nav) + shown == ORACLES_OPTIONS_MAIN);
         }
     }
 }

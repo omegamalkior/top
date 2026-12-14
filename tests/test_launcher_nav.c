@@ -806,16 +806,16 @@ static void more_options(void)
     nav.more[ORACLES_OPTION_CAMERA] = 2;
     nav.more[ORACLES_OPTION_SOUND_DELAY] = 70;
     /* Around, and the visible rows. */
-    CHECK(ORACLES_OPTIONS == 22 && oracles_options_top(&nav) == 0);
+    CHECK(ORACLES_OPTIONS == 23 && oracles_options_top(&nav) == 0);
     for (unsigned i = ORACLES_OPTION_HUD_HEARTS; i <= ORACLES_OPTION_HUD_INSET; ++i) {
         CHECK(strstr(oracles_options_help_note(i), "resume") != NULL);
         CHECK(oracles_options_click(&nav, i, 1) == ORACLES_HOME_STORE && nav.more[i]);
         CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && !nav.more[i]);
     }
     nav.row = 0;
-    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTIONS - 1 && oracles_options_top(&nav) == ORACLES_OPTIONS - oracles_options_visible(nav.layout));
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTIONS_MAIN - 1 && oracles_options_top(&nav) == ORACLES_OPTIONS_MAIN - oracles_options_visible(nav.layout));
     CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == 0);
-    for (unsigned i = 1; i < ORACLES_OPTIONS; i++) {
+    for (unsigned i = 1; i < ORACLES_OPTIONS_MAIN; i++) {
         CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == i && oracles_options_top(&nav) <= i && i < oracles_options_top(&nav) + oracles_options_visible(nav.layout));
         CHECK(oracles_options_label(i)[0] && oracles_options_explanation(i)[0] && oracles_options_help(i)[0] && oracles_options_help_note(i)[0]);
     }
@@ -823,10 +823,18 @@ static void more_options(void)
     /* A wheel notch shifts the viewport by one, without wrapping. */
     oracles_options_open(&nav);
     CHECK(!oracles_options_scroll(&nav, -1) && !oracles_options_scroll(&nav, 0));
-    const unsigned last = ORACLES_OPTIONS - oracles_options_visible(nav.layout);
+    const unsigned last = ORACLES_OPTIONS_MAIN - oracles_options_visible(nav.layout);
     for (unsigned i = 1; i <= last; ++i) CHECK(oracles_options_scroll(&nav, 1) && oracles_options_top(&nav) == i);
     CHECK(!oracles_options_scroll(&nav, 1));
     for (unsigned i = last; i; --i) CHECK(oracles_options_scroll(&nav, -1) && oracles_options_top(&nav) == i - 1u);
+    /* The submenu is navigable without changing any setting. */
+    nav.row = ORACLES_OPTION_GAMBATTE;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTION_GAMBATTE_RESAMPLER);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_UP) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTION_GAMBATTE_OPPOSING);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_DOWN) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTION_GAMBATTE_RESAMPLER);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTION_GAMBATTE);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STAY && nav.row == ORACLES_OPTION_GAMBATTE);
+    oracles_options_open(&nav);
     /* Two values: Skip the launcher, which the home screen reads. */
     CHECK(oracles_options_two(ORACLES_OPTION_SKIP_LAUNCHER) && oracles_options_cells(&nav, ORACLES_OPTION_SKIP_LAUNCHER, cells) == 1);
     CHECK(!strcmp(cells[0], "Off") && !strcmp(cells[1], "On"));
@@ -859,6 +867,7 @@ static void more_options(void)
     /* Every option comes back to its value after as many steps as it has values, each one named. */
     for (unsigned i = 0; i < ORACLES_OPTIONS; i++) {
         unsigned count;
+        if (i == ORACLES_OPTION_GAMBATTE) continue;
         const char *const *names = oracles_options_names(i, &count);
         const int first = nav.more[i];
         nav.row = i;
@@ -875,11 +884,12 @@ static void more_options(void)
         nav.layout = layout;
         const unsigned shown = oracles_options_visible(layout);
         CHECK(shown > 4u && shown <= ORACLES_UI_LIST_ROWS);
-        for (unsigned top = 0; top + shown <= ORACLES_OPTIONS; ++top) {
+        for (unsigned top = 0; top + shown <= ORACLES_OPTIONS_MAIN; ++top) {
             OraclesUiCheatsLayout l, other;
             nav.options_first = nav.row = top;
             oracles_ui_layout_options(layout, &nav, &l);
             for (unsigned r = 0; r < shown; r++) {
+                if (top + r == ORACLES_OPTION_GAMBATTE) { CHECK(l.action_boxes[r].w > 0.0f); continue; }
                 CHECK(l.rows[r].w > 0.0f && l.labels[r].w > 0.0f && l.choices[r][0].box.w > 0.0f && l.choices[r][1].box.x >= l.choices[r][0].box.x + l.choices[r][0].box.w);
                 CHECK(l.choices[r][0].name.x >= l.choices[r][0].box.x && l.choices[r][0].name.x + l.choices[r][0].name.w <= l.choices[r][0].box.x + l.choices[r][0].box.w);
                 if (r) CHECK(l.rows[r].y >= l.rows[r - 1u].y + l.rows[r - 1u].h);
@@ -914,7 +924,7 @@ static void more_options_in_game(void)
     CHECK(items[n - 2u].id == ORACLES_HOME_ITEM_MORE && items[n - 1u].id == ORACLES_HOME_ITEM_QUIT_GAME);
     oracles_home_focus_item(&nav, ORACLES_HOME_ITEM_MORE);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_OPTIONS && nav.row == ORACLES_OPTION_HUD_HEARTS);
-    CHECK(oracles_options_top(&nav) + oracles_options_visible(nav.layout) == ORACLES_OPTIONS);
+    CHECK(oracles_options_top(&nav) + oracles_options_visible(nav.layout) == ORACLES_OPTIONS_MAIN);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_HUD_HEARTS] == 1);
     CHECK(oracles_home_act(&nav, ORACLES_HOME_BACK) == ORACLES_HOME_STAY && nav.screen == ORACLES_SCREEN_PAUSE);
     oracles_home_items(&nav, items);

@@ -859,8 +859,8 @@ void oracles_ui_layout_options(OraclesUiLayout layout, const OraclesHomeNav *nav
 {
     const int four_three = layout == ORACLES_UI_LAYOUT_4_3;
     const OraclesUiTextStyle *style = four_three ? &oracles_ui_row_button_4_3 : &oracles_ui_choice;
-    const unsigned visible = oracles_options_visible(layout), first = oracles_options_top(nav);
-    const unsigned top = first + visible > ORACLES_OPTIONS ? ORACLES_OPTIONS - visible : first;
+    const OraclesOptionsRange list = oracles_options_range(nav, layout);
+    const unsigned top = list.top;
     const unsigned row = nav->row < ORACLES_OPTIONS ? nav->row : 0u;
     const char *names[ORACLES_UI_LIST_ROWS][2];
     char cells[ORACLES_UI_LIST_ROWS][2][ORACLES_OPTION_NAME];
@@ -868,16 +868,23 @@ void oracles_ui_layout_options(OraclesUiLayout layout, const OraclesHomeNav *nav
     OraclesUiListPage page;
     memset(&page, 0, sizeof page);
     page.section = "More options";
-    page.over = four_three ? NULL : "The Oracles";
-    page.title = four_three ? oracles_about_product : "Project";
-    page.rows = visible;
+    page.over = four_three || list.begin ? NULL : "The Oracles";
+    page.title = list.begin ? "Gambatte" : four_three ? oracles_about_product : "Project";
+    page.rows = list.shown;
     snprintf(note, sizeof note, four_three ? "Options %u-%u of %u" : "Options %u-%u of %u. Changes are saved automatically.",
-             top + 1u, top + page.rows, (unsigned)ORACLES_OPTIONS);
+             top - list.begin + 1u, top - list.begin + page.rows, list.end - list.begin);
     page.note = note;
     page.help = oracles_options_help(row);
     page.help_note = oracles_options_help_note(row);
     page.centred = 1;
     for (unsigned r = 0; r < page.rows; r++) {
+        if (top + r == ORACLES_OPTION_GAMBATTE) {
+            page.labels[r] = oracles_options_label(top + r);
+            page.kinds[r] = ORACLES_UI_LIST_ACTION;
+            page.actions[r] = oracles_about_more_action;
+            snprintf(page.explanations[r], sizeof page.explanations[r], "%s", oracles_options_explanation(top + r));
+            continue;
+        }
         oracles_options_cells(nav, top + r, cells[r]);
         names[r][0] = cells[r][0];
         names[r][1] = cells[r][1];
@@ -896,6 +903,7 @@ void oracles_ui_layout_options(OraclesUiLayout layout, const OraclesHomeNav *nav
     }
     oracles_ui_layout_list(layout, &page, out);
     for (unsigned r = 0; r < page.rows; r++) {
+        if (top + r == ORACLES_OPTION_GAMBATTE) continue;
         OraclesUiOptionLayout *o = &out->choices[r][0];
         const float w = oracles_ui_text_width(style, cells[r][0]);
         o->name.x = o->box.x + (o->box.w - w) * 0.5f;
