@@ -1,5 +1,6 @@
 #include "pause.h"
 #include "cursor_idle.h"
+#include "menu_pacing.h"
 
 #include "sdl_filter.h"
 
@@ -865,36 +866,46 @@ OraclesPauseResult oracles_pause_run(OraclesPause *pause, SDL_Window *window, SD
     oracles_ui_home_start(&p.view, &p.nav);
     p.dirty = 1;
     double presented = 0.0, idled = now_ms();
+    OraclesMenuClock menu_clock = {0};
     while (!p.done) {
+        const int paced = oracles_menu_tick(&menu_clock, window);
         const double now = now_ms();
-        if (p.dirty || ((p.moving || p.redraws > 0) && now - presented >= FRAME_MS) || (oracles_ui_home_due_ms(&p.view) >= 0.0 && now >= oracles_ui_home_due_ms(&p.view))) {
+        const double toast = oracles_ui_home_due_ms(&p.view);
+        const int changed = p.dirty || (toast >= 0.0 && now >= toast);
+        const int animating = p.moving || p.redraws > 0;
+        if (paced || changed || (animating && now - presented >= FRAME_MS)) {
             renderer = p.renderer;   /* made again by a change of filter */
-            SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
-            oracles_page_set_layout(&p.nav, oracles_ui_layout_pause(out_w, out_h, p.nav.display.aspect));
-            p.nav.narrow = oracles_ui_layout_narrow(p.nav.layout, out_w);
-            /* Fill as the session presents it (oracles_sdl_presentation): Scaling, which Display changes here, in fullscreen. */
-            const int fill = p.nav.display.scaling && window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
-            const OraclesTouchBox shown = band(pause, out_w, out_h);
+            if (oracles_menu_paint(&menu_clock, renderer, paced && !changed && !animating)) {
+                SDL_GetRenderOutputSize(renderer, &out_w, &out_h);
+                oracles_page_set_layout(&p.nav, oracles_ui_layout_pause(out_w, out_h, p.nav.display.aspect));
+                p.nav.narrow = oracles_ui_layout_narrow(p.nav.layout, out_w);
+                /* Fill as the session presents it (oracles_sdl_presentation): Scaling, which Display changes here, in fullscreen. */
+                const int fill = p.nav.display.scaling && window && (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
+                const OraclesTouchBox shown = band(pause, out_w, out_h);
 #ifdef ORACLES_RETROACHIEVEMENTS
-            oracles_achievements_detail_view(&p.nav, out_w, (int)shown.h);
-            oracles_achievements_detail_follow(&p.nav);
+                oracles_achievements_detail_view(&p.nav, out_w, (int)shown.h);
+                oracles_achievements_detail_follow(&p.nav);
 #else
-            (void)shown;
+                (void)shown;
 #endif
-            /* Filter's rules: whether the device runs the shaders (asked once Picture opens), the game picture's scale. */
-            if (p.nav.picture_page) p.nav.display.filters_basic = !oracles_sdl_filters_runnable();
-            p.nav.display.filters_refused = oracles_sdl_filters_refused_codes();
-            int shown_w = width, shown_h = height;
-            if (session->game_size) session->game_size(session->opaque, &shown_w, &shown_h);
-            if (shown_w > 0 && shown_h > 0) {
-                const OraclesTouchBox at = oracles_touch_frame(out_w, (int)shown.h, shown_w, shown_h, fill);
-                p.nav.display.picture_scale = fminf(at.w / (float)shown_w, at.h / (float)shown_h);
+                /* Filter's rules: whether the device runs the shaders (asked once Picture opens), the game picture's scale. */
+                if (p.nav.picture_page) p.nav.display.filters_basic = !oracles_sdl_filters_runnable();
+                p.nav.display.filters_refused = oracles_sdl_filters_refused_codes();
+                int shown_w = width, shown_h = height;
+                if (session->game_size) session->game_size(session->opaque, &shown_w, &shown_h);
+                if (shown_w > 0 && shown_h > 0) {
+                    const OraclesTouchBox at = oracles_touch_frame(out_w, (int)shown.h, shown_w, shown_h, fill);
+                    p.nav.display.picture_scale = fminf(at.w / (float)shown_w, at.h / (float)shown_h);
+                }
+                p.moving = oracles_pause_paint(pause->draw, renderer, frame, width, height, fill, out_w, out_h, &p.view, &p.nav, now, session);
+                if (!oracles_menu_finish(&menu_clock, renderer))
+                    p.moving = oracles_pause_paint(pause->draw, renderer, frame, width, height, fill, out_w, out_h, &p.view, &p.nav, now, session);
             }
-            p.moving = oracles_pause_paint(pause->draw, renderer, frame, width, height, fill, out_w, out_h, &p.view, &p.nav, now, session);
             const unsigned recoveries = oracles_sdl_renderer_recoveries();
             SDL_Renderer *presenting = oracles_sdl_renderer_present(renderer);
             const int remade = oracles_sdl_renderer_recoveries() != recoveries;
             if (remade) {
+                menu_clock.still = NULL; /* freed with renderer */
                 /* Made again for a lost surface: the menu draws in the window's pixels on it too; without any renderer
                  * left, the game cannot go on. */
                 p.renderer = renderer = presenting;
@@ -929,13 +940,16 @@ OraclesPauseResult oracles_pause_run(OraclesPause *pause, SDL_Window *window, SD
         const int cursor = oracles_cursor_idle_wait_ms();   /* the pointer's hiding, when the mouse stays still */
         if (cursor >= 0 && (wait < 0 || cursor < wait)) wait = cursor;
         SDL_Event e;
+        if (paced) wait = 0;
         if (wait < 0 ? SDL_WaitEvent(&e) : SDL_WaitEventTimeout(&e, wait)) {
+            oracles_menu_clear(&menu_clock);
             oracles_cursor_idle_event(&e);
             handle(&p, &e);
             while (!p.done && SDL_PollEvent(&e)) { oracles_cursor_idle_event(&e); handle(&p, &e); }
         }
         oracles_cursor_idle_tick();
     }
+    oracles_menu_clear(&menu_clock);
     pause->late_glyphs += oracles_ui_draw_glyphs_rasterised(pause->draw) - p.glyphs_before;
     pause->device = p.nav.device;
     pause->keyboard_used = p.nav.keyboard_used;

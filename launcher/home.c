@@ -1,5 +1,6 @@
 #include "home.h"
 #include "cursor_idle.h"
+#include "menu_pacing.h"
 #include "auto_display.h"
 
 /* The game the home screen opens on: Oracle of Seasons, or Oracle of Ages for a build configured with
@@ -38,7 +39,7 @@
 
 /* While something moves, a frame at most this often if the display does not pace the presentation. */
 #define FRAME_MS 16.0
-/* The home screen paces its own frames (FRAME_MS): vsync only spares a desktop tearing.  On Android the compositor
+/* The home screen paces its own frames: vsync only spares a desktop tearing.  On Android the compositor
  * shows whole frames anyway, and a presentation that waits on a display the window has lost may not return, the
  * likely cause of the freeze an Anbernic RG DS (two screens) showed back from a game: none there. */
 #define HOME_VSYNC (!oracles_sdl_fullscreen_only())
@@ -799,7 +800,7 @@ static void handle(home_app *app, const SDL_Event *e)
     }
 }
 
-static int render(home_app *app, double now)
+static int paint(home_app *app, double now)
 {
     int w, h;
     if (!SDL_GetRenderOutputSize(app->renderer, &w, &h)) return 0;
@@ -820,18 +821,30 @@ static int render(home_app *app, double now)
     if (!oracles_ui_draw_begin(app->draw, w, h, now)) return 0;
     app->moving = oracles_ui_home_draw(app->draw, &app->view, &app->nav, now);
     oracles_ui_draw_end(app->draw);
-    /* After a game, each presentation of the watched seconds said before and after: a session report that stops
+    app->idle_work = 1;
+    return 1;
+}
+
+static int render(home_app *app, double now, OraclesMenuClock *clock, int settled)
+{
+    if (oracles_menu_paint(clock, app->renderer, settled)) {
+        if (!paint(app, now)) return 0;
+        if (!oracles_menu_finish(clock, app->renderer) && !paint(app, now)) return 0;
+    }
+    /* After a game, the first presentation of each watched second said before and after: a session report that stops
      * between the two is a presentation that never returned. */
     const int watched = app->watch_until_ms > 0.0;
-    if (watched) fprintf(stderr, "oracles: home screen: presenting frame %u after the game\n", ++app->watch_presented);
+    if (watched && !app->watch_frames) fprintf(stderr, "oracles: home screen: presenting frame %u after the game\n", ++app->watch_presented);
     const double present_started = now_ms();
     const unsigned recoveries = oracles_sdl_renderer_recoveries();
-    if (!oracles_sdl_renderer_present(app->renderer)) return 0;   /* app->renderer told the one made again, if any */
+    SDL_Renderer *presenting = oracles_sdl_renderer_present(app->renderer);
+    if (oracles_sdl_renderer_recoveries() != recoveries) clock->still = NULL; /* freed with renderer */
+    if (!presenting) return 0;
     if (watched) {
         const double took = now_ms() - present_started;
         app->watch_frames++;
         if (took > app->watch_present_max_ms) app->watch_present_max_ms = took;
-        fprintf(stderr, "oracles: home screen: frame %u presented in %.1f ms\n", app->watch_presented, took);
+        if (app->watch_frames == 1) fprintf(stderr, "oracles: home screen: frame %u presented in %.1f ms\n", app->watch_presented, took);
     }
     app->presented_ms = now;
     app->dirty = 0;
@@ -840,7 +853,6 @@ static int render(home_app *app, double now)
         app->dirty = 1;
         app->redraws = ANDROID_REDRAWS;
     }
-    app->idle_work = 1;
     return 1;
 }
 
@@ -1011,6 +1023,7 @@ static int run(const OraclesHomeHost *host, int *width, int *height, OraclesHome
                 start(&app, first == ORACLES_HOME_GAME_SEASONS ? ORACLES_HOME_START_SEASONS : ORACLES_HOME_START_AGES);
             }
         }
+        OraclesMenuClock menu_clock = {0};
         while (app.running) {
             /* settings.txt not written (read-only): said once, after any toast shown. */
             char unwritten[ORACLES_HOME_TEXT_LENGTH];
@@ -1019,8 +1032,10 @@ static int run(const OraclesHomeHost *host, int *width, int *height, OraclesHome
                 app.dirty = 1;
             }
             SDL_Event e;
-            const int wait = wait_ms(&app, now_ms());
+            const int paced = oracles_menu_tick(&menu_clock, app.window);
+            const int wait = paced ? 0 : wait_ms(&app, now_ms());
             if (wait < 0 ? SDL_WaitEvent(&e) : SDL_WaitEventTimeout(&e, wait)) {
+                oracles_menu_clear(&menu_clock);
                 oracles_cursor_idle_event(&e);
                 handle(&app, &e);
                 while (app.running && SDL_PollEvent(&e)) { oracles_cursor_idle_event(&e); handle(&app, &e); }
@@ -1056,13 +1071,18 @@ static int run(const OraclesHomeHost *host, int *width, int *height, OraclesHome
                 if (app.watch_next_ms > app.watch_until_ms) app.watch_until_ms = 0.0;
             }
             const double toast = oracles_ui_home_due_ms(&app.view), settle = oracles_ui_draw_due_ms(app.draw);
-            if (app.dirty || ((app.moving || app.redraws > 0) && now - app.presented_ms >= FRAME_MS) || (toast >= 0.0 && now >= toast) || (settle >= 0.0 && now >= settle)) {
-                if (!render(&app, now)) { fprintf(stderr, "oracles: the launcher cannot draw: %s\n", SDL_GetError()); status = 1; break; }
+            const int changed = app.dirty || (toast >= 0.0 && now >= toast) || (settle >= 0.0 && now >= settle);
+            const int animating = app.moving || app.redraws > 0;
+            const int redraw = changed || (animating && now - app.presented_ms >= FRAME_MS);
+            if (paced || redraw) {
+                if (!render(&app, now, &menu_clock, paced && !changed && !animating)) { fprintf(stderr, "oracles: the launcher cannot draw: %s\n", SDL_GetError()); status = 1; break; }
                 oracles_audio_warmup_start();   /* macOS' microphone question over the home screen shown, once */
-            } else if (app.idle_work && !app.moving) {
+            }
+            if (!redraw && app.idle_work && !app.moving) {
                 app.idle_work = oracles_ui_draw_idle(app.draw);
             }
         }
+        oracles_menu_clear(&menu_clock);
     }
     portable_done(&app);   /* a switch the window was closed during ends, and its settings are written */
 #ifdef ORACLES_RETROACHIEVEMENTS
