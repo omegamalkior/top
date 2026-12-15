@@ -3,10 +3,10 @@
 #include "menu_pacing.h"
 #include "auto_display.h"
 
-/* The game the home screen opens on: Oracle of Seasons, or Oracle of Ages for a build configured with
- * -DORACLES_FIRST_GAME=ages (launcher/CMakeLists.txt). */
-#ifndef ORACLES_HOME_FIRST_ENTRY
-#define ORACLES_HOME_FIRST_ENTRY ORACLES_HOME_SEASONS
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include "shortcut_game.h"
 #endif
 
 #include "audio_warmup.h"
@@ -972,6 +972,26 @@ static int direct_ready(home_app *app, OraclesHomeCommand game, char *error, siz
     return 0;
 }
 
+static OraclesHomeCommand initial_game(void)
+{
+#ifdef _WIN32
+    STARTUPINFOW startup = {0};
+    GetStartupInfoW(&startup);
+    if ((startup.dwFlags & STARTF_TITLEISLINKNAME) && startup.lpTitle)
+        return oracles_shortcut_game(startup.lpTitle);
+
+    /* Direct callers such as Steam may use a game-specific executable alias. */
+    wchar_t path[32768];
+    const DWORD n = GetModuleFileNameW(NULL, path, (DWORD)SDL_arraysize(path));
+    return n && n < SDL_arraysize(path) ? oracles_shortcut_game(path) : ORACLES_HOME_STAY;
+#else
+#ifdef ORACLES_HOME_FIRST_ENTRY
+    if (ORACLES_HOME_FIRST_ENTRY == ORACLES_HOME_AGES) return ORACLES_HOME_START_AGES;
+#endif
+    return ORACLES_HOME_START_SEASONS;
+#endif
+}
+
 static int run(const OraclesHomeHost *host, int *width, int *height, OraclesHomeCommand game, char *error, size_t capacity)
 {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) { fprintf(stderr, "oracles: %s\n", SDL_GetError()); return 1; }
@@ -992,7 +1012,8 @@ static int run(const OraclesHomeHost *host, int *width, int *height, OraclesHome
     } else {
         SDL_SetEventEnabled(SDL_EVENT_DROP_FILE, true);
         oracles_home_init(&app.nav);
-        app.nav.entry = ORACLES_HOME_FIRST_ENTRY;   /* the game the home screen opens on (ORACLES_FIRST_GAME, CMake's) */
+        const OraclesHomeCommand selected = app.direct ? game : initial_game();
+        app.nav.entry = selected == ORACLES_HOME_START_AGES ? ORACLES_HOME_AGES : ORACLES_HOME_SEASONS;
         refresh(&app);   /* the screen margin's edges read with Display's */
         oracles_safe_area_report(app.window, "home screen", "opened", &app.edges);
         oracles_ui_home_start(&app.view, &app.nav);
@@ -1010,17 +1031,17 @@ static int run(const OraclesHomeHost *host, int *width, int *height, OraclesHome
                 snprintf(error, capacity, "%s", app.direct_error);
                 status = 1;
             }
-        } else if (app.nav.skip_launcher && app.nav.screen == ORACLES_SCREEN_HOME) {
+        } else if (selected != ORACLES_HOME_STAY && app.nav.skip_launcher && app.nav.screen == ORACLES_SCREEN_HOME) {
             /* The launcher skipped (settings.txt's skip_launcher): the game the home screen opens on starts at once, before
              * the home screen is drawn, when its ROM is ready and nothing asks for the home screen first (a first opening's
              * questions).  Window is set for the screen before it, so that the game starts on its surface.  The game left
              * with Quit game, the home screen is there as ever; the window closed in the game closes the launcher. */
-            const int first = ORACLES_HOME_FIRST_ENTRY == ORACLES_HOME_SEASONS ? ORACLES_HOME_GAME_SEASONS : ORACLES_HOME_GAME_AGES;
+            const int first = selected == ORACLES_HOME_START_SEASONS ? ORACLES_HOME_GAME_SEASONS : ORACLES_HOME_GAME_AGES;
             if (app.nav.games[first].usable) {
                 auto_display(&app);
                 app.nav.auto_load_state = app.nav.load_state_at_launch;   /* its savestate at once, as F7 */
                 fprintf(stderr, "oracles: the launcher is skipped: %s starts\n", first == ORACLES_HOME_GAME_SEASONS ? "Oracle of Seasons" : "Oracle of Ages");
-                start(&app, first == ORACLES_HOME_GAME_SEASONS ? ORACLES_HOME_START_SEASONS : ORACLES_HOME_START_AGES);
+                start(&app, selected);
             }
         }
         OraclesMenuClock menu_clock = {0};

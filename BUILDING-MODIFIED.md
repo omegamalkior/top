@@ -1,8 +1,7 @@
 # The Oracles Project 1.6.0, modified build
 
 This branch integrates upstream tag v1.6.0 at c87c9399. Compare with
-`git diff v1.6.0`. Use `-DORACLES_FIRST_GAME=ages` or
-`-DORACLES_FIRST_GAME=seasons` to select the initial game.
+`git diff v1.6.0`. Build once on Windows. Give the same executable two shortcuts named Oracle of Ages and Oracle of Seasons. Other platforms retain `-DORACLES_FIRST_GAME=ages` or `-DORACLES_FIRST_GAME=seasons`.
 
 The main Turbo control, Panels menu and focus pause use the 1.6.0 implementations.
 Explicit item shortcuts take precedence over the default Turbo binding. The expanded

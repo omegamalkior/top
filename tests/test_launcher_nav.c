@@ -2,6 +2,7 @@
  * games, disabled items and their reasons, going back, the pointer; Display's rows from the pause; the newer version's
  * notice; Settings' rows. */
 #include "home_fixture.h"
+#include "../launcher/shortcut_game.h"
 #include "ui_font.h"
 #include "ui_home_nav.h"
 #include "ui_page_layout.h"
@@ -1043,6 +1044,15 @@ static void saves_row(void)
 
 int main(void)
 {
+    CHECK(oracles_shortcut_game(NULL) == ORACLES_HOME_STAY);
+    CHECK(oracles_shortcut_game(L"C:\\Seasons\\Oracle of aGeS Project.lnk") == ORACLES_HOME_START_AGES);
+    CHECK(oracles_shortcut_game(L"D:/Ages/Zelda_SEASONS (2).lnk") == ORACLES_HOME_START_SEASONS);
+    CHECK(oracles_shortcut_game(L"Ages + Seasons.lnk") == ORACLES_HOME_STAY);
+    CHECK(oracles_shortcut_game(L"Images and offseasons.lnk") == ORACLES_HOME_STAY);
+    CHECK(oracles_shortcut_game(L"Project Oracles.exe") == ORACLES_HOME_STAY);
+    CHECK(oracles_shortcut_game(L"Zelda OoA.lnk") == ORACLES_HOME_START_AGES);
+    CHECK(oracles_shortcut_game(L"Zelda-OoS.exe") == ORACLES_HOME_START_SEASONS);
+    CHECK(oracles_shortcut_game(L"Ages2.lnk") == ORACLES_HOME_STAY);
     if (!oracles_ui_fonts_load()) { fprintf(stderr, "FAIL the embedded fonts do not load\n"); return 1; }
     entries();
     states();
