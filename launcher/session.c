@@ -690,10 +690,7 @@ static void window_options(session *s, const OraclesSessionOptions *o)
      * device's first pulls need whatever the delay, and the rate control brings the queue down to it within two seconds. */
     s->sound_delay_ms = prefs->sound_delay_ms >= 20 && prefs->sound_delay_ms <= 70 ? (unsigned)prefs->sound_delay_ms : 70u;
     s->sdl.pause_menu = s->pause != NULL && !o->no_window;
-    /* The game waits while its window is without the focus: a game played, not a route replayed or a run of counted
-     * frames, which go on to their end wherever the window is. */
-    s->sdl.pause_unfocused = (s->sdl.pause_menu ? prefs->pause_unfocused && prefs->focus_resume : prefs->pause_on_focus_loss)
-                              && !o->no_window && !o->play_path && !o->frames;
+    oracles_session_apply_focus(s, o);
     s->sdl.b_combos = prefs->b_combos;
     /* Over the first frames in play, the pause's reminder when one is due (oracles_pause_reminder); dropped at once when
      * none is. */
@@ -706,9 +703,6 @@ static void window_options(session *s, const OraclesSessionOptions *o)
     s->sound_setting = prefs->sound_console;
     s->sdl.flashes = o->flashes ? o->flashes == 2 : prefs->flashes;
     if (s->sdl.flashes) fprintf(stderr, "oracles: flashes soft\n");
-#ifndef __ANDROID__
-    s->sdl.focus_menu = prefs->pause_unfocused && !s->sdl.pause_unfocused;
-#endif
     for (unsigned i = 0; i < ORACLES_BINDINGS; i++) s->sdl.key_names[i] = prefs->key_names[i];
     for (unsigned i = 0; i < 4; i++) s->sdl.pad_names[i] = prefs->pad_names[i];
     s->sdl.menu_pad_name = prefs->menu_pad;

@@ -53,7 +53,7 @@ shows the additions. The [build notes](BUILDING-MODIFIED.md) include the history
 **Controls**
 
 21. The home screen and pause menu also hide an idle pointer.
-22. Use Settings › Pause when unfocused for launcher games. Command-line games without a pause menu use the separate silent hold setting.
+22. **More options › Focus loss behavior** defaults to **Freeze and auto-resume**. Switching windows stops gameplay and audio until you return. **Open pause menu** waits for manual resume. **Continue playing** keeps the game running in the background. Changes apply when you resume.
 23. **L3** alone opens the pause menu when released. **R3** uses native Turbo when assigned to it. An unassigned R3 toggles Enhanced. Either can be bound to an item hotkey in Controls instead (upstream's Controls gave up waiting when the menu's button, L3, was pressed; an item hotkey's cell now takes it, and Guide cancels there): R3 then stops toggling Enhanced, and L3 leaves opening the menu to Guide. With B button combos on, **B + R3** toggles Enhanced and **B + L3** opens the pause menu, whatever the sticks are bound to.
 24. **Turbo** on **F10** (a toggle), or **B + RB** with B button combos on (below; the triggers did it before): the game at 2.5 times its speed, two frames in five heard. On a display of 150 Hz or more every frame is shown, one game frame apart, instead of two in five.
 25. **Rewind** on **F9** (a toggle), or **B + LB** with B button combos on: the last 108000 frames (half an hour) are kept, a frame's difference from the next a few hundred bytes (about 1 MB a minute, at most 1 GB). Holding the pair goes back three states per frame shown, plays each frame's sound backwards, and keeps the wide Enhanced view (`rewind=on`, the default). With B held, LB and RB are the pair's and do not fire their item hotkeys; B is let go in the game as the pair starts, so the sword is not held through it. LB or RB alone are still item hotkeys. On the keyboard, **F9** toggles rewind and **F10** toggles fast forward: the other key switches, the same key stops. **B button combos** (Settings › More options, `b_combos=on|off`, **off by default**) turns all the B + button shortcuts on: B + LB rewind, B + RB fast forward, B + R3 view, B + L3 menu.
@@ -67,9 +67,8 @@ shows the additions. The [build notes](BUILDING-MODIFIED.md) include the history
 30. RetroAchievements toasts appear at the bottom right of the picture, not the top left. They stay inside the 16:9 scene on a 21:9 screen.
 31. **Settings › More options** in the launcher: general preferences and separate HUD and Gambatte submenus. Scroll one row at a time with the mouse wheel, arrow keys or D-pad. Changes are saved immediately.
 
-    These switches start off. The four Floating HUD options apply as soon as you resume play. Auto-resume applies at the next launch.
+    The four Floating HUD switches start off and apply as soon as you resume play.
 
-    - **Auto-resume** pauses silently when the game loses focus and resumes when you return. Enable **Pause when unfocused** first.
     - **Large hearts** keeps hearts at game size when the other panels use half scale.
     - **Item/Rupees Swap** puts items at the top right and rupees at the bottom left. It overrides the bottom corner choice where there is space and touch controls are absent.
     - **Compact grid** tightens keyboard spacing and shows ten controller cells even with only four hotkeys assigned. Eight assigned controller hotkeys already use this grid.

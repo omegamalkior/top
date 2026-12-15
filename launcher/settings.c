@@ -480,6 +480,7 @@ void oracles_settings_defaults(oracles_settings *s)
     s->graphics_patch = 1;
     s->rewind = 1;
     s->pause_unfocused = 1;
+    s->focus_resume = 1;
     s->saves_folder[0] = 0;   /* beside each ROM */
     s->first_run = 0;
 }
@@ -1223,8 +1224,8 @@ int oracles_settings_store(const oracles_settings *s)
     put(&w, "hud_swap=%s\n", s->hud_swap ? "on" : "off");
     put(&w, "hud_grid=%s\n", s->hud_grid ? "on" : "off");
     put(&w, "hud_inset=%s\n", s->hud_inset ? "on" : "off");
-    put(&w, "# A game's window losing the focus (another window chosen, Alt-Tab), on Windows, macOS and Linux: on (the game opens\n"
-               "# its pause menu) or off (it keeps playing).\n");
+    put(&w, "# Focus loss behavior: off keeps playing. On freezes and resumes automatically with focus_resume=on,\n"
+               "# or opens the pause menu with focus_resume=off.\n");
     put(&w, "pause_unfocused=%s\n", s->pause_unfocused ? "on" : "off");
     put(&w, "# The folder of every game's save and savestates (Settings' Saves folder), under the names they have beside the\n"
                "# ROM; empty: each beside its ROM, a fan game's beside its patch.\n");

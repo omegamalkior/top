@@ -806,8 +806,14 @@ static void more_options(void)
     nav.more[ORACLES_OPTION_LOAD_STATE] = nav.load_state_at_launch = 1;
     nav.more[ORACLES_OPTION_CAMERA] = 2;
     nav.more[ORACLES_OPTION_SOUND_DELAY] = 70;
+    nav.row = ORACLES_OPTION_FOCUS_LOSS;
+    nav.more[nav.row] = ORACLES_FOCUS_FREEZE;
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.more[nav.row] == ORACLES_FOCUS_CONTINUE);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_OK) == ORACLES_HOME_STORE && nav.more[nav.row] == ORACLES_FOCUS_MENU);
+    CHECK(oracles_options_click(&nav, nav.row, 1) == ORACLES_HOME_STORE && nav.more[nav.row] == ORACLES_FOCUS_FREEZE);
+    nav.row = 0;
     /* Around, and the visible rows. */
-    CHECK(ORACLES_OPTIONS == 24 && oracles_options_top(&nav) == 0);
+    CHECK(ORACLES_OPTIONS == 23 && oracles_options_top(&nav) == 0);
     for (unsigned i = ORACLES_OPTION_HUD_HEARTS; i <= ORACLES_OPTION_HUD_INSET; ++i) {
         CHECK(strstr(oracles_options_help_note(i), "resume") != NULL);
         CHECK(oracles_options_click(&nav, i, 1) == ORACLES_HOME_STORE && nav.more[i]);

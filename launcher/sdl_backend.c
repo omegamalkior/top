@@ -660,6 +660,8 @@ void oracles_sdl_backend_rebind(const oracles_host_backend *backend, const oracl
     sb_resolve_turbo(state, options);
     sb_resolve_menu(state, options);
     state->axis_buttons = 0;
+    state->focus_menu = options && options->focus_menu;
+    state->pause_unfocused = options && options->pause_unfocused;
     state->touch_vibration = options && options->touch_vibration;
     if (state->flashes != (options && options->flashes && !state->soft_failed)) {
         state->flashes = options && options->flashes && !state->soft_failed;

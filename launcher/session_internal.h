@@ -238,6 +238,19 @@ int oracles_session_rewind(void *opaque, int back);
 /* session.c: right after a savestate is loaded, Window for the screen the game is on (auto_display.h): Fullscreen on a
  * 16:9 screen, UltraWide on a 21:9 one, the game carried to that surface when it plays on the other. */
 void oracles_session_fit_screen(session *s);
+
+/* Apply the same policy at startup and when leaving Settings. Replays and
+ * counted runs must finish even if their window loses focus. */
+static inline void oracles_session_apply_focus(session *s, const OraclesSessionOptions *o)
+{
+    const oracles_settings *prefs = s->settings;
+    const int interactive = o && !o->no_window && !o->play_path && !o->frames;
+    s->sdl.pause_unfocused = interactive && (s->sdl.pause_menu ? prefs->pause_unfocused && prefs->focus_resume : prefs->pause_on_focus_loss);
+#ifndef __ANDROID__
+    s->sdl.focus_menu = interactive && s->sdl.pause_menu && prefs->pause_unfocused && !prefs->focus_resume;
+#endif
+}
+
 int oracles_session_load_switch_state(session *s, char *message, size_t capacity);
 /* The pause's Load state: F7's, but a savestate taken with other Display settings that a game started again with them
  * loads changes the settings to them (stored) and asks for that (s->state_restart): 1 then too. */

@@ -707,8 +707,7 @@ static void refresh(void *opaque, OraclesHomeNav *nav, struct SDL_Window *window
     }
     nav->cheats_fixed = games->options && games->options->cheats_given;   /* --cheats', for every game it starts */
     nav->update_check = games->settings->update_check;
-    nav->pause_unfocused = games->settings->pause_unfocused;
-    nav->unfocused_shown = !nav->android;
+    nav->unfocused_shown = 0;   /* Focus loss behavior lives in More options, shared with the pause menu. */
     /* Settings' Saves folder: on Android greyed, the saves beside each ROM in the launcher's own folder. */
     nav->saves_shown = 1;
     nav->saves_live = !nav->android;
@@ -769,7 +768,6 @@ static void store(void *opaque, const OraclesHomeNav *nav)
     prefs->update_check = nav->update_check;   /* Settings': the next launch asks, or not */
     /* More options', the home screen's page and the pause's; a nav never filled from the settings (its delay 0) writes none. */
     if (nav->more[ORACLES_OPTION_SOUND_DELAY]) oracles_home_store_options(nav->more, prefs);
-    prefs->pause_unfocused = nav->pause_unfocused;   /* Settings': from the next game */
 #ifdef ORACLES_RETROACHIEVEMENTS
     /* RetroAchievements', On only once an account is in; with the offline answers, kept in memory alone. */
     oracles_achievements_store(nav, achievements_offline(games), &prefs->achievements, &games->achievements_on);

@@ -22,6 +22,7 @@ static const int v_camera[] = { 1, 2 };
 static const int v_delay[] = { 20, 30, 40, 50, 60, 70 };
 static const int v_dark[] = { 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50 };
 static const char *const n_off_on[] = { "Off", "On" };
+static const char *const n_focus[] = { "Continue playing", "Open pause menu", "Freeze and auto-resume" };
 static const char *const n_aspect[] = { "Auto", "16:9", "4:3" };
 static const char *const n_camera[] = { "1", "2" };
 static const char *const n_delay[] = { "20 ms", "30 ms", "40 ms", "50 ms", "60 ms", "70 ms" };
@@ -42,9 +43,9 @@ static const option_row rows[ORACLES_OPTION_ROWS] = {
     [ORACLES_OPTION_LOAD_STATE] = { "Load state at launch",
         "On: the game the launcher starts by itself loads its savestate at once, as F7 does.",
         "On: the game started by itself loads its savestate.", "Only with Skip the launcher.", 2, v_two, n_off_on, "" },
-    [ORACLES_OPTION_PAUSE_UNFOCUSED] = { "Pause without menu",
-        "Command-line games without a pause menu wait silently while unfocused.",
-        "For command-line games without a pause menu.", NEXT_GAME, 2, v_two, n_off_on, "" },
+    [ORACLES_OPTION_FOCUS_LOSS] = { "Focus loss behavior",
+        "Choose what happens when you switch windows.",
+        "Choose what happens when you switch windows.", "Freeze resumes play when you return.", 3, v_three, n_focus, "" },
     [ORACLES_OPTION_REWIND] = { "Rewind",
         "On: the game keeps its last half hour, and F9 (or B with LB, below) goes back through it.",
         "On: F9 goes back through the last half hour.", NEXT_GAME, 2, v_two, n_off_on, "" },
@@ -93,9 +94,6 @@ static const option_row rows[ORACLES_OPTION_ROWS] = {
     [ORACLES_OPTION_GAMBATTE_OPPOSING] = { "Opposing directions",
         "Allow opposite directions to register at the same time.",
         "Allow opposite directions at the same time.", NEXT_GAME, 2, v_two, n_off_on, "" },
-    [ORACLES_OPTION_FOCUS_RESUME] = { "Auto-resume",
-        "With Pause when unfocused on, pause silently and resume when focus returns.",
-        "With Pause when unfocused on, pause silently and resume when focus returns.", NEXT_GAME, 2, v_two, n_off_on, "" },
     [ORACLES_OPTION_HUD_HEARTS] = { "Large hearts",
         "Keep hearts at game size on half-scale Floating panels.",
         "Keep hearts at game size on half-scale Floating panels.", LIVE_HUD, 2, v_two, n_off_on, "" },

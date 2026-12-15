@@ -302,10 +302,11 @@ void oracles_home_inspect_options(const oracles_settings *s, int more[ORACLES_OP
 {
     more[ORACLES_OPTION_SKIP_LAUNCHER] = s->skip_launcher != 0;
     more[ORACLES_OPTION_LOAD_STATE] = s->load_state_at_launch != 0;
-    more[ORACLES_OPTION_PAUSE_UNFOCUSED] = s->pause_on_focus_loss != 0;
+    /* Keep the original on-disk keys readable by earlier builds. */
+    more[ORACLES_OPTION_FOCUS_LOSS] = !s->pause_unfocused ? ORACLES_FOCUS_CONTINUE
+                                      : s->focus_resume ? ORACLES_FOCUS_FREEZE : ORACLES_FOCUS_MENU;
     more[ORACLES_OPTION_REWIND] = s->rewind != 0;
     more[ORACLES_OPTION_B_COMBOS] = s->b_combos != 0;
-    more[ORACLES_OPTION_FOCUS_RESUME] = s->focus_resume != 0;
     more[ORACLES_OPTION_HUD_HEARTS] = s->hud_hearts != 0;
     more[ORACLES_OPTION_HUD_SWAP] = s->hud_swap != 0;
     more[ORACLES_OPTION_HUD_GRID] = s->hud_grid != 0;
@@ -329,10 +330,10 @@ void oracles_home_store_options(const int more[ORACLES_OPTIONS], oracles_setting
 {
     s->skip_launcher = more[ORACLES_OPTION_SKIP_LAUNCHER];
     s->load_state_at_launch = more[ORACLES_OPTION_LOAD_STATE];
-    s->pause_on_focus_loss = more[ORACLES_OPTION_PAUSE_UNFOCUSED];
+    s->pause_unfocused = more[ORACLES_OPTION_FOCUS_LOSS] != ORACLES_FOCUS_CONTINUE;
+    s->focus_resume = more[ORACLES_OPTION_FOCUS_LOSS] == ORACLES_FOCUS_FREEZE;
     s->rewind = more[ORACLES_OPTION_REWIND];
     s->b_combos = more[ORACLES_OPTION_B_COMBOS];
-    s->focus_resume = more[ORACLES_OPTION_FOCUS_RESUME];
     s->hud_hearts = more[ORACLES_OPTION_HUD_HEARTS];
     s->hud_swap = more[ORACLES_OPTION_HUD_SWAP];
     s->hud_grid = more[ORACLES_OPTION_HUD_GRID];

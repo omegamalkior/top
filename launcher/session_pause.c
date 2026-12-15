@@ -206,6 +206,7 @@ static int pause_settings_changed(void *opaque)
     }
     s->sdl.turbo_toggle = s->settings->turbo_toggle;          /* and Turbo's Hold or Toggle, and its x2 or x4 */
     s->turbo_speed = s->settings->turbo_speed;
+    oracles_session_apply_focus(s, s->options);
     oracles_sdl_backend_rebind(&s->backend, &s->sdl);   /* s->sdl's names are the settings' own */
     return s->sdl.screen_margin;
 }
