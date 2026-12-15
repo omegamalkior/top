@@ -788,6 +788,27 @@ static uint32_t menu_background(const uint32_t *core, unsigned type, unsigned ro
     }
 }
 
+/* The native dungeon legend is 64 pixels wide. Widen the title between
+ * its corner ornaments and the centred lettering, repeating only plain
+ * pixels of the same scanline. Below the title, column 63 is the inner
+ * edge of the map post, not part of the floor list or the item icons. */
+static unsigned dungeon_legend_column(unsigned x, unsigned width, unsigned row)
+{
+    const unsigned inset = (width - 64u) / 2u;
+    if (row >= 40u) {
+        if (x == width - 1u) return 63u;
+        return x >= inset && x - inset < 63u ? x - inset : 0u;
+    }
+
+    /* The upper scrollwork reaches farther inward than the lower corners. */
+    const unsigned rim = row < 13u ? 13u : row >= 35u ? 5u : 2u;
+    if (x < rim) return x;
+    if (x >= width - rim) return x - (width - 64u);
+    if (x < inset + rim) return rim;
+    if (x >= inset + 64u - rim) return 63u - rim;
+    return x - inset;
+}
+
 static void draw_menu_page(OraclesEnhancedView *v, const uint32_t *core, unsigned type, int sliding)
 {
     const unsigned width = v->size.width, height = v->size.height;
@@ -838,11 +859,11 @@ static void draw_menu_page(OraclesEnhancedView *v, const uint32_t *core, unsigne
                  * Two eight-pixel posts frame the scrolling map. Keep
                  * the live stack of floors intact, including both arrows. */
                 const unsigned split = w / 2 - 16;
-                const unsigned legend = (split - 64) / 2;
                 const unsigned map = split + (w - split - 80) / 2;
                 if (x < split) {
-                    if (inside && x - legend < 64) dst[dx] = line[x - legend];
-                    else dst[dx] = line[0];
+                    if (inside) dst[dx] = line[dungeon_legend_column(x, split, row)];
+                    else if (row == 0) dst[dx] = line[1];   /* above the title, clear of the corner */
+                    else dst[dx] = line[x == split - 1u ? 63u : 0u];
                 } else if (x < split + 8) dst[dx] = line[64 + x - split];
                 else if (x >= w - 8) dst[dx] = line[160 + x - w];
                 else if (inside && x - map < 80) dst[dx] = line[72 + x - map];
