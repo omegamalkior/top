@@ -508,6 +508,17 @@ int main(int argc, char **argv)
 #endif
 #ifdef _WIN32
     use_parent_console();
+    /* Steam Input exposes its virtual pad through XInput. On Windows a
+     * device arrival also triggers delayed DirectInput scans inside the SDL
+     * event pump. A single scan can block gameplay for a quarter second.
+     * Keep native launches and explicit controller driver choices intact. */
+    if ((GetEnvironmentVariableW(L"SteamGameId", NULL, 0) ||
+         GetEnvironmentVariableW(L"SteamAppId", NULL, 0) ||
+         GetModuleHandleW(L"GameOverlayRenderer64.dll") || GetModuleHandleW(L"GameOverlayRenderer.dll")) &&
+        SDL_GetHintBoolean(SDL_HINT_XINPUT_ENABLED, true) &&
+        SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_DIRECTINPUT, "0", SDL_HINT_DEFAULT)) {
+        fprintf(stderr, "oracles: Steam launch: skipping legacy DirectInput controller scans\n");
+    }
 #endif
     OraclesSessionOptions options;
     oracles_session_defaults(&options);

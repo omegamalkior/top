@@ -27,7 +27,7 @@ shows the additions. The [build notes](BUILDING-MODIFIED.md) include the history
 2. That game loads its savestate before its first frame (`load_state_at_launch=on`, the default). Holding **C** at launch skips that for once, with a notice.
 3. **F8** writes the savestate, then closes the game and the launcher. On a controller, **RB (R1) held, then L3 + R3** do the same; the sticks pressed then are the combo's, not their hotkeys'. A savestate that cannot be written keeps the game open.
 4. On Windows, point both shortcuts at the same executable. Put **Ages** or **Seasons** (also **OoA** or **OoS**) in each shortcut name as a separate word, in any letter case. A name with both games or neither opens the chooser. Direct launches use the executable name when Windows supplies no shortcut. With Skip the launcher off, the named game is highlighted.
-5. On Windows the launcher is a windowed app with no console window, and still writes to a terminal it was started from.
+5. On Windows the launcher is a windowed app with no console window, and still writes to a terminal it was started from. Steam launches skip legacy DirectInput scans to avoid startup stalls. XInput and SDL's HID drivers remain available. For a DirectInput-only controller, launch outside Steam or set `SDL_JOYSTICK_DIRECTINPUT=1` for the game.
 6. The launcher's window always opens in borderless fullscreen. **`** (the key under Esc) toggles fullscreen too, as F11 does, on the home screen and in a game.
 7. Portable mode: a `user-data` folder one level above the executable's folder, when present, is used instead of the executable's own, so the Seasons and Ages folders side by side share one `settings.txt`.
 
