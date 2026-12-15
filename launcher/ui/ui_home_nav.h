@@ -141,7 +141,7 @@ enum { ORACLES_FOCUS_CONTINUE, ORACLES_FOCUS_MENU, ORACLES_FOCUS_FREEZE };
 
 enum {
     ORACLES_OPTION_SKIP_LAUNCHER, ORACLES_OPTION_LOAD_STATE, ORACLES_OPTION_FOCUS_LOSS, ORACLES_OPTION_REWIND, ORACLES_OPTION_B_COMBOS,
-    ORACLES_OPTION_ASPECT, ORACLES_OPTION_CAMERA, ORACLES_OPTION_GRAPHICS_PATCH, ORACLES_OPTION_LINK_PHASE,
+    ORACLES_OPTION_ASPECT, ORACLES_OPTION_GRAPHICS_PATCH, ORACLES_OPTION_LINK_PHASE,
     ORACLES_OPTION_SOUND_DELAY, ORACLES_OPTION_GAMBATTE,
     ORACLES_OPTION_HUD,
     /* Keep the submenu contiguous so the same row IDs work for drawing, input and settings. */
@@ -589,7 +589,7 @@ typedef struct OraclesHomeNav {
     int skip_launcher;          /* settings.txt's skip_launcher: the launcher opened starts its game at once (home.c) */
     int update_check;
     /* More options' values, as settings.txt holds them (ORACLES_OPTION_*): skip_launcher=, load_state_at_launch=,
-     * pause_on_focus_loss=, rewind=, aspect=, camera=, graphics_patch=, link_phase=, sound_delay=, and gambatte_resampler=,
+     * pause_unfocused= and focus_resume=, rewind=, aspect=, graphics_patch=, link_phase=, sound_delay=, and gambatte_resampler=,
      * _colour=, _frontlight=, _dark_filter=, _blend=, _hardware= and _opposing=. */
     int more[ORACLES_OPTIONS];
     unsigned options_parent_first;

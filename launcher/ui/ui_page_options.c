@@ -18,13 +18,11 @@ typedef struct option_row {
 static const int v_two[] = { 0, 1 };
 static const int v_three[] = { 0, 1, 2 };
 static const int v_four[] = { 0, 1, 2, 3 };
-static const int v_camera[] = { 1, 2 };
 static const int v_delay[] = { 20, 30, 40, 50, 60, 70 };
 static const int v_dark[] = { 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50 };
 static const char *const n_off_on[] = { "Off", "On" };
 static const char *const n_focus[] = { "Continue playing", "Open pause menu", "Freeze and auto-resume" };
 static const char *const n_aspect[] = { "Auto", "16:9", "4:3" };
-static const char *const n_camera[] = { "1", "2" };
 static const char *const n_delay[] = { "20 ms", "30 ms", "40 ms", "50 ms", "60 ms", "70 ms" };
 static const char *const n_resampler[] = { "Box", "Sinc" };
 static const char *const n_colour[] = { "Launcher", "Accurate", "Fast" };
@@ -55,9 +53,6 @@ static const option_row rows[ORACLES_OPTION_ROWS] = {
     [ORACLES_OPTION_ASPECT] = { "View shape",
         "The Enhanced view's shape: the screen's (Auto), or the one named. From the next launch.",
         "The view's shape: the screen's (Auto), or the one named.", "From the next launch.", 3, v_three, n_aspect, "" },
-    [ORACLES_OPTION_CAMERA] = { "Camera profile",
-        "The Enhanced camera: 2 follows Link at his own speed and settles when he stops; 1 is the earlier one.",
-        "2 follows Link at his own speed; 1 is the earlier one.", NEXT_GAME, 2, v_camera, n_camera, "" },
     [ORACLES_OPTION_GRAPHICS_PATCH] = { "New Link sprite",
         "On: Link is drawn with the new sprite (the graphics patch beside the launcher). Off: the game's own Link.",
         "On: the new Link sprite. Off: the game's own Link.", NEXT_GAME, 2, v_two, n_off_on, "" },

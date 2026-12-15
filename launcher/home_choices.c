@@ -312,7 +312,6 @@ void oracles_home_inspect_options(const oracles_settings *s, int more[ORACLES_OP
     more[ORACLES_OPTION_HUD_GRID] = s->hud_grid != 0;
     more[ORACLES_OPTION_HUD_INSET] = s->hud_inset != 0;
     more[ORACLES_OPTION_ASPECT] = s->aspect;
-    more[ORACLES_OPTION_CAMERA] = s->camera == 1 ? 1 : 2;
     more[ORACLES_OPTION_GRAPHICS_PATCH] = s->graphics_patch != 0;
     more[ORACLES_OPTION_LINK_PHASE] = s->link_phase != 0;
     more[ORACLES_OPTION_SOUND_DELAY] = s->sound_delay_ms;
@@ -339,7 +338,6 @@ void oracles_home_store_options(const int more[ORACLES_OPTIONS], oracles_setting
     s->hud_grid = more[ORACLES_OPTION_HUD_GRID];
     s->hud_inset = more[ORACLES_OPTION_HUD_INSET];
     s->aspect = more[ORACLES_OPTION_ASPECT];
-    s->camera = more[ORACLES_OPTION_CAMERA];
     s->graphics_patch = more[ORACLES_OPTION_GRAPHICS_PATCH];
     s->link_phase = more[ORACLES_OPTION_LINK_PHASE];
     s->sound_delay_ms = more[ORACLES_OPTION_SOUND_DELAY];

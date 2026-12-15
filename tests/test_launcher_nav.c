@@ -804,7 +804,6 @@ static void more_options(void)
     /* As the settings of a first opening hold them. */
     nav.more[ORACLES_OPTION_SKIP_LAUNCHER] = nav.skip_launcher = 1;
     nav.more[ORACLES_OPTION_LOAD_STATE] = nav.load_state_at_launch = 1;
-    nav.more[ORACLES_OPTION_CAMERA] = 2;
     nav.more[ORACLES_OPTION_SOUND_DELAY] = 70;
     nav.row = ORACLES_OPTION_FOCUS_LOSS;
     nav.more[nav.row] = ORACLES_FOCUS_FREEZE;
@@ -813,7 +812,7 @@ static void more_options(void)
     CHECK(oracles_options_click(&nav, nav.row, 1) == ORACLES_HOME_STORE && nav.more[nav.row] == ORACLES_FOCUS_FREEZE);
     nav.row = 0;
     /* Around, and the visible rows. */
-    CHECK(ORACLES_OPTIONS == 23 && oracles_options_top(&nav) == 0);
+    CHECK(ORACLES_OPTIONS == 22 && oracles_options_top(&nav) == 0);
     for (unsigned i = ORACLES_OPTION_HUD_HEARTS; i <= ORACLES_OPTION_HUD_INSET; ++i) {
         CHECK(strstr(oracles_options_help_note(i), "resume") != NULL);
         CHECK(oracles_options_click(&nav, i, 1) == ORACLES_HOME_STORE && nav.more[i]);
@@ -850,9 +849,8 @@ static void more_options(void)
     CHECK(oracles_options_click(&nav, 0, 1) == ORACLES_HOME_STAY && oracles_options_click(&nav, 0, -1) == ORACLES_HOME_STAY && nav.skip_launcher == 1);
     CHECK(oracles_options_click(&nav, 0, 0) == ORACLES_HOME_STORE && !nav.skip_launcher && oracles_options_cells(&nav, 0, cells) == 0);
     CHECK(oracles_options_click(&nav, ORACLES_OPTION_LOAD_STATE, 0) == ORACLES_HOME_STORE && !nav.load_state_at_launch && nav.row == ORACLES_OPTION_LOAD_STATE);
-    /* The camera's two are 1 and 2. */
-    CHECK(oracles_options_click(&nav, ORACLES_OPTION_CAMERA, 0) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_CAMERA] == 1);
-    CHECK(oracles_home_act(&nav, ORACLES_HOME_RIGHT) == ORACLES_HOME_STORE && nav.more[ORACLES_OPTION_CAMERA] == 2);
+    for (unsigned i = 0; i < ORACLES_OPTION_ROWS; ++i)
+        CHECK(strcmp(oracles_options_label(i), "Camera profile") != 0);
     /* More than two: the sound's delay, its value and Change. */
     nav.row = ORACLES_OPTION_SOUND_DELAY;
     CHECK(!oracles_options_two(nav.row) && oracles_options_cells(&nav, nav.row, cells) == 0 && !strcmp(cells[0], "70 ms") && !strcmp(cells[1], "Change"));
