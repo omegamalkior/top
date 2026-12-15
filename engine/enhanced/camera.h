@@ -15,6 +15,10 @@
 
 #include <stdint.h>
 
+/* The 8x8 floor maps start at $dc00 and must stay below palette data
+ * at $de00. Ancient Ruins uses the fifth map, starting at $dd00. */
+enum { ORACLES_DUNGEON_FLOOR_LIMIT = 0x200 / 0x40 };
+
 #ifdef __cplusplus
 extern "C" {
 #endif

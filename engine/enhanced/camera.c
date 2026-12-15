@@ -249,10 +249,11 @@ static void sample_reference_cell(OraclesGuest *guest, const OraclesGuestTables 
     const int in_dungeon = is_large && oracles_guest_read8(guest, t->dungeon_index) != 0xffu;
     if (in_dungeon) {
         const uint8_t pos = oracles_guest_read8(guest, t->dungeon_map_position), floor = oracles_guest_read8(guest, t->dungeon_floor);
-        const OraclesGuestSym at = { t->dungeon_layout.bank, (uint16_t)(t->dungeon_layout.addr + (floor & 3u) * 0x40u + (pos & 0x3fu)) };
+        if (floor >= ORACLES_DUNGEON_FLOOR_LIMIT) return;
+        const OraclesGuestSym at = { t->dungeon_layout.bank, (uint16_t)(t->dungeon_layout.addr + floor * 0x40u + (pos & 0x3fu)) };
         if (oracles_guest_read8(guest, at) == out->room) {
             o->ref_cell = (uint8_t)(((pos >> 3) & 7u) << 4 | (pos & 7u)); o->have_ref_cell = 1; o->ref_cell_group = o->ref_group; o->ref_cell_room = o->ref_room;
-            o->ref_cell_floor = (uint8_t)(floor & 3u);
+            o->ref_cell_floor = floor;
         }
     } else if (!out->in_transition) {
         o->ref_cell = o->ref_room; o->have_ref_cell = 1; o->ref_cell_group = o->ref_group; o->ref_cell_room = o->ref_room;

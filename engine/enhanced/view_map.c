@@ -22,7 +22,8 @@ static int dungeon_room_toward(const OraclesEnhancedView *v, uint8_t room, Oracl
     case ORACLES_DIR_DOWN: if (row == 7u) return 0; row++; break;
     default: return 0;
     }
-    const unsigned floor = o->ref_cell_floor & 3u;
+    const unsigned floor = o->ref_cell_floor;
+    if (floor >= ORACLES_DUNGEON_FLOOR_LIMIT) return 0;
     const OraclesGuestSym cell = { t->dungeon_layout.bank, (uint16_t)(t->dungeon_layout.addr + floor * 0x40u + row * 8u + col) };
     const uint8_t beside = oracles_guest_read8(v->guest, cell);
     if (beside == 0) return 0;
