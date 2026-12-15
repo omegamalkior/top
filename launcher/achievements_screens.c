@@ -12,12 +12,14 @@ int oracles_achievements_suspension_kind(const OraclesAchievements *a)
 }
 
 void oracles_achievements_tell(OraclesAchievementsToasts *toasts, OraclesAchievementsTold *told, OraclesAchievements *a, const char *game,
-                               const OraclesAchievementsEvent *event)
+                               const OraclesAchievementsEvent *event, int show_startup)
 {
     switch (event->kind) {
         case ORACLES_ACHIEVEMENTS_GAME_LOADED: {
             const int suspended = oracles_achievements_suspension_kind(a);
-            oracles_achievements_toast_start(toasts, game, event->unlocked, event->count, suspended);
+            /* Only the routine summary is optional. Suspension warnings still matter. */
+            if (show_startup || suspended != ORACLES_ACHIEVEMENTS_RUNNING)
+                oracles_achievements_toast_start(toasts, game, event->unlocked, event->count, suspended);
             told->suspension = suspended != ORACLES_ACHIEVEMENTS_RUNNING;
             told->loaded = 1;
             break;

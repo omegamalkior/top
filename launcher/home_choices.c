@@ -302,6 +302,9 @@ void oracles_home_inspect_options(const oracles_settings *s, int more[ORACLES_OP
 {
     more[ORACLES_OPTION_SKIP_LAUNCHER] = s->skip_launcher != 0;
     more[ORACLES_OPTION_LOAD_STATE] = s->load_state_at_launch != 0;
+#ifdef ORACLES_RETROACHIEVEMENTS
+    more[ORACLES_OPTION_ACHIEVEMENTS_STARTUP] = s->achievements_startup != 0;
+#endif
     /* Keep the original on-disk keys readable by earlier builds. */
     more[ORACLES_OPTION_FOCUS_LOSS] = !s->pause_unfocused ? ORACLES_FOCUS_CONTINUE
                                       : s->focus_resume ? ORACLES_FOCUS_FREEZE : ORACLES_FOCUS_MENU;
@@ -329,6 +332,9 @@ void oracles_home_store_options(const int more[ORACLES_OPTIONS], oracles_setting
 {
     s->skip_launcher = more[ORACLES_OPTION_SKIP_LAUNCHER];
     s->load_state_at_launch = more[ORACLES_OPTION_LOAD_STATE];
+#ifdef ORACLES_RETROACHIEVEMENTS
+    s->achievements_startup = more[ORACLES_OPTION_ACHIEVEMENTS_STARTUP];
+#endif
     s->pause_unfocused = more[ORACLES_OPTION_FOCUS_LOSS] != ORACLES_FOCUS_CONTINUE;
     s->focus_resume = more[ORACLES_OPTION_FOCUS_LOSS] == ORACLES_FOCUS_FREEZE;
     s->rewind = more[ORACLES_OPTION_REWIND];

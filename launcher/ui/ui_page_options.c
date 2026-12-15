@@ -41,6 +41,11 @@ static const option_row rows[ORACLES_OPTION_ROWS] = {
     [ORACLES_OPTION_LOAD_STATE] = { "Load state at launch",
         "On: the game the launcher starts by itself loads its savestate at once, as F7 does.",
         "On: the game started by itself loads its savestate.", "Only with Skip the launcher.", 2, v_two, n_off_on, "" },
+#ifdef ORACLES_RETROACHIEVEMENTS
+    [ORACLES_OPTION_ACHIEVEMENTS_STARTUP] = { "Startup banner",
+        "Show RetroAchievements progress when a game starts. Unlocks always appear.",
+        "Show RetroAchievements progress at startup.", "Unlock notifications stay on.", 2, v_two, n_off_on, "" },
+#endif
     [ORACLES_OPTION_FOCUS_LOSS] = { "Focus loss behavior",
         "Choose what happens when you switch windows.",
         "Choose what happens when you switch windows.", "Freeze resumes play when you return.", 3, v_three, n_focus, "" },

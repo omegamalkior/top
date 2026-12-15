@@ -21,7 +21,7 @@ int oracles_achievements_suspension_kind(const OraclesAchievements *a);
  * them already), each unlock with its badge, the game completed, an unlock kept offline, the server unreachable at the
  * login or as the game loads. */
 void oracles_achievements_tell(OraclesAchievementsToasts *toasts, OraclesAchievementsTold *told, OraclesAchievements *a, const char *game,
-                               const OraclesAchievementsEvent *event);
+                               const OraclesAchievementsEvent *event, int show_startup);
 /* After a frame: a suspension once the game runs, told once. */
 void oracles_achievements_tell_suspension(OraclesAchievementsToasts *toasts, OraclesAchievementsTold *told, const OraclesAchievements *a);
 

@@ -899,6 +899,7 @@ void oracles_settings_load(oracles_settings *s)
         else if (!strcmp(name, "link_phase")) s->link_phase = atoi(word) != 0;
         else if (!strcmp(name, "achievements")) s->achievements = !strcmp(word, "on");
 #ifdef ORACLES_RETROACHIEVEMENTS
+        else if (!strcmp(name, "achievements_startup")) s->achievements_startup = !strcmp(word, "on");
         else if (!strcmp(name, "achievements_sound")) s->achievements_sound = strcmp(word, "off") != 0;
 #endif
         else if (!strcmp(name, "subpixel_camera")) s->subpixel_camera = atoi(word) != 0;   /* set either way */
@@ -1034,6 +1035,7 @@ int oracles_settings_store(const oracles_settings *s)
     if (s->link_phase) put(&w, "link_phase=1\n");
     if (s->achievements) put(&w, "achievements=on\n");
 #ifdef ORACLES_RETROACHIEVEMENTS
+    if (s->achievements_startup) put(&w, "achievements_startup=on\n");
     if (!s->achievements_sound) put(&w, "achievements_sound=off\n");
 #endif
     if (s->subpixel_camera >= 0) put(&w, "subpixel_camera=%d\n", s->subpixel_camera != 0);

@@ -195,7 +195,11 @@ static void more_options(const char *path)
         "gambatte_dark_filter=25\n", "gambatte_blend=ghosting\n", "gambatte_hardware=gba\n", "gambatte_opposing=on\n",
         "focus_resume=off\n", "hud_hearts=on\n", "hud_swap=on\n", "hud_grid=on\n", "hud_inset=on\n",
     };
-    static const int set[ORACLES_OPTIONS] = { 0, 0, 0, 0, 1, ORACLES_ASPECT_4_3, 0, 1, 40, 0, 0, ORACLES_GAMBATTE_RESAMPLER_SINC, ORACLES_GAMBATTE_COLOUR_FAST,
+    static const int set[ORACLES_OPTIONS] = { 0, 0,
+#ifdef ORACLES_RETROACHIEVEMENTS
+        1,
+#endif
+        0, 0, 1, ORACLES_ASPECT_4_3, 0, 1, 40, 0, 0, ORACLES_GAMBATTE_RESAMPLER_SINC, ORACLES_GAMBATTE_COLOUR_FAST,
                                               ORACLES_GAMBATTE_FRONTLIGHT_BELOW, 25, ORACLES_GAMBATTE_BLEND_GHOSTING, 1, 1, 1, 1, 1, 1 };
     oracles_settings s, before;
     OraclesHomeNav nav;
@@ -208,6 +212,9 @@ static void more_options(const char *path)
           && nav.more[ORACLES_OPTION_GRAPHICS_PATCH] == 1 && nav.more[ORACLES_OPTION_LINK_PHASE] == 0 && nav.more[ORACLES_OPTION_SOUND_DELAY] == 70
           && nav.more[ORACLES_OPTION_GAMBATTE_RESAMPLER] == ORACLES_GAMBATTE_RESAMPLER_BOX && nav.more[ORACLES_OPTION_GAMBATTE_DARK_FILTER] == 0);
     for (unsigned i = ORACLES_OPTION_GAMBATTE; i < ORACLES_OPTIONS_MAIN; ++i) CHECK(!nav.more[i]);
+#ifdef ORACLES_RETROACHIEVEMENTS
+    CHECK(!s.achievements_startup && !nav.more[ORACLES_OPTION_ACHIEVEMENTS_STARTUP]);
+#endif
     /* Stored unchanged: the settings as they were. */
     before = s;
     oracles_home_store_options(nav.more, &s);
@@ -244,6 +251,9 @@ static void more_options(const char *path)
     memset(nav.more, 0, sizeof nav.more);
     oracles_home_inspect_options(&s, nav.more);
     for (unsigned i = 0; i < ORACLES_OPTIONS; i++) CHECK(nav.more[i] == set[i]);
+#ifdef ORACLES_RETROACHIEVEMENTS
+    CHECK(s.achievements_startup && file_has_line(path, "achievements_startup=on\n"));
+#endif
     CHECK(!s.skip_launcher && !s.rewind && s.camera == 1 && s.sound_delay_ms == 40 && s.gambatte_blend == ORACLES_GAMBATTE_BLEND_GHOSTING && s.gambatte_hardware == 1);
 }
 

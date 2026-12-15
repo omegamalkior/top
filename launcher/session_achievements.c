@@ -138,7 +138,8 @@ static void on_event(void *opaque, const OraclesAchievementsEvent *event)
 {
     OraclesSessionAchievements *sa = opaque;
     const int64_t now = (int64_t)time(NULL);
-    if (sa->toasts) oracles_achievements_tell(sa->toasts, &sa->told, sa->client, game_name(sa->session), event);
+    if (sa->toasts) oracles_achievements_tell(sa->toasts, &sa->told, sa->client, game_name(sa->session), event,
+                                             sa->session->settings->achievements_startup);
     if (event->kind == ORACLES_ACHIEVEMENTS_LOGGED_IN) {
         account kept = sa->account;
         if (sa->settings) read_account(sa->settings, &kept);

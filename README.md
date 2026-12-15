@@ -64,7 +64,7 @@ shows the additions. The [build notes](BUILDING-MODIFIED.md) include the history
 
 28. "State saved" and "State loaded" notices appear for F5/F7 and the pause menu, even without RetroAchievements.
 29. Those notices and the reminder stand two lines from the top, centred between the floating panels, moving down only when a panel is in the way. Before, they sat over Link on a 3440x1440 screen.
-30. RetroAchievements toasts appear at the bottom right of the picture, not the top left. They stay inside the 16:9 scene on a 21:9 screen.
+30. RetroAchievements notifications appear at the bottom right and stay inside the 16:9 scene on a 21:9 screen. **More options › Startup banner** shows your RetroAchievements progress when a game starts. It defaults to Off. Unlocks, completion notices and warnings still appear.
 31. **Settings › More options** in the launcher: general preferences and separate HUD and Gambatte submenus. Scroll one row at a time with the mouse wheel, arrow keys or D-pad. Changes are saved immediately.
 
     The four Floating HUD switches start off and apply as soon as you resume play.

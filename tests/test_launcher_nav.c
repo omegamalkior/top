@@ -812,7 +812,15 @@ static void more_options(void)
     CHECK(oracles_options_click(&nav, nav.row, 1) == ORACLES_HOME_STORE && nav.more[nav.row] == ORACLES_FOCUS_FREEZE);
     nav.row = 0;
     /* Around, and the visible rows. */
-    CHECK(ORACLES_OPTIONS == 22 && oracles_options_top(&nav) == 0);
+    CHECK(oracles_options_top(&nav) == 0);
+#ifdef ORACLES_RETROACHIEVEMENTS
+    CHECK(ORACLES_OPTIONS == 23);
+    CHECK(oracles_options_click(&nav, ORACLES_OPTION_ACHIEVEMENTS_STARTUP, 1) == ORACLES_HOME_STORE);
+    CHECK(nav.more[ORACLES_OPTION_ACHIEVEMENTS_STARTUP]);
+    CHECK(oracles_home_act(&nav, ORACLES_HOME_LEFT) == ORACLES_HOME_STORE && !nav.more[ORACLES_OPTION_ACHIEVEMENTS_STARTUP]);
+#else
+    CHECK(ORACLES_OPTIONS == 22);
+#endif
     for (unsigned i = ORACLES_OPTION_HUD_HEARTS; i <= ORACLES_OPTION_HUD_INSET; ++i) {
         CHECK(strstr(oracles_options_help_note(i), "resume") != NULL);
         CHECK(oracles_options_click(&nav, i, 1) == ORACLES_HOME_STORE && nav.more[i]);

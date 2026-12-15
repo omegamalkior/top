@@ -829,7 +829,7 @@ typedef struct telling {
 static void tell_event(void *opaque, const OraclesAchievementsEvent *event)
 {
     telling *t = opaque;
-    oracles_achievements_tell(&t->toasts, &t->told, t->client, "Oracle of Ages", event);
+    oracles_achievements_tell(&t->toasts, &t->told, t->client, "Oracle of Ages", event, 0);
 }
 
 static const OraclesAchievementsToast *toast_at(const telling *t, unsigned i) { return &t->toasts.queue[(t->toasts.first + i) % ORACLES_ACHIEVEMENTS_TOASTS]; }
@@ -848,6 +848,10 @@ static void test_tell(void)
     oracles_achievements_load_game(t.client, "c4639cc61c049e5a085526bb6cac03bb", NULL);
     memory_of_buffers(oracles_achievements_memory(t.client));
     oracles_achievements_frame(t.client);
+    CHECK(t.told.loaded && t.toasts.count == 0);
+    /* Opting in to the summary must not affect subsequent unlocks with it off. */
+    const OraclesAchievementsEvent loaded = { .kind = ORACLES_ACHIEVEMENTS_GAME_LOADED, .count = 2 };
+    oracles_achievements_tell(&t.toasts, &t.told, t.client, "Oracle of Ages", &loaded, 1);
     CHECK(t.toasts.count == 1 && !strcmp(toast_at(&t, 0)->over, "RetroAchievements")
           && !strcmp(toast_at(&t, 0)->text, "Oracle of Ages \xc2\xb7 0 of 2 achievements \xc2\xb7 Casual") && t.told.loaded);
     for (unsigned f = 0; f < 3; f++) oracles_achievements_frame(t.client);
