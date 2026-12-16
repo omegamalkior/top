@@ -173,8 +173,8 @@ static void auto_load(session *s, uint32_t frame)
     if (!f) { fprintf(stderr, "oracles: no savestate to load at launch (%s)\n", s->state_path); return; }
     fclose(f);
     char message[256] = "";
-    fprintf(stderr, "oracles: the savestate loaded at launch\n");
-    if (!oracles_session_load_state(s, message, sizeof message)) oracles_pause_notice(s->pause, message);
+    if (oracles_session_load_state(s, message, sizeof message)) fprintf(stderr, "oracles: the savestate loaded at launch\n");
+    else oracles_pause_notice(s->pause, message);
 }
 
 /* Right after a savestate is loaded (F7, the pause's Load state, a game started again for its savestate): the screen
