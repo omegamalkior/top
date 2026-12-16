@@ -36,11 +36,16 @@ static const char *const n_hardware[] = { "GBC", "GBA" };
 
 static const option_row rows[ORACLES_OPTION_ROWS] = {
     [ORACLES_OPTION_SKIP_LAUNCHER] = { "Skip the launcher",
-        "On: the launcher opened starts its game at once. Quit to launcher, in the game's pause, brings this menu back.",
-        "On: the launcher opened starts its game at once.", "Quit to launcher, in the game's pause, brings this menu back.", 2, v_two, n_off_on, "" },
+#ifdef _WIN32
+        "Start the game named in the shortcut or EXE. Use Ages or Seasons as a separate word.",
+        "Start the game named in the shortcut or EXE.", "Use Ages or Seasons as a separate word.", 2, v_two, n_off_on, "" },
+#else
+        "Start the selected game without showing the launcher.",
+        "Start the selected game directly.", "Quit to launcher returns to this menu.", 2, v_two, n_off_on, "" },
+#endif
     [ORACLES_OPTION_LOAD_STATE] = { "Load state at launch",
-        "On: the game the launcher starts by itself loads its savestate at once, as F7 does.",
-        "On: the game started by itself loads its savestate.", "Only with Skip the launcher.", 2, v_two, n_off_on, "" },
+        "When skipping the launcher, resume from the latest save state. Hold C to skip it once.",
+        "Resume from the latest save state when skipping the launcher.", "Hold C at launch to skip it once.", 2, v_two, n_off_on, "" },
 #ifdef ORACLES_RETROACHIEVEMENTS
     [ORACLES_OPTION_ACHIEVEMENTS_STARTUP] = { "Startup banner",
         "Show RetroAchievements progress when a game starts. Unlocks always appear.",
