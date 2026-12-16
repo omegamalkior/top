@@ -757,7 +757,7 @@ static void handle(home_app *app, const SDL_Event *e)
 #endif
             break;
         case SDL_EVENT_MOUSE_WHEEL:
-            /* More options: a notch, the four options before or after. */
+            /* More options: scroll by one row per notch. */
             if (app->nav.screen == ORACLES_SCREEN_OPTIONS && e->wheel.y != 0.0f) {
                 if (oracles_options_scroll(&app->nav, e->wheel.y > 0.0f ? -1 : 1)) changed(app);
                 break;
@@ -1056,10 +1056,11 @@ static int run(const OraclesHomeHost *host, int *width, int *height, OraclesHome
             const int paced = oracles_menu_tick(&menu_clock, app.window);
             const int wait = paced ? 0 : wait_ms(&app, now_ms());
             if (wait < 0 ? SDL_WaitEvent(&e) : SDL_WaitEventTimeout(&e, wait)) {
-                oracles_menu_clear(&menu_clock);
-                oracles_cursor_idle_event(&e);
-                handle(&app, &e);
-                while (app.running && SDL_PollEvent(&e)) { oracles_cursor_idle_event(&e); handle(&app, &e); }
+                do {
+                    oracles_menu_event(&menu_clock, &e);
+                    oracles_cursor_idle_event(&e);
+                    handle(&app, &e);
+                } while (app.running && SDL_PollEvent(&e));
             }
             if (!app.running) break;
             if (app.portable.thread && SDL_GetAtomicInt(&app.portable.done)) portable_done(&app);

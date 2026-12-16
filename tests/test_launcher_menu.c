@@ -11,6 +11,7 @@
 #include "cursor_idle.h"
 #include "filter_preview.h"
 #include "home_input.h"
+#include "menu_pacing.h"
 #include "pause.h"
 #include "sdl_backend_internal.h"
 #include "sdl_filter.h"
@@ -1805,6 +1806,41 @@ static void home_rereads(void)
     CHECK(oracles_home_reread(&e) == ORACLES_HOME_REREAD_NONE);
 }
 
+/* Small stick movements and pointer motion need no fresh picture until the
+ * menu actually changes. A later action in the same batch must still release
+ * the cached texture before the renderer can change. */
+static void settled_menu_motion(SDL_Renderer *renderer)
+{
+    OraclesMenuClock clock = {0};
+    SDL_Event event = {0};
+    CHECK(oracles_menu_paint(&clock, renderer, 1));
+    CHECK(SDL_RenderClear(renderer));
+    CHECK(oracles_menu_finish(&clock, renderer));
+    CHECK(clock.still != NULL);
+
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    oracles_menu_event(&clock, &event);
+    event.type = SDL_EVENT_JOYSTICK_AXIS_MOTION;
+    oracles_menu_event(&clock, &event);
+    event.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+    event.gaxis.axis = SDL_GAMEPAD_AXIS_RIGHTY;
+    oracles_menu_event(&clock, &event);
+    CHECK(!oracles_menu_paint(&clock, renderer, 1));
+
+    event.gaxis.axis = SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+    oracles_menu_event(&clock, &event);
+    CHECK(clock.still == NULL);
+    CHECK(oracles_menu_paint(&clock, renderer, 1));
+    CHECK(SDL_RenderClear(renderer));
+    CHECK(oracles_menu_finish(&clock, renderer));
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    oracles_menu_event(&clock, &event);
+    CHECK(clock.still != NULL);
+    CHECK(oracles_menu_paint(&clock, renderer, 0));
+    CHECK(clock.still == NULL);
+    oracles_menu_clear(&clock);
+}
+
 int main(void)
 {
     SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
@@ -1814,6 +1850,7 @@ int main(void)
     SDL_Window *window = SDL_CreateWindow("home", 1280, 720, SDL_WINDOW_RESIZABLE);
     SDL_Renderer *renderer = window ? SDL_CreateRenderer(window, SDL_SOFTWARE_RENDERER) : NULL;
     if (!renderer) { fprintf(stderr, "window: %s\n", SDL_GetError()); return 1; }
+    settled_menu_motion(renderer);
     menu_inputs(window, renderer);
     two_triggers(window, renderer);
     turbo_trigger(window, renderer);

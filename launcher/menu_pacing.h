@@ -48,6 +48,16 @@ static inline void oracles_menu_clear(OraclesMenuClock *clock)
     clock->still = NULL;
 }
 
+/* Motion that only moves the pointer or a stick cannot replace the renderer.
+ * The normal dirty flag still invalidates the picture when the selection or
+ * input device changes. Triggers may be bound to menu actions. */
+static inline void oracles_menu_event(OraclesMenuClock *clock, const SDL_Event *event)
+{
+    if (event->type == SDL_EVENT_MOUSE_MOTION || event->type == SDL_EVENT_JOYSTICK_AXIS_MOTION ||
+        (event->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && event->gaxis.axis <= SDL_GAMEPAD_AXIS_RIGHTY)) return;
+    oracles_menu_clear(clock);
+}
+
 static inline int oracles_menu_paint(OraclesMenuClock *clock, SDL_Renderer *renderer, int settled)
 {
     int w, h;

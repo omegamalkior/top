@@ -773,7 +773,7 @@ static void handle(pause_loop *p, const SDL_Event *e)
 #endif
             break;
         case SDL_EVENT_MOUSE_WHEEL:
-            /* More options: a notch, the four options before or after. */
+            /* More options: scroll by one row per notch. */
             if (p->nav.screen == ORACLES_SCREEN_OPTIONS && e->wheel.y != 0.0f) {
                 if (oracles_options_scroll(&p->nav, e->wheel.y > 0.0f ? -1 : 1)) changed(p);
                 break;
@@ -942,10 +942,11 @@ OraclesPauseResult oracles_pause_run(OraclesPause *pause, SDL_Window *window, SD
         SDL_Event e;
         if (paced) wait = 0;
         if (wait < 0 ? SDL_WaitEvent(&e) : SDL_WaitEventTimeout(&e, wait)) {
-            oracles_menu_clear(&menu_clock);
-            oracles_cursor_idle_event(&e);
-            handle(&p, &e);
-            while (!p.done && SDL_PollEvent(&e)) { oracles_cursor_idle_event(&e); handle(&p, &e); }
+            do {
+                oracles_menu_event(&menu_clock, &e);
+                oracles_cursor_idle_event(&e);
+                handle(&p, &e);
+            } while (!p.done && SDL_PollEvent(&e));
         }
         oracles_cursor_idle_tick();
     }
